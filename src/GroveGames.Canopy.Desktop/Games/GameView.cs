@@ -13,7 +13,7 @@ using GroveGames.Canopy.Host.Games;
 namespace GroveGames.Canopy.Desktop.Games;
 
 [SupportedOSPlatform("macos")]
-internal sealed class GameView : Control
+internal sealed class GameView : Control, IGameView
 {
     private const int NoSlot = -1;
     private static readonly TimeSpan s_releasePoll = TimeSpan.FromMilliseconds(1);
@@ -87,13 +87,6 @@ internal sealed class GameView : Control
     {
         // Without a fill the control takes no pointer input.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
-    }
-
-    internal static Rect Fit(Size bounds, int width, int height)
-    {
-        var scale = Math.Min(bounds.Width / width, bounds.Height / height);
-        var size = new Size(width * scale, height * scale);
-        return new Rect(new Point((bounds.Width - size.Width) / 2, (bounds.Height - size.Height) / 2), size);
     }
 
     protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -208,7 +201,7 @@ internal sealed class GameView : Control
             return;
         }
 
-        _picture = Fit(bounds, surfaces.Width, surfaces.Height);
+        _picture = GamePicture.Fit(bounds, surfaces.Width, surfaces.Height);
 
         if (_visual is not null)
         {

@@ -1,4 +1,6 @@
-﻿namespace GroveGames.Canopy.Host.Engines;
+﻿using GroveGames.Canopy.Host.Games;
+
+namespace GroveGames.Canopy.Host.Engines;
 
 // Opens a project's engine out of sight and closes it again. Everything in between is up to the agent.
 public interface IEngine
@@ -12,6 +14,9 @@ public interface IEngine
 
     // The image file with the icon the user gave the game, or null. May look through the whole project.
     string? FindGameIcon(string directory);
+
+    // The game as Canopy gets it from the engine itself, or null when the game connects to Canopy instead.
+    IGameStream? GetStream(string directory);
 
     // The answer is the value of the choice the user made, or empty when nothing was asked yet.
     Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken);

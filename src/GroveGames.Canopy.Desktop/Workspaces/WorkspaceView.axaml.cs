@@ -19,7 +19,7 @@ public sealed partial class WorkspaceView : UserControl, IAsyncDisposable
     private readonly GameLink? _link;
     private readonly ChatPane _chat;
     private readonly TimeProvider _timeProvider;
-    private GameView? _game;
+    private IGameView? _game;
     private CancellationTokenSource? _engineSource;
     private Task _engineTask;
     private bool _isAgentAsked;
@@ -66,11 +66,13 @@ public sealed partial class WorkspaceView : UserControl, IAsyncDisposable
         {
             _isStarted = true;
 
-            if (_link is not null && OperatingSystem.IsMacOS())
+            if (_engine?.GetStream(_project.Directory) is { } stream)
             {
-                _game = new GameView(_link);
-                _game.RunningChanged += OnRunningChanged;
-                GameHost.Children.Add(_game);
+                AddGame(new StreamGameView(stream));
+            }
+            else if (_link is not null && OperatingSystem.IsMacOS())
+            {
+                AddGame(new GameView(_link));
                 _link.Start();
             }
 
@@ -124,6 +126,13 @@ public sealed partial class WorkspaceView : UserControl, IAsyncDisposable
         await StopWatchingAsync();
         _link?.Dispose();
         await _chat.DisposeAsync();
+    }
+
+    private void AddGame<T>(T game) where T : Control, IGameView
+    {
+        _game = game;
+        game.RunningChanged += OnRunningChanged;
+        GameHost.Children.Add(game);
     }
 
     private async Task StopWatchingAsync()
@@ -297,10 +306,7 @@ public sealed partial class WorkspaceView : UserControl, IAsyncDisposable
 
     private void SetPaused(bool isPaused)
     {
-        if (_game is not null && OperatingSystem.IsMacOS())
-        {
-            _game.SetPaused(isPaused);
-        }
+        _game?.SetPaused(isPaused);
     }
 
     private void ShowStatus(string text, string details = "")
@@ -347,6 +353,6 @@ public sealed partial class WorkspaceView : UserControl, IAsyncDisposable
     // A question covers the running game, which stands still until it is answered.
     private void ShowPanel()
     {
-        StatusPanel.IsVisible = _isAsking || !OperatingSystem.IsMacOS() || _game is not { IsRunning: true };
+        StatusPanel.IsVisible = _isAsking || _game is not { IsRunning: true };
     }
 }

@@ -208,15 +208,17 @@ macOS itself asks once whether Canopy may use the folder a project is in. Until 
 
 Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready` and `unity close --if-saved`. The agent uses `unity recompile` and `unity command editor.playmode start` and `stop`. They need `com.unity.pipeline`, which the Canopy package depends on.
 
-### 5.2 HTML games (planned, N2c)
+### 5.2 HTML games
 
 A game can be a web page, also inside a Unity project that only wraps it for the stores. Such a project has no game in the Unity Editor, so Canopy runs the page itself. `HtmlEngine` is an `IEngine` like the others.
 
 - **Which projects.** A folder with an `index.html`, or a Unity project with one in a folder of `Assets/StreamingAssets`. There the page wins over Unity, which stays closed. The agent still uses Unity for builds. When the game is later remade in Unity and the page is gone, the same folder opens Unity.
-- **How it runs.** In a browser the user has installed (Chrome, Edge or another one based on Chromium), started without a window and with a profile of its own, so it shares no cookies or sign-ins with the user's browser. Windows always has Edge. A Mac may have none, and the tab then says what to install.
-- **Picture and input.** The browser sends each frame as a JPEG and takes pointer and keyboard input over its DevTools protocol. A remote device needs the same JPEGs (N3b).
-- **Changes.** The page reloads when the agent has changed its files.
-- **The agent** can see and try the same page the user is looking at.
+- **How it runs.** In a browser the user has installed (Chrome, Edge, Brave or Chromium), started without a window and with a profile of its own in the project's `~/.canopy` folder. It shares no cookies or sign-ins with the user's browser, and what the game saves stays there. A Mac may have none of them, and the tab then says what to install. Windows always has Edge, but the browser takes its pipes in another way there, so HTML games only run on macOS for now.
+- **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
+- **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. A remote device needs the same JPEGs (N3b). The page gets the size of the pane and the pixels of the display.
+- **Changes.** The page reloads 0.3 seconds after the last changed file. Canopy runs no build step, so a page that needs one, such as Vite, does not work yet.
+- **Dialogs.** `alert` and `confirm` stop the page where nobody sees them, so they are an `EngineResult.Question`.
+- **The agent** reads the page's console and errors in `engine.log`. It cannot see or click the page yet (Q12).
 
 ---
 
@@ -323,6 +325,8 @@ An HTML game (For The King, 420×800 points at 2x) on a Mac with a locked screen
 | Web view in the window (WKWebView)                | Stands still, 0 FPS. 60 FPS only with a private WebKit setting, and 35 to 38 pictures a second for other devices |
 | Edge without a window, over its DevTools protocol | 60 FPS, and all 60 frames a second arrive as JPEGs of 90 KB. It draws with the GPU                               |
 
+In Canopy's window, with a pane of 764×718 points: 60 FPS shown, the first picture after 0.6 seconds, 6 KB allocated for each frame and 35% of one processor core for Canopy itself, most of it for decoding.
+
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
 
 | Measured                                      | Result                                                                  |
@@ -346,7 +350,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N1b | More agents    | An ACP client works with at least one other CLI, chosen on the start screen                                                                                                                                                 |
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                              |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                         |
-| N2c | HTML games     | For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                                      |
+| N2c | HTML games     | **Done** on macOS. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                   |
 | N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off |
 | N3b | Shared tabs    | The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video                                                                              |
 | N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                                                |
@@ -391,7 +395,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
 | Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                      |
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
-| Q12 | Can the page and the browser's control channel work without a local port? A pipe instead of a debugging port, and files answered by Canopy instead of a small web server. An open debugging port lets every program on the computer control the page. How does the agent reach the page then?           |
+| Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
 | Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                 |
 
 ---

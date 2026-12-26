@@ -1,0 +1,201 @@
+﻿using System.Diagnostics;
+using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Engines.Html;
+using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Projects;
+
+namespace GroveGames.Canopy.Host.Tests.Engines.Html;
+
+// Runs a real browser where there is one, because only it can tell whether the page works.
+public sealed class HtmlEngineTests : IAsyncLifetime
+{
+    private const string Page = """
+        <body style="margin:0;background:#00f"><script src="game.js"></script>
+        <script>
+        console.log("size", innerWidth, innerHeight, devicePixelRatio, "saved", localStorage.getItem("level"));
+        localStorage.setItem("level", "2");
+        for (const type of ["pointerdown", "pointerup", "keydown", "keyup", "wheel"])
+            addEventListener(type, e => console.log(type, e.code ?? "", e.key ?? "", e.clientX ?? "", e.clientY ?? "", e.button ?? ""));
+        fetch("missing.json");
+        addEventListener("keydown", e => { if (e.key === "a") console.log("answer", confirm("Leave?")); if (e.key === "x") null.f(); });
+        setInterval(() => document.body.style.background = "#" + Math.floor(Math.random() * 4095).toString(16).padStart(3, "0"), 16);
+        </script>
+        """;
+
+    private readonly string _directory;
+    private readonly string _data;
+    private readonly HtmlEngine _engine;
+    private readonly IGameStream _stream;
+    private byte[] _frame;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public HtmlEngineTests()
+    {
+        var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+        _directory = Path.Combine(root, "Game");
+        _data = Path.Combine(root, "data");
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "index.html"), Page);
+        File.WriteAllText(Path.Combine(_directory, "game.js"), "console.log('version 1')");
+        _engine = new HtmlEngine(_data, TimeProvider.System);
+        _stream = _engine.GetStream(_directory)!;
+        _frame = [];
+    }
+
+    public ValueTask InitializeAsync()
+    {
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _engine.CloseAsync(_directory, string.Empty, CancellationToken.None);
+        Directory.Delete(Path.GetDirectoryName(_directory)!, recursive: true);
+    }
+
+    private async Task OpenAsync()
+    {
+        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
+        _stream.SetView(300, 200, 2);
+        Assert.Equal(EngineStatus.Open, (await _engine.OpenAsync(_directory, string.Empty, Token)).Status);
+        await WaitForLogAsync("version 1");
+        await WaitForAsync(() => _stream.IsRunning);
+    }
+
+    private string ReadLog()
+    {
+        using var reader = new StreamReader(new FileStream(new Project(_directory, _data).EngineLogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
+    }
+
+    private Task WaitForLogAsync(string text)
+    {
+        return WaitForAsync(() => ReadLog().Contains(text), ReadLog);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), "Timed out. " + describe?.Invoke());
+            await Task.Delay(10, Token);
+        }
+    }
+
+    [Fact]
+    public async Task Open_Page_SendsFramesUntilItIsPausedOrClosed()
+    {
+        await OpenAsync();
+        var frames = 0;
+        _stream.FrameReady += () => Interlocked.Increment(ref frames);
+
+        await WaitForAsync(() => Volatile.Read(ref frames) > 20);
+        Assert.True(_stream.TryTakeFrame(ref _frame, out var length));
+        Assert.Equal([0xFF, 0xD8, 0xFF], _frame[..3]);
+        Assert.True(length > 100);
+
+        _stream.SetPaused(true);
+        await Task.Delay(200, Token);
+        var paused = Volatile.Read(ref frames);
+        await Task.Delay(300, Token);
+        Assert.Equal(paused, Volatile.Read(ref frames));
+        _stream.SetPaused(false);
+        await WaitForAsync(() => Volatile.Read(ref frames) > paused);
+
+        var waiting = _engine.WaitAsync(_directory, EngineStatus.Open, Token);
+        await _engine.CloseAsync(_directory, string.Empty, Token);
+        Assert.Equal(EngineStatus.Closed, (await waiting).Status);
+        Assert.False(_stream.IsRunning);
+    }
+
+    [Fact]
+    public async Task Input_OnThePage_ArrivesWhereItWasMeant()
+    {
+        await OpenAsync();
+        await WaitForLogAsync("size 300 200 2");
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Right, 0.5, 0.25);
+        _stream.SendPointer(GamePointerPhase.Released, GamePointerButton.Right, 0.5, 0.25);
+        _stream.SendKey(0x1A, "w", true);
+        _stream.SendKey(0x50, string.Empty, true);
+        _stream.ResetInput();
+        _stream.SendScroll(0, -1);
+
+        await WaitForLogAsync("wheel");
+        var log = ReadLog();
+        Assert.Contains("pointerdown   150 50 2", log);
+        Assert.Contains("pointerup   150 50 2", log);
+        Assert.Contains("keydown KeyW w", log);
+        Assert.Contains("keydown ArrowLeft ArrowLeft", log);
+        Assert.Contains("keyup KeyW", log);
+        Assert.Contains("keyup ArrowLeft", log);
+    }
+
+    [Fact]
+    public async Task ChangedFile_ReloadsAndKeepsWhatTheGameSaved()
+    {
+        await OpenAsync();
+        await WaitForLogAsync("saved null");
+        await WaitForLogAsync("not found: /missing.json");
+
+        await File.WriteAllTextAsync(Path.Combine(_directory, "game.js"), "console.log('version 2')", Token);
+
+        await WaitForLogAsync("version 2");
+        await WaitForLogAsync("saved 2");
+        Assert.DoesNotContain("version 1", ReadLog());
+    }
+
+    [Fact]
+    public async Task Dialog_OfThePage_IsAQuestion()
+    {
+        await OpenAsync();
+        _stream.SendKey(0x04, "a", true);
+
+        var question = await _engine.WaitAsync(_directory, EngineStatus.Open, Token);
+        Assert.Equal((EngineStatus.Question, "Leave?"), (question.Status, question.Details));
+        Assert.Equal(["OK", "Cancel"], question.Choices.Select(choice => choice.Label));
+        await _engine.AnswerAsync(_directory, question.Choices[1].Value, Token);
+
+        Assert.Equal(EngineStatus.Open, (await _engine.WaitAsync(_directory, EngineStatus.Question, Token)).Status);
+        await WaitForLogAsync("answer false");
+    }
+
+    [Fact]
+    public async Task Exception_InThePage_IsInTheLog()
+    {
+        await OpenAsync();
+
+        _stream.SendKey(0x1B, "x", true);
+
+        await WaitForLogAsync("exception: TypeError");
+    }
+
+    [Fact]
+    public async Task Open_AfterClosing_KeepsWhatTheGameSaved()
+    {
+        await OpenAsync();
+        await WaitForLogAsync("saved null");
+        await _engine.CloseAsync(_directory, string.Empty, Token);
+
+        await OpenAsync();
+
+        await WaitForLogAsync("saved 2");
+    }
+
+    [Fact]
+    public void Instructions_PageInAUnityProject_NameThePageAndUnity()
+    {
+        var page = Path.Combine(_directory, "Assets", "StreamingAssets", "Game", "index.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+        File.Move(Path.Combine(_directory, "index.html"), page);
+
+        var instructions = _engine.GetInstructions(_directory);
+
+        Assert.True(_engine.Supports(_directory));
+        Assert.Contains(page, instructions);
+        Assert.Contains("wrapped in a Unity project", instructions);
+    }
+}

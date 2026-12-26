@@ -8,9 +8,9 @@ A native desktop app for developing a game: the running game on the left, a chat
 - **No engine buttons:** Canopy opens and closes the engine with its tab, and the agent runs, stops and recompiles the game.
 - **Mobile:** the same interface, connected to the desktop app.
 
-Unity comes first, GroveEngine second. Built with .NET and [Avalonia](https://avaloniaui.net).
+Unity and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
 
-> Status: early. The desktop app has a working chat with Claude and shows a running Unity game on macOS. See [docs/design.md](docs/design.md).
+> Status: early. The desktop app has a working chat with Claude and shows a running Unity or HTML game on macOS. See [docs/design.md](docs/design.md).
 
 ## Run
 

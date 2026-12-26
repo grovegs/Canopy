@@ -22,6 +22,7 @@ public sealed partial class Project
     public string SocketPath => Path.Combine(_dataDirectory, "game.sock");
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
+    public string BrowserPath => Path.Combine(_dataDirectory, "browser");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");
     public string SurfaceService => "gs.grove.canopy.surfaces." + _key;
 
