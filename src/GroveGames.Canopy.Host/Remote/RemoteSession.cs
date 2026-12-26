@@ -1,8 +1,10 @@
 ﻿using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -11,11 +13,14 @@ namespace GroveGames.Canopy.Host.Remote;
 // Nothing waits in a queue for a slow device: it gets the newest state when it is ready for more.
 public sealed class RemoteSession
 {
+    private const int MaxFiles = 16;
+
     private readonly RemoteConnection _connection;
     private readonly LocalWorkspaces _workspaces;
     private readonly SynchronizationContext _context;
     private readonly Channel<bool> _signal;
     private readonly ConcurrentDictionary<ulong, SharedTab> _tabs;
+    private readonly ConcurrentDictionary<int, ReceivedFile> _files;
     private readonly List<byte[]> _replies;
     private readonly Action _changed;
     private readonly Action _frameReady;
@@ -31,6 +36,7 @@ public sealed class RemoteSession
         _context = context;
         _signal = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         _tabs = new ConcurrentDictionary<ulong, SharedTab>();
+        _files = new ConcurrentDictionary<int, ReceivedFile>();
         _replies = [];
         _changed = OnChanged;
         _frameReady = OnFrameReady;
@@ -62,6 +68,11 @@ public sealed class RemoteSession
             session._signal.Writer.TryComplete();
             await connection.DisposeAsync().ConfigureAwait(false);
             await context.InvokeAsync(session.Close).ConfigureAwait(false);
+
+            foreach (var file in session._files.Values)
+            {
+                await file.DisposeAsync().ConfigureAwait(false);
+            }
         }
 
         await sending.ConfigureAwait(false);
@@ -162,6 +173,13 @@ public sealed class RemoteSession
                 case RemoteMessageKind.Input:
                     Play(message.Span);
                     break;
+                case RemoteMessageKind.File when message.Length > RemoteMessage.FileHeaderSize:
+                    if (_files.TryGetValue(RemoteMessage.ReadFile(message.Span), out var file))
+                    {
+                        await file.WriteAsync(message[RemoteMessage.FileHeaderSize..], CancellationToken.None).ConfigureAwait(false);
+                    }
+
+                    break;
                 case RemoteMessageKind.Command:
                     var command = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteCommand);
 
@@ -241,7 +259,7 @@ public sealed class RemoteSession
             }
 
             var result = command.Kind == RemoteCommandKind.Open ? await _workspaces.OpenAsync(command.Text) : await _workspaces.OpenCopyAsync(command.Text);
-            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null);
+            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null);
         }
 
         if (command.Kind is RemoteCommandKind.AddSize or RemoteCommandKind.RemoveSize)
@@ -276,7 +294,27 @@ public sealed class RemoteSession
                 workspace.Start();
                 break;
             case RemoteCommandKind.Ask:
-                return CreateReply(command, await workspace.AskAsync(command.Text));
+                // The agent reads these without asking, so a device can only name what it has sent.
+                var isOwn = command.Files.All(path => IsReceived(workspace.Project, path));
+                return CreateReply(command, isOwn && await workspace.AskAsync(command.Text, command.Files));
+            case RemoteCommandKind.BeginFile:
+                return CreateReply(command, BeginFile(workspace.Project, command));
+            case RemoteCommandKind.EndFile:
+                var isLength = long.TryParse(command.Text, CultureInfo.InvariantCulture, out var length);
+                var path = isLength && _files.TryRemove(command.Number, out var ended) ? await ended.CompleteAsync(length) : null;
+                return new RemoteReply(command.Request, path is not null, default, 0, [], null, path);
+            case RemoteCommandKind.DropFile:
+                if (_files.TryRemove(command.Number, out var dropped))
+                {
+                    await dropped.DisposeAsync();
+                }
+
+                break;
+            case RemoteCommandKind.TakeBack:
+                return CreateReply(command, await workspace.TakeBackAsync());
+            case RemoteCommandKind.Choose when command.Text.Split('\n') is [var option, var value]:
+                workspace.Choose(option, value);
+                break;
             case RemoteCommandKind.Resize:
                 // No text means no size.
                 workspace.Resize(GameSize.TryParse(command.Text, out var size) ? size : default);
@@ -300,9 +338,9 @@ public sealed class RemoteSession
                 workspace.OpenSaved(command.Text);
                 break;
             case RemoteCommandKind.GetSaved:
-                return new RemoteReply(command.Request, true, default, 0, await workspace.GetSavedAsync(), null);
+                return new RemoteReply(command.Request, true, default, 0, await workspace.GetSavedAsync(), null, null);
             case RemoteCommandKind.ReadIcon:
-                return new RemoteReply(command.Request, true, default, 0, [], await workspace.ReadIconAsync());
+                return new RemoteReply(command.Request, true, default, 0, [], await workspace.ReadIconAsync(), null);
             case RemoteCommandKind.Close:
                 return CreateReply(command, await _workspaces.CloseAsync(workspace));
         }
@@ -310,9 +348,24 @@ public sealed class RemoteSession
         return CreateReply(command, true);
     }
 
+    private bool BeginFile(Project project, RemoteCommand command)
+    {
+        if (_isOver || _files.Count >= MaxFiles || _files.ContainsKey(command.Number))
+        {
+            return false;
+        }
+
+        return _files.TryAdd(command.Number, new ReceivedFile(project.FilesPath, command.Text));
+    }
+
+    private static bool IsReceived(Project project, string path)
+    {
+        return Path.GetFullPath(path).StartsWith(Path.GetFullPath(project.FilesPath) + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(path);
+    }
+
     private static RemoteReply CreateReply(RemoteCommand command, bool isDone)
     {
-        return new RemoteReply(command.Request, isDone, default, 0, [], null);
+        return new RemoteReply(command.Request, isDone, default, 0, [], null, null);
     }
 
     private void OnTabsChanged()

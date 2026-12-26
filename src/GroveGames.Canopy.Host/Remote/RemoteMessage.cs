@@ -7,6 +7,7 @@ namespace GroveGames.Canopy.Host.Remote;
 internal static class RemoteMessage
 {
     public const int FrameHeaderSize = 1 + sizeof(ulong);
+    public const int FileHeaderSize = 1 + sizeof(int);
 
     public static byte[] Create<T>(RemoteMessageKind kind, T content, JsonTypeInfo<T> type)
     {
@@ -33,6 +34,17 @@ internal static class RemoteMessage
     {
         target[0] = (byte)RemoteMessageKind.Frame;
         BinaryPrimitives.WriteUInt64LittleEndian(target[1..], tab);
+    }
+
+    public static void WriteFileHeader(Span<byte> target, int file)
+    {
+        target[0] = (byte)RemoteMessageKind.File;
+        BinaryPrimitives.WriteInt32LittleEndian(target[1..], file);
+    }
+
+    public static int ReadFile(ReadOnlySpan<byte> message)
+    {
+        return BinaryPrimitives.ReadInt32LittleEndian(message[1..]);
     }
 
     public static ulong ReadFrameTab(ReadOnlySpan<byte> message)

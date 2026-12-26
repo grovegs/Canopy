@@ -23,6 +23,8 @@ public sealed partial class Project
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
     public string BrowserPath => Path.Combine(_dataDirectory, "browser");
+    public string AgentSettingsPath => Path.Combine(_dataDirectory, "agent.json");
+    public string FilesPath => Path.Combine(_dataDirectory, "files");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");
     public string SurfaceService => "gs.grove.canopy.surfaces." + _key;
 

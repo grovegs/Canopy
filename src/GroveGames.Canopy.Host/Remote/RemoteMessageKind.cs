@@ -6,6 +6,7 @@ internal enum RemoteMessageKind : byte
     // From the device to the computer with the tabs.
     Command = 1,
     Input = 2,
+    File = 3,
 
     // The other way.
     Reply = 16,

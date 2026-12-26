@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Workspaces;
@@ -18,6 +20,8 @@ public sealed class WorkspaceState
     private readonly WorkspaceNotice? _agent;
     private readonly WorkspaceNotice _engine;
     private readonly WorkspacePermission? _permission;
+    private readonly WaitingMessage? _waiting;
+    private readonly ImmutableArray<AgentOption> _options;
 
     public string Title => _title;
     public string Branch => _branch;
@@ -37,12 +41,16 @@ public sealed class WorkspaceState
     public WorkspaceNotice? Agent => _agent;
     public WorkspaceNotice Engine => _engine;
     public WorkspacePermission? Permission => _permission;
+    public WaitingMessage? Waiting => _waiting;
+
+    // What the user can choose about the agent.
+    public ImmutableArray<AgentOption> Options => _options;
 
     [JsonIgnore]
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, string activity, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, string activity, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options)
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
@@ -56,5 +64,7 @@ public sealed class WorkspaceState
         _agent = agent;
         _engine = engine ?? new WorkspaceNotice(string.Empty, string.Empty, []);
         _permission = permission;
+        _waiting = waiting;
+        _options = options.IsDefault ? [] : options;
     }
 }

@@ -19,4 +19,9 @@ internal enum RemoteCommandKind
     Resize,
     AddSize,
     RemoveSize,
+    BeginFile,
+    EndFile,
+    DropFile,
+    TakeBack,
+    Choose,
 }

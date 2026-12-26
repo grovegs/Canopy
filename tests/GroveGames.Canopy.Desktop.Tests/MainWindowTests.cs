@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Threading.Channels;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -29,7 +30,7 @@ public sealed class MainWindowTests
             _events = Channel.CreateUnbounded<AgentEvent>();
         }
 
-        public Task SendAsync(string text, CancellationToken cancellationToken)
+        public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
         {
             _events.Writer.TryWrite(AgentEvent.TurnCompleted(false, string.Empty));
             return Task.CompletedTask;
@@ -66,6 +67,12 @@ public sealed class MainWindowTests
         public Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
         {
             return Task.FromResult(true);
+        }
+
+        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        {
+            var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
+            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
@@ -197,7 +204,7 @@ public sealed class MainWindowTests
 
     private static void ConfirmIfAsked(Window window, string label)
     {
-        if (window.GetLogicalDescendants().OfType<Button>().Any(b => b.IsShown() && Equals(b.Content, label)))
+        if (window.GetLogicalDescendants().OfType<Button>().Any(b => b.IsShown() && (Equals(b.Content, label) || AutomationProperties.GetName(b) == label)))
         {
             Click(window, label);
         }
@@ -249,7 +256,7 @@ public sealed class MainWindowTests
 
     private static void Click(ILogical parent, string label)
     {
-        parent.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && Equals(b.Content, label)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        parent.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && (Equals(b.Content, label) || AutomationProperties.GetName(b) == label)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     }
 
     private static void Choose(Window window, string directory)

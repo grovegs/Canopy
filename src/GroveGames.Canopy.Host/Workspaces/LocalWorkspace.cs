@@ -59,7 +59,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes.GetChosen(_project.Key),
         _chat.Notice,
         _notice,
-        _chat.Permission);
+        _chat.Permission,
+        _chat.Waiting,
+        _chat.Options);
 
     public event Action? StateChanged;
     public event Action<int>? MessagesChanged;
@@ -156,9 +158,27 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _ = _chat.StartAsync();
     }
 
-    public Task<bool> AskAsync(string text)
+    public Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
     {
-        return _chat.AskAsync(text);
+        return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true);
+    }
+
+    public Task<bool> TakeBackAsync()
+    {
+        return Task.FromResult(_chat.TakeBack());
+    }
+
+    public void Choose(string optionId, string value)
+    {
+        _chat.Choose(optionId, value);
+    }
+
+    // The agent runs here too and reads the file where it is.
+    public Task<string?> AddFileAsync(string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        return Task.FromResult(Path.Exists(path) ? Path.GetFullPath(path) : null);
     }
 
     public void Interrupt()
@@ -479,7 +499,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
     private async void AskAgent(string message)
     {
-        if (await _chat.AskAsync(message))
+        if (await _chat.AskAsync(message, [], canWait: false))
         {
             _isAgentAsked = true;
             ShowStatus("Waiting for the agent. The engine opens when it is done.");

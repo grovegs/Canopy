@@ -33,7 +33,7 @@ internal sealed class RemoteWorkspace : IWorkspace
         _info = info;
         _messages = [];
         _game = new RemoteGameStream(workspaces, info.Id);
-        _state = new WorkspaceState(info.Name, string.Empty, false, false, false, false, false, string.Empty, default, new WorkspaceNotice(info.AgentName, string.Empty, []), new WorkspaceNotice(string.Empty, string.Empty, []), null);
+        _state = new WorkspaceState(info.Name, string.Empty, false, false, false, false, false, string.Empty, default, new WorkspaceNotice(info.AgentName, string.Empty, []), new WorkspaceNotice(string.Empty, string.Empty, []), null, null, []);
     }
 
     public IGameStream? OpenGame()
@@ -55,11 +55,28 @@ internal sealed class RemoteWorkspace : IWorkspace
         }
     }
 
-    public async Task<bool> AskAsync(string text)
+    public async Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return await _workspaces.RequestAsync(RemoteCommandKind.Ask, _info.Id, text) is { IsDone: true };
+        return await _workspaces.RequestAsync(RemoteCommandKind.Ask, _info.Id, text, 0, files) is { IsDone: true };
+    }
+
+    public Task<string?> AddFileAsync(string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        return _workspaces.SendFileAsync(_info.Id, path, cancellationToken);
+    }
+
+    public async Task<bool> TakeBackAsync()
+    {
+        return await _workspaces.RequestAsync(RemoteCommandKind.TakeBack, _info.Id, string.Empty) is { IsDone: true };
+    }
+
+    public void Choose(string optionId, string value)
+    {
+        Send(RemoteCommandKind.Choose, $"{optionId}\n{value}");
     }
 
     public void Interrupt()
