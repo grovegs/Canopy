@@ -19,6 +19,7 @@ jobs:
     name: Format
     uses: grovegs/workflows/.github/workflows/package-format.yml@v2.2.1
     with:
+      runs-on: self-hosted
       files: "**/*.{json,md}"
       dotnet-project: .
       global-json-file: global.json
@@ -28,6 +29,7 @@ jobs:
     name: Test
     uses: grovegs/workflows/.github/workflows/package-tests.yml@v2.2.1
     with:
+      runs-on: self-hosted
       dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
       global-json-file: global.json
 
@@ -41,7 +43,7 @@ jobs:
     name: Checks Passed
     needs: [format, test, installers]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: ✅ Check Results
