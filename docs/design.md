@@ -56,16 +56,24 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
 ```
-[ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ + │                ⚙
+[ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
 ```
 
 "+" opens a project on that computer, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them.
 
-**Settings.** A gear at the end of the tabs, and Cmd+comma. It has only remote access and the version:
+The picker is also where all of remote access is set up, so there is no settings page:
 
-- Remote access is off at first. While it is on, the gear has a dot.
-- Turning it on shows a QR code for phones and tablets, and "Copy link" for computers. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer.
-- The list of devices, each with "Remove", which also ends its connection.
+```
+✓ This Mac
+  Studio Mac        2 tabs, 1 needs an answer
+  Work PC           offline
+  ─────────
+  + Connect to another computer…
+  Allow access to this Mac…            off
+```
+
+- **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline.
+- **Allow access to this Mac** is the other direction, and is off at first. Turning it on shows a QR code for phones and tablets, and "Copy link" for computers. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
 
 Canopy chooses ports, addresses and frame rates itself.
 
@@ -275,6 +283,8 @@ The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest wit
 - Each Canopy has its own key and a self-signed certificate, made on first use and readable by the user only. A device is recognized by its key, not by an address or a password.
 - The pairing link, also shown as a QR code, carries the addresses, the key fingerprint of the computer and a secret that works once and for 5 minutes. After the secret, the user still has to allow the device. Every device can be removed.
 - All traffic is TLS from device to device, with both certificates checked against the known fingerprints, inside a WebSocket. A tunnel therefore sees nothing but encrypted bytes, and Canopy has no cryptography of its own.
+- A device tries all known addresses at once and keeps the first one that proves to be the right computer. Some never answer, such as those of a VPN or behind a firewall.
+- With its firewall on, macOS may ask whether Canopy may accept connections. Until the user allows it, only the tunnel gets through.
 - On the same network a device connects directly. From outside, Canopy runs `cloudflared` in the background, and the same connection goes through its temporary address. The user needs no account and nobody runs a server. Canopy downloads the version it was tested with when remote access is first turned on, and runs it only if the hash matches.
 - The address of the tunnel lasts as long as `cloudflared` runs, so it keeps running while Canopy restarts. A device learns a new address when it is next on the same network.
 - The tunnel only carries. Cloudflare offers these addresses for testing and may stop them, so nothing else may depend on it. [iroh](https://docs.iroh.computer) is the likely replacement.
@@ -320,7 +330,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart |
 | N3a | Pairing        | Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off                                                                    |
 | N3b | Shared tabs    | The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video                                                      |
-| N3c | From outside   | The same through the tunnel, turned on in the settings                                                                                                                                              |
+| N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                        |
 | N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                        |
 | N5  | H.264, Windows | Hardware video on mobile; D3D11 game view                                                                                                                                                           |
 | N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                   |
