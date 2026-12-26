@@ -55,6 +55,8 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **Size of the game.** A button next to the name of the project, above the chat, chooses the size of its game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
 
+**Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
+
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
 ```
