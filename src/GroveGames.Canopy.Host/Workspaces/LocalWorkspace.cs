@@ -25,6 +25,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly WorkspaceInfo _info;
     private readonly WorkspaceActions _actions;
     private readonly AgentChat _chat;
+    private readonly ProjectFiles _files;
     private readonly SharedGame? _game;
     private readonly LinkGameStream? _linkStream;
     private readonly ITimer _viewTimer;
@@ -84,6 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
         _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, agent.Name, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
         _actions = new WorkspaceActions();
+        _files = new ProjectFiles(project.Directory, timeProvider);
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
         _engineTask = Task.CompletedTask;
         _branch = string.Empty;
@@ -161,6 +163,16 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     public Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
     {
         return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true);
+    }
+
+    public Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
+    {
+        return _chat.GetCommandsAsync();
+    }
+
+    public Task<ImmutableArray<string>> FindFilesAsync(string text)
+    {
+        return _files.FindAsync(text, CancellationToken.None);
     }
 
     public Task<bool> TakeBackAsync()

@@ -96,10 +96,10 @@ public sealed class ChatPaneTests
             return Task.FromResult(true);
         }
 
-        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
-            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
@@ -509,6 +509,46 @@ public sealed class ChatPaneTests
             await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
             Assert.Equal([null, "s1"], agent.Resumed);
             Assert.Equal(["", "model=small"], agent.Settings);
+        });
+    }
+
+    [Fact]
+    public Task Slash_AtTheStart_OffersTheCommandsOfTheAgent()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Focus();
+            window.KeyTextInput("/co");
+            await WaitForAsync(() => VisibleText(window).Contains("/compact") && VisibleText(window).Contains("Show what is used"));
+
+            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Equal("/context ", input.Text);
+            Assert.DoesNotContain("/compact", VisibleText(window));
+            Assert.Empty(agent.Session.Calls);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await WaitForAsync(() => agent.Session.Calls.Contains("send /context"));
+        });
+    }
+
+    [Fact]
+    public Task Agent_ThatGoesOnWithAnotherSetting_KeepsItsSession()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            agent.Session.Raise(AgentEvent.SettingChanged("model", "small"));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => VisibleText(window).Contains("Small 1") && window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
+
+            Send(window, "second");
+
+            await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
+            Assert.Single(agent.Resumed);
         });
     }
 }

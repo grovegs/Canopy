@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -14,9 +15,9 @@ public sealed class ClaudeAgent : IAgent
 
     private readonly ImmutableArray<AgentSignInMethod> _signInMethods;
     private readonly string? _configuredCommand;
+    private readonly ConcurrentDictionary<string, ClaudeOffer> _offers;
     private string? _command;
     private string? _path;
-    private ImmutableArray<ClaudeModel> _models;
 
     public string Name => "Claude";
     public string InstallHint => "npm install -g @anthropic-ai/claude-code";
@@ -25,7 +26,7 @@ public sealed class ClaudeAgent : IAgent
     public ClaudeAgent(string? command)
     {
         _configuredCommand = command;
-        _models = [];
+        _offers = new ConcurrentDictionary<string, ClaudeOffer>();
         _signInMethods =
         [
             new AgentSignInMethod(SubscriptionMethod, "Sign in with Claude"),
@@ -63,25 +64,35 @@ public sealed class ClaudeAgent : IAgent
         return result.ExitCode == 0;
     }
 
-    // Asking for the models sends nothing to the model, and the CLI leaves when it has answered.
-    public async Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+    // Asking sends nothing to the model, and the CLI leaves when it has answered.
+    public async Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
     {
-        if (_models.IsEmpty)
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        if (!_offers.TryGetValue(directory, out var offer))
         {
-            string[] arguments = ["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"];
+            var startInfo = CreateStartInfo(["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"]);
+            startInfo.WorkingDirectory = directory;
 
             try
             {
-                var result = await CommandRunner.RunAsync(CreateStartInfo(arguments), ClaudeRequest.Initialize, cancellationToken).ConfigureAwait(false);
-                _models = ClaudeOptions.ReadModels(result.Output);
+                var result = await CommandRunner.RunAsync(startInfo, ClaudeRequest.Initialize, cancellationToken).ConfigureAwait(false);
+                offer = ClaudeOptions.Read(result.Output);
             }
             catch (Exception exception) when (exception is Win32Exception or IOException)
             {
                 // The chat works without a choice.
             }
+
+            if (offer is null)
+            {
+                return default;
+            }
+
+            _offers[directory] = offer;
         }
 
-        return ClaudeOptions.Create(_models, chosen);
+        return new AgentFeatures(ClaudeOptions.Create(offer, chosen), offer.Commands);
     }
 
     public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)

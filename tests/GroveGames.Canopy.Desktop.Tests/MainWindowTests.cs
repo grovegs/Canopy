@@ -69,10 +69,10 @@ public sealed class MainWindowTests
             return Task.FromResult(true);
         }
 
-        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
-            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)

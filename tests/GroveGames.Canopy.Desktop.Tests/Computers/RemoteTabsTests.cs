@@ -95,10 +95,10 @@ public sealed class RemoteTabsTests
             return Task.FromResult(true);
         }
 
-        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
-            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
@@ -632,6 +632,11 @@ public sealed class RemoteTabsTests
             {
                 big.SetLength(100 * 1024 * 1024 + 1);
             }
+
+            var remote = FindTab(notebook)!.View.Workspace;
+            Assert.Equal("compact", (await remote.GetCommandsAsync())[0].Name);
+            await File.WriteAllTextAsync(Path.Combine(remote.Info.Directory, "Goblin.cs"), string.Empty, TestContext.Current.CancellationToken);
+            Assert.Equal(["Goblin.cs"], await remote.FindFilesAsync("goblin"));
 
             // A file that did not come from the device is not the device's to name.
             Assert.False(await FindTab(notebook)!.View.Workspace.AskAsync("read this", [path]));

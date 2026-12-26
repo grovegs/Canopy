@@ -69,6 +69,18 @@ internal sealed class RemoteWorkspace : IWorkspace
         return _workspaces.SendFileAsync(_info.Id, path, cancellationToken);
     }
 
+    public async Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
+    {
+        return await _workspaces.RequestAsync(RemoteCommandKind.GetCommands, _info.Id, string.Empty) is { } reply ? reply.Commands : [];
+    }
+
+    public async Task<ImmutableArray<string>> FindFilesAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return await _workspaces.RequestAsync(RemoteCommandKind.FindFiles, _info.Id, text) is { } reply ? reply.Files : [];
+    }
+
     public async Task<bool> TakeBackAsync()
     {
         return await _workspaces.RequestAsync(RemoteCommandKind.TakeBack, _info.Id, string.Empty) is { IsDone: true };

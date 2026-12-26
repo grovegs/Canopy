@@ -45,6 +45,7 @@
             <Button x:Name="TakeBackButton" Grid.Column="2" Classes="quiet" Content="Edit" ToolTip.Tip="Take this message back. It is sent when the agent is done." />
           </Grid>
           <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
+          <Decorator x:Name="SuggestionsHost" />
           <TextBox x:Name="Input" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Describe a change to your game" />
           <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
             <Button x:Name="AddFileButton" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
