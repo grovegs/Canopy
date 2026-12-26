@@ -1,0 +1,164 @@
+﻿using GroveGames.Canopy.Host.Games;
+
+namespace GroveGames.Canopy.Host.Tests.Games;
+
+public sealed class SharedGameTests
+{
+    private sealed class TestStream : IGameStream
+    {
+        private readonly List<string> _calls;
+        private byte[]? _frame;
+
+        public bool IsRunning => true;
+        public bool HasFrame => _frame is not null;
+        public List<string> Calls => _calls;
+
+        public event Action? RunningChanged;
+        public event Action? FrameReady;
+
+        public TestStream()
+        {
+            _calls = [];
+        }
+
+        public void Show(byte[] frame)
+        {
+            _frame = frame;
+            FrameReady?.Invoke();
+        }
+
+        public bool TryTakeFrame(ref byte[] buffer, out int length)
+        {
+            if (buffer.Length < _frame!.Length)
+            {
+                buffer = new byte[_frame.Length];
+            }
+
+            _frame.CopyTo(buffer, 0);
+            length = _frame.Length;
+            return true;
+        }
+
+        public void SetView(int width, int height, double scale)
+        {
+            _calls.Add($"view {width}x{height}");
+        }
+
+        public void SetPaused(bool isPaused)
+        {
+            _calls.Add(isPaused ? "pause" : "go on");
+            RunningChanged?.Invoke();
+        }
+
+        public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
+        {
+            _calls.Add(phase.ToString());
+        }
+
+        public void SendScroll(double x, double y)
+        {
+        }
+
+        public void SendKey(ushort usage, string text, bool isPressed)
+        {
+            _calls.Add("key " + text);
+        }
+
+        public void ResetInput()
+        {
+            _calls.Add("reset");
+        }
+    }
+
+    private static byte[]? Take(GameViewer viewer)
+    {
+        byte[] buffer = [];
+        return viewer.TryTakeFrame(ref buffer, out var length) ? buffer[..length] : null;
+    }
+
+    [Fact]
+    public void Frame_TwoViewers_BothGetItAndALateOneTheLast()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        using var first = game.Open();
+        using var second = game.Open();
+        first.SetPaused(false);
+
+        stream.Show([1]);
+        stream.Show([2, 2]);
+
+        Assert.Equal([2, 2], Take(first));
+        Assert.Null(Take(first));
+        Assert.Null(Take(second));
+        second.SetPaused(false);
+        Assert.Equal([2, 2], Take(second));
+    }
+
+    [Fact]
+    public void Paused_GameStopsSendingOnlyWhenNobodyWatches()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        var first = game.Open();
+        var second = game.Open();
+        first.SetPaused(false);
+        second.SetPaused(false);
+        stream.Calls.Clear();
+
+        first.SetPaused(true);
+        Assert.DoesNotContain("pause", stream.Calls);
+        second.Dispose();
+
+        Assert.Equal("pause", stream.Calls[^1]);
+    }
+
+    [Fact]
+    public void Size_IsThatOfTheViewerWhoPlays()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        var notebook = game.Open();
+        var phone = game.Open();
+        notebook.SetPaused(false);
+        notebook.SetView(800, 600, 2);
+        phone.SetPaused(false);
+        phone.SetView(300, 700, 3);
+        Assert.Equal("view 800x600", stream.Calls[^1]);
+
+        phone.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0, 0);
+        Assert.DoesNotContain("view 300x700", stream.Calls);
+        phone.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0, 0);
+
+        Assert.Equal(["reset", "view 300x700", "Pressed"], stream.Calls[^3..]);
+        phone.Dispose();
+        Assert.Equal("view 800x600", stream.Calls[^1]);
+    }
+
+    [Fact]
+    public void Frames_Many_DoNotAllocate()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        using var viewer = game.Open();
+        viewer.SetPaused(false);
+        var frame = new byte[100];
+        byte[] buffer = [];
+
+        for (var i = 0; i < 5; i++)
+        {
+            stream.Show(frame);
+            viewer.TryTakeFrame(ref buffer, out _);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0; i < 100; i++)
+        {
+            stream.Show(frame);
+            viewer.TryTakeFrame(ref buffer, out _);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+}

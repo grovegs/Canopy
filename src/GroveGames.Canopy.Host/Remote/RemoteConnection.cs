@@ -43,20 +43,28 @@ public sealed class RemoteConnection : IAsyncDisposable
     }
 
     // Throws IOException when the other side is gone.
-    public async ValueTask SendAsync(ReadOnlyMemory<byte> message, CancellationToken cancellationToken)
+    public ValueTask SendAsync(ReadOnlyMemory<byte> message, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(message.Length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(message.Length, MaxMessage);
+        return SendAsync(message, default, cancellationToken);
+    }
+
+    // Sends both parts as one message.
+    public async ValueTask SendAsync(ReadOnlyMemory<byte> start, ReadOnlyMemory<byte> rest, CancellationToken cancellationToken)
+    {
+        var length = start.Length + rest.Length;
+        ArgumentOutOfRangeException.ThrowIfZero(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, MaxMessage);
         ObjectDisposedException.ThrowIf(_disposed == 1, this);
 
         await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            var size = HeaderSize + message.Length;
+            var size = HeaderSize + length;
             EnsureSize(ref _sendBuffer, size);
-            BinaryPrimitives.WriteInt32LittleEndian(_sendBuffer, message.Length);
-            message.Span.CopyTo(_sendBuffer.AsSpan(HeaderSize));
+            BinaryPrimitives.WriteInt32LittleEndian(_sendBuffer, length);
+            start.Span.CopyTo(_sendBuffer.AsSpan(HeaderSize));
+            rest.Span.CopyTo(_sendBuffer.AsSpan(HeaderSize + start.Length));
 
             // Half a message would garble all that follow, so a send that began is not cancelled.
             await _stream.WriteAsync(_sendBuffer.AsMemory(0, size), CancellationToken.None).ConfigureAwait(false);

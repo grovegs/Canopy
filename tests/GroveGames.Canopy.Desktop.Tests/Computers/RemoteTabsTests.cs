@@ -1,0 +1,495 @@
+﻿using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Channels;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.LogicalTree;
+using GroveGames.Canopy.Desktop.Chats;
+using GroveGames.Canopy.Desktop.Computers;
+using GroveGames.Canopy.Desktop.Games;
+using GroveGames.Canopy.Desktop.Workspaces;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Projects;
+using SkiaSharp;
+
+namespace GroveGames.Canopy.Desktop.Tests.Computers;
+
+// Two Canopys in one process, connected as they would be over a network.
+public sealed class RemoteTabsTests
+{
+    private sealed class TestSession : IAgentSession
+    {
+        private readonly Channel<AgentEvent> _events;
+        private readonly List<string> _calls;
+
+        public ChannelReader<AgentEvent> Events => _events.Reader;
+        public List<string> Calls => _calls;
+
+        public TestSession()
+        {
+            _events = Channel.CreateUnbounded<AgentEvent>();
+            _calls = [];
+        }
+
+        public void Raise(AgentEvent agentEvent)
+        {
+            _events.Writer.TryWrite(agentEvent);
+        }
+
+        public Task SendAsync(string text, CancellationToken cancellationToken)
+        {
+            _calls.Add("send " + text);
+            return Task.CompletedTask;
+        }
+
+        public Task InterruptAsync(CancellationToken cancellationToken)
+        {
+            _calls.Add("interrupt");
+            return Task.CompletedTask;
+        }
+
+        public Task AnswerAsync(string permissionId, AgentPermissionAnswer answer, CancellationToken cancellationToken)
+        {
+            _calls.Add($"{permissionId} {answer}");
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _events.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class TestAgent : IAgent
+    {
+        private TestSession _session;
+
+        public string Name => "Test";
+        public string InstallHint => string.Empty;
+        public ImmutableArray<AgentSignInMethod> SignInMethods => [];
+        public TestSession Session => _session;
+
+        public TestAgent()
+        {
+            _session = new TestSession();
+        }
+
+        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(AgentStatus.Ready);
+        }
+
+        public Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
+        {
+            _session = new TestSession();
+            return Task.FromResult<IAgentSession>(_session);
+        }
+    }
+
+    private sealed class TestGame : IGameStream
+    {
+        private readonly List<string> _calls;
+        private byte[]? _frame;
+        private bool _isPaused;
+
+        public bool IsRunning => true;
+        public bool HasFrame => _frame is not null;
+        public bool IsPaused => _isPaused;
+        public List<string> Calls => _calls;
+
+        public event Action? RunningChanged;
+        public event Action? FrameReady;
+
+        public TestGame()
+        {
+            _calls = [];
+        }
+
+        public void Show(byte[] frame)
+        {
+            _frame = frame;
+            FrameReady?.Invoke();
+        }
+
+        public bool TryTakeFrame(ref byte[] buffer, out int length)
+        {
+            buffer = [.. _frame!];
+            length = buffer.Length;
+            return true;
+        }
+
+        public void SetView(int width, int height, double scale)
+        {
+            Add($"view {width}x{height}");
+        }
+
+        public void SetPaused(bool isPaused)
+        {
+            _isPaused = isPaused;
+            RunningChanged?.Invoke();
+        }
+
+        public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
+        {
+            Add(string.Create(CultureInfo.InvariantCulture, $"{phase} {x:0.00} {y:0.00}"));
+        }
+
+        public void SendScroll(double x, double y)
+        {
+        }
+
+        public void SendKey(ushort usage, string text, bool isPressed)
+        {
+            Add($"key {text} {isPressed}");
+        }
+
+        public void ResetInput()
+        {
+        }
+
+        public bool Has(string call)
+        {
+            lock (_calls)
+            {
+                return _calls.Contains(call);
+            }
+        }
+
+        private void Add(string call)
+        {
+            lock (_calls)
+            {
+                _calls.Add(call);
+            }
+        }
+    }
+
+    private sealed class TestEngine : IEngine
+    {
+        private readonly TestGame _game;
+        private readonly List<string> _calls;
+
+        public string Name => "Engine";
+        public string Icon => "M0,0 L16,16";
+        public TestGame Game => _game;
+        public List<string> Calls => _calls;
+
+        public TestEngine()
+        {
+            _game = new TestGame();
+            _calls = [];
+        }
+
+        public bool Supports(string directory)
+        {
+            return true;
+        }
+
+        public string GetInstructions(string directory)
+        {
+            return string.Empty;
+        }
+
+        public string? FindGameIcon(string directory)
+        {
+            var path = Path.Combine(directory, "icon.png");
+            return File.Exists(path) ? path : null;
+        }
+
+        public IGameStream? GetStream(string directory)
+        {
+            return _game;
+        }
+
+        public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            _calls.Add("open " + Path.GetFileName(directory));
+            return Task.FromResult(EngineResult.Open());
+        }
+
+        public async Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
+            return EngineResult.Closed();
+        }
+
+        public Task AnswerAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            _calls.Add($"close {Path.GetFileName(directory)} {answer}".TrimEnd());
+            return Task.FromResult(answer.Length > 0 ? EngineResult.Closed() : EngineResult.Question("Save first?", "A.unity", [new EngineChoice(EngineChoiceKind.Answer, "Discard", "discard")]));
+        }
+    }
+
+    // The Mac has the project One open, and the notebook is connected to it.
+    private static Task RunAsync(Func<Window, Window, TestAgent, TestEngine, Task> test)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            Directory.CreateDirectory(Path.Combine(root, "One"));
+            await File.WriteAllBytesAsync(Path.Combine(root, "One", "icon.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            var agent = new TestAgent();
+            var engine = new TestEngine();
+            var mac = Open(agent, engine, Path.Combine(root, "mac"), Path.Combine(root, "One"), FindFreePort());
+            var notebook = Open(new TestAgent(), new TestEngine(), Path.Combine(root, "notebook"), null);
+            await PairAsync(mac, notebook);
+            await test(mac, notebook, agent, engine);
+            await CloseAsync(notebook);
+            await CloseAsync(mac);
+            Directory.Delete(root, recursive: true);
+        });
+    }
+
+    // The Mac needs the same port again after its access was off.
+    private static int FindFreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
+    {
+        var window = new MainWindow(agent, [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
+        window.Show();
+        return window;
+    }
+
+    private static async Task PairAsync(Window mac, Window notebook)
+    {
+        ChooseInMenu(mac, $"Allow access to {ThisComputer.LabelInText}…");
+        mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
+        await WaitForAsync(() => IsShown(mac, "It works once"));
+        Click(mac, "Copy link for a new device");
+        await WaitForAsync(() => IsShown(mac, "Copied."));
+        var link = await mac.Clipboard!.TryGetTextAsync();
+        ChooseInMenu(notebook, "Connect to another computer…");
+        notebook.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        Click(notebook, "Connect");
+        await WaitForAsync(() => IsShown(mac, "Allow “"));
+        Click(mac, "Allow");
+        ChooseInMenu(mac, ThisComputer.Label);
+        await WaitForAsync(() => FindTab(notebook) is not null);
+    }
+
+    private static async Task CloseAsync(Window window)
+    {
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Close();
+
+        while (!isClosed)
+        {
+            foreach (var label in (ReadOnlySpan<string>)["Quit", "Discard"])
+            {
+                if (FindButton(window, label) is not null)
+                {
+                    Click(window, label);
+                }
+            }
+
+            await Task.Delay(5);
+        }
+    }
+
+    private static void ChooseInMenu(Window window, string label)
+    {
+        ClickItem(window, "▾");
+        ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
+    }
+
+    private static void ClickItem(ILogical parent, string label)
+    {
+        parent.GetLogicalDescendants().OfType<Button>()
+            .First(b => b.IsShown() && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static Button? FindButton(ILogical parent, string label)
+    {
+        return parent.GetLogicalDescendants().OfType<Button>().SingleOrDefault(b => b.IsShown() && Equals(b.Content, label));
+    }
+
+    private static void Click(ILogical parent, string label)
+    {
+        FindButton(parent, label)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static WorkspaceTab? FindTab(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<WorkspaceTab>().SingleOrDefault(tab => tab.IsShown());
+    }
+
+    private static async Task SelectTabAsync(Window window)
+    {
+        window.UpdateLayout();
+        var tab = FindTab(window)!;
+        var point = tab.TranslatePoint(new Point(5, 5), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        await WaitForAsync(() => window.GetLogicalDescendants().OfType<ChatPane>().Any(pane => pane.IsShown()));
+    }
+
+    private static void Send(Window window, string text)
+    {
+        window.GetLogicalDescendants().OfType<TextBox>().Single(box => box.IsShown()).Text = text;
+        Click(window, "Send");
+    }
+
+    private static bool IsShown(ILogical window, string text)
+    {
+        return window.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsShown() && (t.Inlines is { Count: > 0 } ? t.Inlines.Text : t.Text)?.Contains(text) == true);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), describe?.Invoke() ?? "Timed out.");
+            await Task.Delay(5);
+        }
+    }
+
+    [Fact]
+    public Task Chat_FromBothSides_IsOneConversation()
+    {
+        return RunAsync(async (mac, notebook, agent, _) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindButton(notebook, "Send") is not null);
+
+            Send(notebook, "jump higher");
+            await WaitForAsync(() => IsShown(mac, "jump higher") && IsShown(notebook, "jump higher") && FindButton(notebook, "Stop") is not null);
+            Assert.Equal(["send jump higher"], agent.Session.Calls);
+
+            agent.Session.Raise(AgentEvent.TextReceived("It **jumps"));
+            await WaitForAsync(() => IsShown(notebook, "jumps"));
+            agent.Session.Raise(AgentEvent.TextReceived(" higher**. ğ"));
+            await WaitForAsync(() => IsShown(notebook, "It jumps higher. ğ") && IsShown(mac, "It jumps higher. ğ"));
+            agent.Session.Raise(AgentEvent.MessageCompleted());
+            agent.Session.Raise(AgentEvent.PermissionRequested("p1", "Run this command?", "rm x", true));
+            await WaitForAsync(() => IsShown(notebook, "rm x") && IsShown(mac, "rm x"));
+
+            ClickItem(notebook, "▾");
+            Assert.True(IsShown(notebook, "1 tab, 1 needs an answer"));
+            ClickItem(notebook, "▾");
+            Click(notebook, "Don't allow");
+            await WaitForAsync(() => !IsShown(mac, "rm x") && !IsShown(notebook, "rm x"));
+            Assert.Equal("p1 Deny", agent.Session.Calls[^1]);
+
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => FindButton(notebook, "New chat") is { IsEnabled: true });
+            Send(mac, "and lower");
+            await WaitForAsync(() => IsShown(notebook, "and lower"));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => FindButton(notebook, "New chat") is { IsEnabled: true });
+
+            Click(notebook, "New chat");
+            await WaitForAsync(() => !IsShown(mac, "jump higher") && !IsShown(notebook, "and lower") && FindButton(notebook, "History") is not null);
+            Click(notebook, "History");
+            await WaitForAsync(() => IsShown(notebook, "jump higher"));
+            ClickItem(notebook.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown()), "jump higher");
+            await WaitForAsync(() => IsShown(mac, "It jumps higher. ğ") && IsShown(notebook, "and lower"));
+        });
+    }
+
+    [Fact]
+    public Task Game_OnTheOtherComputer_IsShownAndPlayed()
+    {
+        return RunAsync(async (mac, notebook, _, engine) =>
+        {
+            using var bitmap = new SKBitmap(100, 100);
+            bitmap.Erase(SKColors.Red);
+            var frame = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
+            await SelectTabAsync(notebook);
+            var view = notebook.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+            await WaitForAsync(() => view.IsRunning && FindTab(notebook)!.GetLogicalDescendants().OfType<Image>().Any(), () => $"running {view.IsRunning}");
+
+            for (var i = 1; i <= 10; i++)
+            {
+                engine.Game.Show(frame);
+                await WaitForAsync(() => view.ShownFrames >= i, () => $"frame {i}, shown {view.ShownFrames}, paused {engine.Game.IsPaused}");
+            }
+
+            var here = mac.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+            await WaitForAsync(() => here.IsRunning && here.ShownFrames > 0);
+
+            notebook.UpdateLayout();
+            var center = view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height / 2), notebook)!.Value;
+            notebook.MouseDown(center, MouseButton.Left);
+            notebook.MouseUp(center, MouseButton.Left);
+            notebook.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+            await WaitForAsync(() => engine.Game.Has("Pressed 0.50 0.50") && engine.Game.Has("key a True"));
+            Assert.True(engine.Game.Has($"view {(int)view.Bounds.Width}x{(int)view.Bounds.Height}"));
+        });
+    }
+
+    [Fact]
+    public Task Tabs_ClosedAndOpenedFromTheOtherComputer_FollowOnBothSides()
+    {
+        return RunAsync(async (mac, notebook, _, engine) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindTab(notebook)!.View.Workspace.State.IsStarted);
+            Click(FindTab(notebook)!, "✕");
+            Assert.True(IsShown(notebook, "Close One?"));
+            Click(notebook, "Close");
+            await WaitForAsync(() => IsShown(notebook, "Save first?") && IsShown(mac, "Save first?"));
+
+            Click(notebook, "Discard");
+            await WaitForAsync(() => FindTab(mac) is null && FindTab(notebook) is null);
+            Assert.Equal(["open One", "close One", "close One discard"], engine.Calls);
+
+            ClickItem(notebook, "One");
+            await WaitForAsync(() => FindTab(mac) is not null && FindTab(notebook) is { } tab && tab.View.Workspace.State.IsStarted && tab.View.IsShown());
+            Assert.Equal("open One", engine.Calls[^1]);
+        });
+    }
+
+    [Fact]
+    public Task Connection_LostAndBack_ShowsWhatHappenedMeanwhile()
+    {
+        return RunAsync(async (mac, notebook, agent, _) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindButton(notebook, "Send") is not null);
+            Send(notebook, "first");
+            await WaitForAsync(() => IsShown(notebook, "first"));
+            ChooseInMenu(mac, $"Allow access to {ThisComputer.LabelInText}…");
+            var access = mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single();
+
+            access.IsChecked = false;
+            await WaitForAsync(() => FindTab(notebook) is null);
+            Assert.False(IsShown(notebook, "first"));
+            agent.Session.Raise(AgentEvent.TextReceived("done"));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            ChooseInMenu(mac, ThisComputer.Label);
+            await WaitForAsync(() => IsShown(mac, "done"));
+
+            access.IsChecked = true;
+            await WaitForAsync(() => IsShown(notebook, "done"));
+            Assert.True(IsShown(notebook, "first"));
+        });
+    }
+}

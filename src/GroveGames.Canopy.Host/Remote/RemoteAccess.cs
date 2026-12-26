@@ -12,6 +12,7 @@ public sealed class RemoteAccess : IAsyncDisposable
     private readonly string _name;
     private readonly IPEndPoint _endPoint;
     private readonly Func<string, CancellationToken, Task<bool>> _allow;
+    private readonly Func<RemoteConnection, Task> _serve;
     private readonly TimeProvider _timeProvider;
     private readonly RemotePeersFile _devices;
     private readonly SemaphoreSlim _gate;
@@ -25,12 +26,14 @@ public sealed class RemoteAccess : IAsyncDisposable
     // Comes from any thread.
     public event Action? Changed;
 
-    public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
+    // The serve function talks to one device until it leaves.
+    public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, Func<RemoteConnection, Task> serve, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(endPoint);
         ArgumentNullException.ThrowIfNull(allow);
+        ArgumentNullException.ThrowIfNull(serve);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _directory = Path.Combine(dataDirectory, "remote");
@@ -38,6 +41,7 @@ public sealed class RemoteAccess : IAsyncDisposable
         _name = name;
         _endPoint = endPoint;
         _allow = allow;
+        _serve = serve;
         _timeProvider = timeProvider;
         _devices = new RemotePeersFile(Path.Combine(_directory, "devices.json"));
         _gate = new SemaphoreSlim(1);
@@ -154,11 +158,7 @@ public sealed class RemoteAccess : IAsyncDisposable
     {
         Changed?.Invoke();
 
-        // Nothing is served yet, but reading is what notices that the device left.
-        while (!(await connection.ReceiveAsync(CancellationToken.None).ConfigureAwait(false)).IsEmpty)
-        {
-        }
-
+        await _serve(connection).ConfigureAwait(false);
         await connection.DisposeAsync().ConfigureAwait(false);
         Changed?.Invoke();
     }

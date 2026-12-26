@@ -104,16 +104,23 @@ public sealed class ChatLog
         File.Move(_path, Path.Combine(_savedDirectory, Guid.NewGuid().ToString("N") + Extension));
     }
 
-    // Makes a saved conversation the current one. Load reads it.
-    public void Open(SavedChat chat)
+    // Makes a saved conversation the current one. Load reads it. The id can come from another device.
+    public void Open(string id)
     {
-        if (!File.Exists(chat.Path))
+        if (!Guid.TryParseExact(id, "N", out _))
+        {
+            return;
+        }
+
+        var path = Path.Combine(_savedDirectory, id + Extension);
+
+        if (!File.Exists(path))
         {
             return;
         }
 
         StartNew();
-        File.Move(chat.Path, _path);
+        File.Move(path, _path);
     }
 
     public ImmutableArray<SavedChat> ListSaved()
@@ -127,7 +134,7 @@ public sealed class ChatLog
 
         foreach (var path in Directory.EnumerateFiles(_savedDirectory, "*" + Extension))
         {
-            chats.Add(new SavedChat(path, ReadTitle(path) ?? string.Empty, File.GetLastWriteTime(path)));
+            chats.Add(new SavedChat(Path.GetFileNameWithoutExtension(path), ReadTitle(path) ?? string.Empty, File.GetLastWriteTime(path)));
         }
 
         chats.Sort(static (left, right) => right.ChangedAt.CompareTo(left.ChangedAt));

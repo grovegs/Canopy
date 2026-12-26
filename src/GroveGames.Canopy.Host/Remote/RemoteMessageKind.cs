@@ -1,0 +1,16 @@
+﻿namespace GroveGames.Canopy.Host.Remote;
+
+// The first byte of every message after the welcome.
+internal enum RemoteMessageKind : byte
+{
+    // From the device to the computer with the tabs.
+    Command = 1,
+    Input = 2,
+
+    // The other way.
+    Reply = 16,
+    Tabs = 17,
+    State = 18,
+    Chat = 19,
+    Frame = 20,
+}

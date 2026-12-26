@@ -30,6 +30,10 @@ public sealed class GameLinkTests
             return _incoming.TryDequeue(out handles);
         }
 
+        public void Retain(nint handle)
+        {
+        }
+
         public void Release(nint handle)
         {
             _released.Enqueue(handle);
@@ -167,7 +171,7 @@ public sealed class GameLinkTests
 
         Assert.True(received.TryTake(out var surfaces, (int)s_timeout.TotalMilliseconds, TestContext.Current.CancellationToken));
         Dispose(link, path);
-        Assert.Equal([1, 2, 3], port.Released);
+        Assert.Equal([1, 2, 3, 4, 5, 6], port.Released);
         Assert.Equal([4, 5, 6], surfaces.Handles);
         Assert.Equal((1920, 1080), (surfaces.Width, surfaces.Height));
     }
@@ -220,6 +224,37 @@ public sealed class GameLinkTests
     }
 
     [Fact]
+    public void Release_FrameWithTwoUsers_GoesBackAfterBothAndOnlyWhileWatched()
+    {
+        var path = CreatePath();
+        var link = new GameLink(path, new TestSurfacePort());
+        link.FrameReady += slot =>
+        {
+            link.Retain(slot);
+            link.Retain(slot);
+        };
+        link.Start();
+        using var game = new TestGame(path);
+        game.Read();
+        game.Send(new GameMessage(GameMessageKind.Frame, 2, 0, 0, 0, 0));
+        game.Send(new GameMessage(GameMessageKind.Frame, 1, 0, 0, 0, 0));
+        Thread.Sleep(50);
+
+        link.Release(2);
+        link.Release(2);
+        link.SendScroll(0, 0);
+        link.SetWatched(true);
+        link.Release(1);
+        link.SendScroll(0, 0);
+
+        Assert.Equal(GameMessageKind.Scroll, game.Read().Kind);
+        var released = game.Read();
+        Assert.Equal((GameMessageKind.Release, 2u), (released.Kind, released.A));
+        Assert.Equal(GameMessageKind.Scroll, game.Read().Kind);
+        Dispose(link, path);
+    }
+
+    [Fact]
     public void Send_ManyMessages_DoesNotAllocate()
     {
         var path = CreatePath();
@@ -227,12 +262,15 @@ public sealed class GameLinkTests
         link.Start();
         using var game = new TestGame(path);
         game.Read();
+        link.SetWatched(true);
+        link.Retain(0);
         link.Release(0);
         game.Read();
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         for (var i = 0; i < 100; i++)
         {
+            link.Retain(1);
             link.Release(1);
         }
 

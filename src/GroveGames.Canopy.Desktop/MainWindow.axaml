@@ -17,9 +17,7 @@
             <TextBlock Text="▾" />
           </StackPanel>
         </Button>
-        <ScrollViewer x:Name="TabsScroller" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-          <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="4" />
-        </ScrollViewer>
+        <ScrollViewer x:Name="TabsScroller" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" />
         <Button x:Name="NewTabButton" Grid.Column="2" Classes="quiet" Content="+" Margin="4,0,0,0" ToolTip.Tip="New tab" />
       </Grid>
     </Border>

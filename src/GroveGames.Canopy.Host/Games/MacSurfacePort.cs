@@ -90,6 +90,14 @@ public sealed unsafe partial class MacSurfacePort : ISurfacePort
         return true;
     }
 
+    public void Retain(nint handle)
+    {
+        if (handle != 0)
+        {
+            _ = CFRetain(handle);
+        }
+    }
+
     public void Release(nint handle)
     {
         if (handle != 0)
@@ -158,6 +166,9 @@ public sealed unsafe partial class MacSurfacePort : ISurfacePort
 
     [LibraryImport(Surface)]
     private static partial nint IOSurfaceLookupFromMachPort(uint port);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial nint CFRetain(nint handle);
 
     [LibraryImport(CoreFoundation)]
     private static partial void CFRelease(nint handle);

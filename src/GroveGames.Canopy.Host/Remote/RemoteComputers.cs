@@ -9,6 +9,7 @@ public sealed class RemoteComputers : IAsyncDisposable
     private readonly string _name;
     private readonly TimeProvider _timeProvider;
     private readonly RemotePeersFile _file;
+    private readonly SynchronizationContext _context;
     private ImmutableArray<RemoteComputer> _all;
     private RemoteIdentity? _identity;
     private RemoteClient? _client;
@@ -29,6 +30,7 @@ public sealed class RemoteComputers : IAsyncDisposable
         _name = name;
         _timeProvider = timeProvider;
         _file = new RemotePeersFile(Path.Combine(_directory, "computers.json"));
+        _context = SynchronizationContext.Current ?? new SynchronizationContext();
         _all = [];
     }
 
@@ -113,7 +115,7 @@ public sealed class RemoteComputers : IAsyncDisposable
 
     private void Add(RemotePeer peer, RemoteConnection? connection)
     {
-        var computer = new RemoteComputer(peer, GetClient(), _file, _timeProvider);
+        var computer = new RemoteComputer(peer, GetClient(), _file, _context, _timeProvider);
         computer.Changed += OnComputerChanged;
         _all = _all.Add(computer);
         computer.Start(connection);

@@ -234,7 +234,7 @@ public sealed class MainWindowTests
 
     private static List<string> Tabs(Window window)
     {
-        return [.. window.GetLogicalDescendants().OfType<WorkspaceTab>().Select(tab => tab.View.Project.Name)];
+        return [.. window.GetLogicalDescendants().OfType<WorkspaceTab>().Select(tab => tab.View.Workspace.Info.Name)];
     }
 
     private static bool IsShown(ILogical window, string text)
@@ -311,7 +311,7 @@ public sealed class MainWindowTests
             var tab = window.GetLogicalDescendants().OfType<WorkspaceTab>().Single();
             Assert.True(IsShown(tab, "One"));
 
-            await tab.View.Chat.AskAsync("Add a menu\nwith a play button");
+            await tab.View.Workspace.AskAsync("Add a menu\nwith a play button");
             Assert.True(IsShown(tab, "Add a menu"));
             Assert.False(IsShown(tab, "One"));
 
@@ -319,13 +319,13 @@ public sealed class MainWindowTests
             var editor = tab.GetLogicalDescendants().OfType<TextBox>().Single();
             editor.Text = "Menu";
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-            Assert.Equal("Menu", tab.View.Title);
+            Assert.Equal("Menu", tab.View.Workspace.State.Title);
             Assert.True(IsShown(tab, "Menu"));
 
             tab.StartRename();
             editor.Text = "Something else";
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.Equal("Menu", tab.View.Title);
+            Assert.Equal("Menu", tab.View.Workspace.State.Title);
             await CloseAsync(window);
 
             window = Open(root, engine, null);
@@ -528,12 +528,12 @@ public sealed class MainWindowTests
             var window = Open(root, engine, Path.Combine(root, "One"));
             await WaitForAsync(() => IsShown(window, "Old.cs"));
             var view = window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().View;
-            Assert.True(view.NeedsAnswer);
+            Assert.True(view.Workspace.State.NeedsAnswer);
 
             Click(window, "Go on");
 
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
-            Assert.False(view.NeedsAnswer);
+            Assert.False(view.Workspace.State.NeedsAnswer);
             engine.Crash();
             await WaitForAsync(() => engine.Calls.Count == 3);
             Assert.Equal(["open One", "open One yes", "open One"], engine.Calls);
@@ -571,13 +571,14 @@ public sealed class MainWindowTests
             Connect(notebook, link);
             await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name}”?"));
             Click(mac, "Allow");
-            await WaitForAsync(() => IsShown(notebook, "Connected."));
-            Assert.False(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            await WaitForAsync(() => IsShown(notebook, "Open a game on"));
+            Assert.False(IsShown(notebook, "Engine is ready"));
+            Assert.Empty(Tabs(notebook));
             await WaitForAsync(() => IsShown(mac, "Connected now"));
 
             ChooseInMenu(notebook, ThisComputer.Label);
             Assert.True(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
-            Assert.False(IsShown(notebook, "Connected."));
+            Assert.False(IsShown(notebook, "Open a game on"));
             ChooseInMenu(notebook, ThisComputer.Name);
 
             Click(mac, "Remove");

@@ -5,8 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using GroveGames.Canopy.Host.Engines;
-using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Desktop.Workspaces;
 
@@ -45,14 +44,14 @@ internal sealed class WorkspaceTab : Border
         _title.DoubleTapped += (_, _) => StartRename();
         _editor.KeyDown += OnEditorKeyDown;
         _editor.LostFocus += (_, _) => EndRename(true);
-        view.ActivityChanged += ShowActivity;
-        ToolTip.SetTip(this, view.Project.Directory);
+        view.Workspace.StateChanged += ShowActivity;
+        ToolTip.SetTip(this, view.Workspace.Info.Directory);
         ToolTip.AddToolTipOpeningHandler(this, (_, _) => ShowDetails());
         ShowActivity();
 
-        if (view.Engine is { } engine)
+        if (view.Workspace.Info.EngineIcon.Length > 0)
         {
-            _ = ShowIconAsync(engine);
+            _ = ShowIconAsync(view.Workspace);
         }
     }
 
@@ -76,7 +75,7 @@ internal sealed class WorkspaceTab : Border
 
     internal void StartRename()
     {
-        _editor.Text = _view.Title;
+        _editor.Text = _view.Workspace.State.Title;
         _title.IsVisible = false;
         _editor.IsVisible = true;
         _editor.Focus();
@@ -94,40 +93,32 @@ internal sealed class WorkspaceTab : Border
         _title.IsVisible = true;
         var name = _editor.Text?.Trim() ?? string.Empty;
 
-        if (isKept && name != _view.Title)
+        if (isKept && name != _view.Workspace.State.Title)
         {
-            _view.Chat.Rename(name);
+            _view.Workspace.Rename(name);
         }
     }
 
-    private async Task ShowIconAsync(IEngine engine)
+    private async Task ShowIconAsync(IWorkspace workspace)
     {
         _icon.IsVisible = true;
-        var drawing = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(engine.Icon), StrokeThickness = 1.3, StrokeJoin = PenLineJoin.Round, Stretch = Stretch.Uniform, Margin = new Thickness(1) };
+        var drawing = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(workspace.Info.EngineIcon), StrokeThickness = 1.3, StrokeJoin = PenLineJoin.Round, Stretch = Stretch.Uniform, Margin = new Thickness(1) };
         _icon.Child = drawing;
 
-        // A large project has many files to look through.
-        var bitmap = await Task.Run(() => ReadIcon(engine));
-
-        if (bitmap is not null)
+        if (await workspace.ReadIconAsync() is { } image && Decode(image) is { } bitmap)
         {
             _icon.Child = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
         }
     }
 
-    private Bitmap? ReadIcon(IEngine engine)
+    private static Bitmap? Decode(byte[] image)
     {
         try
         {
-            if (engine.FindGameIcon(_view.Project.Directory) is not { } path)
-            {
-                return null;
-            }
-
-            using var stream = File.OpenRead(path);
+            using var stream = new MemoryStream(image);
             return Bitmap.DecodeToWidth(stream, IconPixels);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException)
         {
             // Not an image after all.
             return null;
@@ -137,16 +128,17 @@ internal sealed class WorkspaceTab : Border
     // Orange asks for an answer, gray only says that work goes on.
     private void ShowActivity()
     {
-        _title.Text = _view.Title;
-        _dot.IsVisible = _view.NeedsAnswer || _view.Chat.IsWorking;
-        _dot.Classes.Set("attention", _view.NeedsAnswer);
+        var state = _view.Workspace.State;
+        _title.Text = state.Title;
+        _dot.IsVisible = state.NeedsAnswer || state.IsWorking;
+        _dot.Classes.Set("attention", state.NeedsAnswer);
     }
 
     private void ShowDetails()
     {
-        var project = _view.Project;
-        var branch = GitWorktrees.ReadBranch(project.Directory);
-        ToolTip.SetTip(this, $"{_view.Title}\n\n{project.Name}{(_view.Engine is { } engine ? $"  ·  {engine.Name}" : string.Empty)}{(branch is null ? string.Empty : $"  ·  {branch}")}\n{project.Directory}\n\nDouble-click to rename");
+        var info = _view.Workspace.Info;
+        var state = _view.Workspace.State;
+        ToolTip.SetTip(this, $"{state.Title}\n\n{info.Name}{(info.EngineName.Length > 0 ? $"  ·  {info.EngineName}" : string.Empty)}{(state.Branch.Length > 0 ? $"  ·  {state.Branch}" : string.Empty)}\n{info.Directory}\n\nDouble-click to rename");
     }
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)

@@ -6,7 +6,8 @@ A native desktop app for developing a game: the running game on the left, a chat
 - **Agent chat:** sign in to Claude and ask for changes. No logs, only the conversation and what needs your permission. More CLI agents will follow.
 - **Tabs:** each tab has its own project, agent and engine. Work on several games at once, or twice on the same one in separate git worktrees.
 - **No engine buttons:** Canopy opens and closes the engine with its tab, and the agent runs, stops and recompiles the game.
-- **Mobile:** the same interface, connected to the desktop app.
+- **Other computers:** open the tabs of your Mac on another computer, with its games and conversations. Off until you turn it on.
+- **Mobile:** the same interface, connected to the desktop app. Not built yet.
 
 Unity and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
 

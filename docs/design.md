@@ -59,7 +59,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 [ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
 ```
 
-"+" opens a project on that computer, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them.
+"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. An HTML game has the size of the window that used it last.
 
 The picker is also where all of remote access is set up, so there is no settings page:
 
@@ -72,7 +72,7 @@ The picker is also where all of remote access is set up, so there is no settings
   Allow access to this Mac…            off
 ```
 
-- **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline.
+- **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
 - **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers "Copy link" for computers, and from N4 on a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
 
 Canopy chooses ports, addresses and frame rates itself.
@@ -104,7 +104,8 @@ Mobile shows the same two panes, one at a time or stacked. It has no computer of
 - The **Host** is a library inside the desktop app, not a separate executable.
 - The desktop shows the game through a **shared texture**. Pixels never pass through the CPU or a video codec.
 - Mobile receives **encoded video** from the Host, because a GPU texture can't leave the machine.
-- The agent is a **process that speaks JSON lines**. Host turns them into a few `AgentEvent`s, and desktop and mobile show the same events.
+- The agent is a **process that speaks JSON lines**. Host turns them into a few `AgentEvent`s.
+- A tab lives in Host as an `IWorkspace`: `LocalWorkspace` runs the agent and the engine, `RemoteWorkspace` mirrors one of another computer. The UI draws both the same way and does not know which one it has. A workspace belongs to the UI thread, and messages from the network are handed over to it.
 
 ---
 
@@ -215,7 +216,7 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 - **Which projects.** A folder with an `index.html`, or a Unity project with one in a folder of `Assets/StreamingAssets`. There the page wins over Unity, which stays closed. The agent still uses Unity for builds. When the game is later remade in Unity and the page is gone, the same folder opens Unity.
 - **How it runs.** In a browser the user has installed (Chrome, Edge, Brave or Chromium), started without a window and with a profile of its own in the project's `~/.canopy` folder. It shares no cookies or sign-ins with the user's browser, and what the game saves stays there. A Mac may have none of them, and the tab then says what to install. Windows always has Edge, but the browser takes its pipes in another way there, so HTML games only run on macOS for now.
 - **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
-- **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. A remote device needs the same JPEGs (N3b). The page gets the size of the pane and the pixels of the display.
+- **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. Remote devices get the same JPEGs. The page gets the size of the pane and the pixels of the display.
 - **Changes.** The page reloads 0.3 seconds after the last changed file. Canopy runs no build step, so a page that needs one, such as Vite, does not work yet.
 - **Dialogs.** `alert` and `confirm` stop the page where nobody sees them, so they are an `EngineResult.Question`.
 - **The agent** reads the page's console and errors in `engine.log`. It cannot see or click the page yet (Q12).
@@ -284,7 +285,11 @@ The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest wit
 - Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
 - Video: **JPEG first**, because it is simple and needs no codec work. Then **H.264** with the platform encoder and decoder.
 - A slow client gets fewer frames. It never slows the desktop or the engine.
-- Chat events are never dropped. A client that falls behind is disconnected and catches up on reconnect, so the Host will keep the conversation.
+- Nothing waits in a queue for a slow device. Host remembers what the device knows, and sends the newest state when the connection is free. A reply that is being written sends only what was added.
+- At most three frames are on their way to a device. The next one is sent when it has confirmed one.
+- After a lost connection the device gets everything again, and the tab it had open stays open.
+- Input is checked before it reaches an engine: known kinds, finite numbers and a limited size.
+- A Unity game is encoded by the Mac's media hardware, and only while a device watches it.
 
 ---
 
@@ -327,6 +332,17 @@ An HTML game (For The King, 420×800 points at 2x) on a Mac with a locked screen
 
 In Canopy's window, with a pane of 764×718 points: 60 FPS shown, the first picture after 0.6 seconds, 6 KB allocated for each frame and 35% of one processor core for Canopy itself, most of it for decoding.
 
+N3b, two Canopy windows in one process over the encrypted connection, with the second one 1000×700 points:
+
+| Game                       | Shown on the second window | Size of a frame | Processor of both windows |
+| -------------------------- | -------------------------- | --------------- | ------------------------- |
+| For The King (HTML)        | 60 FPS                     | about 120 KB    | 52% of one core           |
+| `UnityApplication`, Editor | 60 FPS                     | about 390 KB    | 62% of one core           |
+
+- The Mac encodes a frame of 1170×2532 pixels in 3 to 5 ms.
+- 60 such frames a second are 60 to 190 Mbit/s. A slower network shows fewer frames until there is H.264 (N5).
+- .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
+
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
 
 | Measured                                      | Result                                                                  |
@@ -343,20 +359,20 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 
 ## 11. Milestones (proposed)
 
-| #   | Milestone      | Done when                                                                                                                                                                                                                   |
-| --- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N0  | Restructure    | **Done.** Host and Desktop build and test green, in the style of `CLAUDE.md`                                                                                                                                                |
-| N1  | Agent chat     | **Done for Claude.** Sign-in, chat, permissions and stop work with the real CLI against a mock API. A real account is not tried yet                                                                                         |
-| N1b | More agents    | An ACP client works with at least one other CLI, chosen on the start screen                                                                                                                                                 |
-| N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                              |
-| N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                         |
-| N2c | HTML games     | **Done** on macOS. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                   |
-| N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off |
-| N3b | Shared tabs    | The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video                                                                              |
-| N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                                                |
-| N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                                                |
-| N5  | H.264, Windows | Hardware video on mobile; D3D11 game view                                                                                                                                                                                   |
-| N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                                           |
+| #   | Milestone      | Done when                                                                                                                                                                                                                                 |
+| --- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N0  | Restructure    | **Done.** Host and Desktop build and test green, in the style of `CLAUDE.md`                                                                                                                                                              |
+| N1  | Agent chat     | **Done for Claude.** Sign-in, chat, permissions and stop work with the real CLI against a mock API. A real account is not tried yet                                                                                                       |
+| N1b | More agents    | An ACP client works with at least one other CLI, chosen on the start screen                                                                                                                                                               |
+| N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                                            |
+| N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                                       |
+| N2c | HTML games     | **Done** on macOS. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                                 |
+| N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off               |
+| N3b | Shared tabs    | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video |
+| N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                                                              |
+| N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                                                              |
+| N5  | H.264, Windows | Hardware video on mobile; D3D11 game view                                                                                                                                                                                                 |
+| N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                                                         |
 
 ---
 
@@ -376,7 +392,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Desktop picture     | Shared GPU texture                                                       | Unity Render Streaming: encodes video to show it on the same machine, and needs a Node sidecar                                                                                     |
 | Surface transfer    | Mach ports                                                               | Global IOSurface ids: fail on macOS 15, and any process could read them                                                                                                            |
 | Editor              | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                                                                               |
-| Messages            | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Look again for remote messages (N3b)                                                               |
+| Messages            | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Remote messages are JSON, and binary for frames and input, all in Host                             |
 | Projects            | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                                                                                 |
 | Remote connection   | To the whole computer                                                    | To one tab: only one of them could be controlled                                                                                                                                   |
 | Way in from outside | A tunnel Canopy starts by itself                                         | A VPN: one more thing to install. A relay by Grove Games or by each user: a server to run. Port forwarding: fails behind many providers                                            |

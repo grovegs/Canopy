@@ -1,0 +1,141 @@
+﻿using System.Collections.Immutable;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Workspaces;
+
+namespace GroveGames.Canopy.Host.Remote;
+
+// A tab of another computer: what that computer last said about it.
+internal sealed class RemoteWorkspace : IWorkspace
+{
+    private readonly RemoteWorkspaces _workspaces;
+    private readonly WorkspaceInfo _info;
+    private readonly List<ChatMessage> _messages;
+    private readonly RemoteGameStream _game;
+    private WorkspaceState _state;
+    private bool _isStarted;
+
+    public WorkspaceInfo Info => _info;
+    public WorkspaceState State => _state;
+    public IReadOnlyList<ChatMessage> Messages => _messages;
+    public RemoteGameStream Game => _game;
+
+    public event Action? StateChanged;
+    public event Action<int>? MessagesChanged;
+
+    public RemoteWorkspace(RemoteWorkspaces workspaces, WorkspaceInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(info);
+
+        _workspaces = workspaces;
+        _info = info;
+        _messages = [];
+        _game = new RemoteGameStream(workspaces, info.Id);
+        _state = new WorkspaceState(info.Name, string.Empty, false, false, false, false, false, string.Empty, new WorkspaceNotice(info.AgentName, string.Empty, []), new WorkspaceNotice(string.Empty, string.Empty, []), null);
+    }
+
+    public IGameStream? OpenGame()
+    {
+        return _game;
+    }
+
+    public void Start()
+    {
+        if (!_isStarted)
+        {
+            _isStarted = true;
+            Send(RemoteCommandKind.Start);
+        }
+    }
+
+    public async Task<bool> AskAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return await _workspaces.RequestAsync(RemoteCommandKind.Ask, _info.Id, text) is { IsDone: true };
+    }
+
+    public void Interrupt()
+    {
+        Send(RemoteCommandKind.Interrupt);
+    }
+
+    public void Run(int actionId)
+    {
+        Send(RemoteCommandKind.Run, string.Empty, actionId);
+    }
+
+    public void Answer(string permissionId, AgentPermissionAnswer answer)
+    {
+        Send(RemoteCommandKind.Answer, permissionId, (int)answer);
+    }
+
+    public void Rename(string name)
+    {
+        Send(RemoteCommandKind.Rename, name);
+    }
+
+    public void StartNew()
+    {
+        Send(RemoteCommandKind.StartNew);
+    }
+
+    public void OpenSaved(string chatId)
+    {
+        Send(RemoteCommandKind.OpenSaved, chatId);
+    }
+
+    public async Task<ImmutableArray<SavedChat>> GetSavedAsync()
+    {
+        return await _workspaces.RequestAsync(RemoteCommandKind.GetSaved, _info.Id, string.Empty) is { } reply ? reply.Saved : [];
+    }
+
+    public async Task<byte[]?> ReadIconAsync()
+    {
+        return (await _workspaces.RequestAsync(RemoteCommandKind.ReadIcon, _info.Id, string.Empty))?.Icon;
+    }
+
+    // The other computer may have been restarted meanwhile and knows nothing about this device.
+    internal void Resume()
+    {
+        if (_isStarted)
+        {
+            Send(RemoteCommandKind.Start);
+        }
+
+        _game.Resume();
+    }
+
+    internal void Show(WorkspaceState state)
+    {
+        _state = state;
+        _game.SetRunning(state.IsGameRunning);
+        StateChanged?.Invoke();
+    }
+
+    internal void Show(RemoteChat chat)
+    {
+        if (chat.First < 0 || chat.First > _messages.Count)
+        {
+            return;
+        }
+
+        var messages = chat.Messages;
+
+        if (chat.Known > 0 && chat.First < _messages.Count && messages.Length > 0 && chat.Known <= _messages[chat.First].Text.Length)
+        {
+            messages = messages.SetItem(0, new ChatMessage(messages[0].Kind, string.Concat(_messages[chat.First].Text.AsSpan(0, chat.Known), messages[0].Text)));
+        }
+
+        _messages.RemoveRange(chat.First, _messages.Count - chat.First);
+        _messages.AddRange(messages);
+        MessagesChanged?.Invoke(chat.First);
+    }
+
+    private void Send(RemoteCommandKind kind, string text = "", int number = 0)
+    {
+        _workspaces.Send(kind, _info.Id, text, number);
+    }
+}
