@@ -16,4 +16,7 @@ internal enum RemoteCommandKind
     Open,
     OpenCopy,
     Close,
+    Resize,
+    AddSize,
+    RemoveSize,
 }

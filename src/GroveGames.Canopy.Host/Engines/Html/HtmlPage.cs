@@ -13,6 +13,7 @@ internal sealed class HtmlPage : IGameStream
     private const string Origin = "http://game.canopy.localhost";
     private const string Allow = "accept";
     private const double ScrollStep = 50;
+    private const double MaxScale = 3;
     private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
 
@@ -35,6 +36,9 @@ internal sealed class HtmlPage : IGameStream
     private volatile bool _isRunning;
     private bool _isPaused;
     private int _pressedButtons;
+    private GameSize _size;
+    private GameSize _view;
+    private double _viewScale;
     private int _width;
     private int _height;
     private double _scale;
@@ -71,9 +75,11 @@ internal sealed class HtmlPage : IGameStream
         _state = EngineResult.Closed();
         _writeBuffer = [];
         _readyBuffer = [];
-        _width = 800;
-        _height = 600;
-        _scale = 2;
+        _view = new GameSize(800, 600);
+        _viewScale = 2;
+        _width = _view.Width;
+        _height = _view.Height;
+        _scale = _viewScale;
     }
 
     public async Task<EngineResult> OpenAsync(CancellationToken cancellationToken)
@@ -171,18 +177,26 @@ internal sealed class HtmlPage : IGameStream
 
     public void SetView(int width, int height, double scale)
     {
-        if (width <= 0 || height <= 0 || (width == _width && height == _height && scale == _scale))
+        if (width <= 0 || height <= 0)
         {
             return;
         }
 
-        _width = width;
-        _height = height;
-        _scale = scale;
-
-        if (_channel is { } channel)
+        lock (_lock)
         {
-            SendView(channel);
+            _view = new GameSize(width, height);
+            _viewScale = scale;
+            UpdateView();
+        }
+    }
+
+    // The empty size is that of the view.
+    public void SetSize(GameSize size)
+    {
+        lock (_lock)
+        {
+            _size = size;
+            UpdateView();
         }
     }
 
@@ -376,6 +390,33 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteNumber("deviceScaleFactor"u8, view.Scale);
             writer.WriteBoolean("mobile"u8, false);
         });
+    }
+
+    private void UpdateView()
+    {
+        var size = _size.IsEmpty ? _view : _size;
+        var scale = _viewScale;
+
+        if (!_size.IsEmpty)
+        {
+            // Enough pixels to look sharp in the view. Whole numbers, because games draw pixel art for them.
+            var fit = Math.Min((double)_view.Width / size.Width, (double)_view.Height / size.Height);
+            scale = Math.Clamp(Math.Ceiling(fit * _viewScale), 1, MaxScale);
+        }
+
+        if (size.Width == _width && size.Height == _height && scale == _scale)
+        {
+            return;
+        }
+
+        _width = size.Width;
+        _height = size.Height;
+        _scale = scale;
+
+        if (_channel is { } channel)
+        {
+            SendView(channel);
+        }
     }
 
     private int GetModifiers()

@@ -64,6 +64,12 @@ public sealed class HtmlEngine : IEngine
         return GetPage(directory);
     }
 
+    public Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
+    {
+        GetPage(directory).SetSize(size);
+        return Task.CompletedTask;
+    }
+
     public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
     {
         return GetPage(directory).OpenAsync(cancellationToken);

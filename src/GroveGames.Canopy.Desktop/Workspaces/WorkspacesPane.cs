@@ -157,7 +157,7 @@ internal sealed class WorkspacesPane : Panel
 
     private void Add(IWorkspace workspace)
     {
-        var tab = new WorkspaceTab(new WorkspaceView(workspace) { IsVisible = false });
+        var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces) { IsVisible = false });
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
         _tabs.Add(tab);

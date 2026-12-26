@@ -60,9 +60,9 @@ public sealed class UnityCliTests : IDisposable
     [InlineData("null\n", null)]
     [InlineData("\n", null)]
     [InlineData("", null)]
-    public void ReadUnsaved_Answer_NamesFilesOrIsNullWhenBusy(string output, string? expected)
+    public void ReadText_Answer_NamesFilesOrIsNullWhenBusy(string output, string? expected)
     {
-        Assert.Equal(expected, UnityCli.ReadUnsaved(output));
+        Assert.Equal(expected, UnityCli.ReadText(output));
     }
 
     [Theory]

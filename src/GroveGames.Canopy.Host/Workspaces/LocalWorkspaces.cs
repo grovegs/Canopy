@@ -17,6 +17,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
     private readonly OpenTabsFile _file;
+    private readonly GameSizes _sizes;
     private readonly GitWorktrees _worktrees;
     private readonly List<LocalWorkspace> _all;
     private readonly List<string> _recent;
@@ -27,6 +28,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
     public IReadOnlyList<IWorkspace> All => _all;
     public ImmutableArray<RecentProject> Recent => [.. _recent.Where(Directory.Exists).Select(path => new Project(path, _dataDirectory)).Select(static project => new RecentProject(project.Name, project.Directory))];
+    public ImmutableArray<GameSize> Sizes => _sizes.All;
     public bool IsQuitting => _isQuitting;
 
     public event Action? Changed;
@@ -47,6 +49,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _dataDirectory = dataDirectory;
         _timeProvider = timeProvider;
         _file = new OpenTabsFile(dataDirectory);
+        _sizes = new GameSizes(dataDirectory);
         _worktrees = new GitWorktrees(dataDirectory);
         _all = [];
         _recent = [];
@@ -101,7 +104,39 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         var copy = await _worktrees.CreateAsync(directory, CancellationToken.None);
-        return copy is null ? default : new WorkspaceOpenResult(WorkspaceOpenStatus.Opened, Add(new Project(copy, _dataDirectory)).Info.Id);
+
+        if (copy is null)
+        {
+            return default;
+        }
+
+        var project = new Project(copy, _dataDirectory);
+        _sizes.Choose(project.Key, _sizes.GetChosen(new Project(directory, _dataDirectory).Key));
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.Opened, Add(project).Info.Id);
+    }
+
+    public void AddSize(GameSize size)
+    {
+        if (size.IsValid && _sizes.Add(size))
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    public void RemoveSize(GameSize size)
+    {
+        foreach (var workspace in _all)
+        {
+            if (workspace.State.Size == size)
+            {
+                workspace.Resize(default);
+            }
+        }
+
+        if (_sizes.Remove(size))
+        {
+            Changed?.Invoke();
+        }
     }
 
     public Task<bool> CloseAsync(IWorkspace workspace)
@@ -140,7 +175,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private LocalWorkspace Add(Project project)
     {
         var engine = _engines.FirstOrDefault(engine => engine.Supports(project.Directory));
-        var workspace = new LocalWorkspace(project, _agent, engine, _createLink(project), _timeProvider);
+        var workspace = new LocalWorkspace(project, _agent, engine, _createLink(project), _sizes, _timeProvider);
         workspace.CloseRequested += OnCloseAnswered;
         _all.Add(workspace);
         _recent.Remove(project.Directory);

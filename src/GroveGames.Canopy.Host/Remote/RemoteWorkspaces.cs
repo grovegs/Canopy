@@ -2,6 +2,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Threading.Channels;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -16,6 +17,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
     private readonly ConcurrentDictionary<ulong, RemoteWorkspace> _byId;
     private readonly Dictionary<int, TaskCompletionSource<RemoteReply?>> _requests;
     private ImmutableArray<RecentProject> _recent;
+    private ImmutableArray<GameSize> _sizes;
     private volatile Channel<RemoteOutgoing>? _outgoing;
     private volatile RemoteConnection? _connection;
     private int _lastRequest;
@@ -23,6 +25,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
     public IReadOnlyList<IWorkspace> All => _all;
     public ImmutableArray<RecentProject> Recent => _recent;
+    public ImmutableArray<GameSize> Sizes => _sizes;
 
     // Whether the tabs are what the other computer has right now.
     public bool IsLoaded => _isLoaded;
@@ -38,6 +41,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
         _byId = new ConcurrentDictionary<ulong, RemoteWorkspace>();
         _requests = [];
         _recent = [];
+        _sizes = [];
     }
 
     public async Task<WorkspaceOpenResult> OpenAsync(string directory)
@@ -52,6 +56,16 @@ public sealed class RemoteWorkspaces : IWorkspaces
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         return ToResult(await RequestAsync(RemoteCommandKind.OpenCopy, 0, directory));
+    }
+
+    public void AddSize(GameSize size)
+    {
+        Send(RemoteCommandKind.AddSize, 0, size.ToString(), 0);
+    }
+
+    public void RemoveSize(GameSize size)
+    {
+        Send(RemoteCommandKind.RemoveSize, 0, size.ToString(), 0);
     }
 
     public async Task<bool> CloseAsync(IWorkspace workspace)
@@ -213,6 +227,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
         var known = _all.ToArray();
         _isLoaded = true;
         _recent = tabs.Recent;
+        _sizes = tabs.Sizes;
         _all.Clear();
         _byId.Clear();
 

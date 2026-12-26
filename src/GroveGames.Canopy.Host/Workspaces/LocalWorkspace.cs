@@ -17,6 +17,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly Project _project;
     private readonly IEngine? _engine;
     private readonly GameLink? _link;
+    private readonly GameSizes _sizes;
     private readonly TimeProvider _timeProvider;
     private readonly SynchronizationContext _context;
     private readonly WorkspaceInfo _info;
@@ -32,6 +33,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private bool _isAgentAsked;
     private bool _isAsking;
     private bool _isStarted;
+    private bool _isResizing;
     private bool _disposed;
 
     public Project Project => _project;
@@ -50,6 +52,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _game?.IsRunning == true,
         _chat.HasSaved,
         _chat.Activity,
+        _sizes.GetChosen(_project.Key),
         _chat.Notice,
         _notice,
         _chat.Permission);
@@ -60,15 +63,17 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     // The user answered what the engine asked before it closes.
     internal event Action<LocalWorkspace, string>? CloseRequested;
 
-    public LocalWorkspace(Project project, IAgent agent, IEngine? engine, GameLink? link, TimeProvider timeProvider)
+    public LocalWorkspace(Project project, IAgent agent, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(sizes);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _project = project;
         _engine = engine;
         _link = link;
+        _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
         _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, agent.Name, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
@@ -103,6 +108,22 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     public GameViewer? OpenGame()
     {
         return _game?.Open();
+    }
+
+    public void Resize(GameSize size)
+    {
+        if ((!size.IsEmpty && !size.IsValid) || State.Size == size)
+        {
+            return;
+        }
+
+        _sizes.Choose(_project.Key, size);
+        Change();
+
+        if (_engine is not null && _engineSource is { } source)
+        {
+            ResizeEngine(_engine, source.Token);
+        }
     }
 
     // A tab does nothing until it is first looked at, so many tabs do not start many engines at once.
@@ -268,6 +289,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         {
             while (true)
             {
+                // A page that lays itself out only once has to start with its size.
+                await engine.ResizeAsync(_project.Directory, State.Size, source.Token);
                 var result = await engine.OpenAsync(_project.Directory, answer, source.Token);
                 answer = string.Empty;
 
@@ -278,6 +301,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
                 }
 
                 ShowReady(engine);
+                ResizeEngine(engine, source.Token);
                 var opened = _timeProvider.GetTimestamp();
                 await WatchAsync(engine, source.Token);
                 quickExits = _timeProvider.GetElapsedTime(opened) < s_quickExit ? quickExits + 1 : 0;
@@ -325,6 +349,37 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             {
                 ShowReady(engine);
             }
+        }
+    }
+
+    // The engine takes one size at a time, and a newer one follows it.
+    private async void ResizeEngine(IEngine engine, CancellationToken cancellationToken)
+    {
+        if (_isResizing)
+        {
+            return;
+        }
+
+        _isResizing = true;
+
+        try
+        {
+            GameSize size;
+
+            do
+            {
+                size = State.Size;
+                await engine.ResizeAsync(_project.Directory, size, cancellationToken);
+            }
+            while (size != State.Size);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or IOException)
+        {
+            // The engine closes. It gets the size when it opens again.
+        }
+        finally
+        {
+            _isResizing = false;
         }
     }
 

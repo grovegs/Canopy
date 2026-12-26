@@ -31,6 +31,8 @@ public sealed class UnityCli : IEngine
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan s_dialogInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_dialogTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_resizeInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_resizeTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan s_logInterval = TimeSpan.FromMilliseconds(500);
 
     // Unity can compile again at start and get further, so a dialog is only assumed when nothing follows.
@@ -81,6 +83,28 @@ public sealed class UnityCli : IEngine
     public IGameStream? GetStream(string directory)
     {
         return null;
+    }
+
+    public async Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        if (await FindEditorAsync(directory, false).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var script = ReadResource("size.csx")
+            .Replace("WIDTH", size.Width.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("HEIGHT", size.Height.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        var started = _timeProvider.GetTimestamp();
+
+        // An Editor that compiles takes no commands.
+        while (ReadText(await EvaluateAsync(directory, script, CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false)) is null
+            && _timeProvider.GetElapsedTime(started) < s_resizeTimeout)
+        {
+            await Task.Delay(s_resizeInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
@@ -228,7 +252,7 @@ public sealed class UnityCli : IEngine
 
         if (answer == DiscardAnswer)
         {
-            await EvaluateAsync(directory, "discard.csx", CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+            await EvaluateAsync(directory, ReadResource("discard.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
             return ReadClose(await RunAsync(["close", directory, "--force", "--json"], cancellationToken).ConfigureAwait(false));
         }
 
@@ -245,12 +269,13 @@ public sealed class UnityCli : IEngine
 
             // Closing in Play mode leads to a recovery dialog at the next start.
             await RunAsync(["command", "editor.playmode", "stop", "--project-path", directory, "--timeout", CommandTimeoutSeconds], cancellationToken).ConfigureAwait(false);
-            var unsaved = ReadUnsaved(await EvaluateAsync(directory, "unsaved.csx", CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false));
+            // The unity command only looks at scenes, so a prefab that is being edited would be lost without a word.
+            var unsaved = ReadText(await EvaluateAsync(directory, ReadResource("unsaved.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false));
 
             if (unsaved is { Length: > 0 } && mustSave)
             {
                 mustSave = false;
-                await EvaluateAsync(directory, "save.csx", SaveTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+                await EvaluateAsync(directory, ReadResource("save.csx"), SaveTimeoutSeconds, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -275,9 +300,8 @@ public sealed class UnityCli : IEngine
         return AskToForce("It has been busy for a minute.");
     }
 
-    // The unity command only looks at scenes, so a prefab that is being edited would be lost without a word.
-    // Null means that the Editor is too busy to tell.
-    internal static string? ReadUnsaved(string output)
+    // The text a script returned. Null means that the Editor is too busy to run it.
+    internal static string? ReadText(string output)
     {
         try
         {
@@ -669,7 +693,7 @@ public sealed class UnityCli : IEngine
 
     private Task<string> EvaluateAsync(string directory, string script, string timeoutSeconds, CancellationToken cancellationToken)
     {
-        return RunAsync(["command", "eval", ReadResource(script), "--project-path", directory, "--timeout", timeoutSeconds, "--json"], cancellationToken);
+        return RunAsync(["command", "eval", script, "--project-path", directory, "--timeout", timeoutSeconds, "--json"], cancellationToken);
     }
 
     private async Task<string> RunAsync(string[] arguments, CancellationToken cancellationToken)

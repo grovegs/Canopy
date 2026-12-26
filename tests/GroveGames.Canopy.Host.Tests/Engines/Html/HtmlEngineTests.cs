@@ -135,6 +135,23 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Resize_BeforeAndWhileThePageRuns_IsTheSizeOfThePage()
+    {
+        await _engine.ResizeAsync(_directory, new GameSize(390, 844), Token);
+        await OpenAsync();
+        await WaitForLogAsync("size 390 844 1");
+        _stream.SetView(1000, 1000, 2);
+
+        await _engine.ResizeAsync(_directory, new GameSize(1080, 1920), Token);
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pointerdown   540 960 0");
+
+        await _engine.ResizeAsync(_directory, default, Token);
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pointerdown   500 500 0");
+    }
+
+    [Fact]
     public async Task ChangedFile_ReloadsAndKeepsWhatTheGameSaved()
     {
         await OpenAsync();
