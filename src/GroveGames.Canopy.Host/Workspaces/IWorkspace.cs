@@ -21,6 +21,9 @@ public interface IWorkspace
     // The picture for one viewer, or null when the engine has none that can be sent.
     IGameStream? OpenGame();
 
+    // With the empty size the game follows the window.
+    void Resize(GameSize size);
+
     // Signs in and opens the engine. Does nothing the second time.
     void Start();
 

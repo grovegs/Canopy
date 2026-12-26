@@ -182,10 +182,12 @@ public sealed class RemoteTabsTests
     {
         private readonly TestGame _game;
         private readonly List<string> _calls;
+        private GameSize _size;
 
         public string Name => "Engine";
         public string Icon => "M0,0 L16,16";
         public TestGame Game => _game;
+        public GameSize Size => _size;
         public List<string> Calls => _calls;
 
         public TestEngine()
@@ -213,6 +215,12 @@ public sealed class RemoteTabsTests
         public IGameStream? GetStream(string directory)
         {
             return _game;
+        }
+
+        public Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
+        {
+            _size = size;
+            return Task.CompletedTask;
         }
 
         public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
@@ -349,6 +357,30 @@ public sealed class RemoteTabsTests
         await WaitForAsync(() => window.GetLogicalDescendants().OfType<ChatPane>().Any(pane => pane.IsShown()));
     }
 
+    private static void Drag(Window window, GridSplitter border, double distance)
+    {
+        var point = border.TranslatePoint(new Point(2, 200), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseMove(point + new Point(distance / 2, 0));
+        window.UpdateLayout();
+        window.MouseMove(point + new Point(distance, 0));
+        window.UpdateLayout();
+        window.MouseUp(point + new Point(distance, 0), MouseButton.Left);
+        window.UpdateLayout();
+    }
+
+    private static GameSizeMenu OpenSizes(Window window)
+    {
+        var button = window.GetLogicalDescendants().OfType<Button>().Single(button => button.IsShown() && button.Content is string text && text.EndsWith(" ▾", StringComparison.Ordinal));
+        button.Flyout!.ShowAt(button);
+        return (GameSizeMenu)((Flyout)button.Flyout).Content!;
+    }
+
+    private static TextBlock? FindSize(GameSizeMenu menu, string label)
+    {
+        return menu.GetLogicalDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Text == label);
+    }
+
     private static void Send(Window window, string text)
     {
         window.GetLogicalDescendants().OfType<TextBox>().Single(box => box.IsShown()).Text = text;
@@ -442,6 +474,61 @@ public sealed class RemoteTabsTests
             notebook.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
             await WaitForAsync(() => engine.Game.Has("Pressed 0.50 0.50") && engine.Game.Has("key a True"));
             Assert.True(engine.Game.Has($"view {(int)view.Bounds.Width}x{(int)view.Bounds.Height}"));
+        });
+    }
+
+    [Fact]
+    public Task Size_AddedOnTheOtherComputer_IsAChoiceOnBothAndGoesToTheEngine()
+    {
+        return RunAsync(async (mac, notebook, _, engine) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindTab(notebook)!.View.Workspace.State.IsStarted);
+
+            var menu = OpenSizes(notebook);
+            var text = menu.GetLogicalDescendants().OfType<TextBox>().Single();
+            text.Text = "small";
+            Click(menu, "Add");
+            Assert.True(engine.Size.IsEmpty);
+            text.Text = "390 x 844";
+            Click(menu, "Add");
+            await WaitForAsync(() => engine.Size == new GameSize(390, 844) && FindButton(notebook, "390 × 844 ▾") is not null && FindButton(mac, "390 × 844 ▾") is not null);
+
+            menu = OpenSizes(mac);
+            ClickItem(menu, "1080 × 1920");
+            await WaitForAsync(() => engine.Size == new GameSize(1080, 1920) && FindButton(notebook, "1080 × 1920 ▾") is not null);
+
+            menu = OpenSizes(notebook);
+            menu.GetLogicalDescendants().OfType<Button>().First(button => Equals(ToolTip.GetTip(button), "Remove 1080 × 1920")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await WaitForAsync(() => engine.Size.IsEmpty && FindButton(notebook, "Automatic ▾") is not null);
+            Assert.Null(FindSize(OpenSizes(mac), "1080 × 1920"));
+        });
+    }
+
+    [Fact]
+    public Task Border_OnlyMovesWhenTheUserDragsIt()
+    {
+        return RunAsync(async (mac, _, _, _) =>
+        {
+            mac.UpdateLayout();
+            var game = mac.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+            var border = mac.GetLogicalDescendants().OfType<GridSplitter>().Single(splitter => splitter.IsShown());
+            var width = game.Bounds.Width;
+
+            Drag(mac, border, -200);
+            Assert.Equal(width - 200, game.Bounds.Width, 2.0);
+            width = game.Bounds.Width;
+
+            foreach (var size in (string[])["1080 × 1920", "1920 × 1080", "Automatic"])
+            {
+                ClickItem(OpenSizes(mac), size);
+                await WaitForAsync(() => FindButton(mac, size + " ▾") is not null);
+                mac.UpdateLayout();
+                Assert.Equal(width, game.Bounds.Width);
+            }
+
+            Drag(mac, border, 5000);
+            Assert.Equal(320, mac.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown()).Bounds.Width, 1.0);
         });
     }
 

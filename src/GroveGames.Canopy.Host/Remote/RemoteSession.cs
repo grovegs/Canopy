@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -130,7 +131,7 @@ public sealed class RemoteSession
         if (_areTabsNew)
         {
             _areTabsNew = false;
-            var tabs = new RemoteTabs([.. _workspaces.All.Select(static workspace => workspace.Info)], _workspaces.Recent);
+            var tabs = new RemoteTabs([.. _workspaces.All.Select(static workspace => workspace.Info)], _workspaces.Recent, _workspaces.Sizes);
             messages.Add(RemoteMessage.Create(RemoteMessageKind.Tabs, tabs, RemoteJsonContext.Default.RemoteTabs));
         }
 
@@ -243,6 +244,25 @@ public sealed class RemoteSession
             return new RemoteReply(command.Request, true, result.Status, result.Id, [], null);
         }
 
+        if (command.Kind is RemoteCommandKind.AddSize or RemoteCommandKind.RemoveSize)
+        {
+            if (!GameSize.TryParse(command.Text, out var listed))
+            {
+                return CreateReply(command, false);
+            }
+
+            if (command.Kind == RemoteCommandKind.AddSize)
+            {
+                _workspaces.AddSize(listed);
+            }
+            else
+            {
+                _workspaces.RemoveSize(listed);
+            }
+
+            return CreateReply(command, true);
+        }
+
         if (!_tabs.TryGetValue(command.Tab, out var tab))
         {
             return CreateReply(command, false);
@@ -257,6 +277,10 @@ public sealed class RemoteSession
                 break;
             case RemoteCommandKind.Ask:
                 return CreateReply(command, await workspace.AskAsync(command.Text));
+            case RemoteCommandKind.Resize:
+                // No text means no size.
+                workspace.Resize(GameSize.TryParse(command.Text, out var size) ? size : default);
+                break;
             case RemoteCommandKind.Interrupt:
                 workspace.Interrupt();
                 break;

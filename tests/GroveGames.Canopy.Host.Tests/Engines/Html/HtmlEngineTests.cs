@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Buffers.Binary;
+using System.Diagnostics;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Engines.Html;
 using GroveGames.Canopy.Host.Games;
@@ -74,6 +75,25 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         return WaitForAsync(() => ReadLog().Contains(text), ReadLog);
     }
 
+    private Task WaitForFrameAsync(GameSize size)
+    {
+        var last = default(GameSize);
+        return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
+    }
+
+    // From the part of a JPEG that starts with FF C0 or FF C2.
+    private static GameSize ReadSize(ReadOnlySpan<byte> jpeg)
+    {
+        var position = 2;
+
+        while (jpeg[position + 1] is not (0xC0 or 0xC2))
+        {
+            position += 2 + BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 2)..]);
+        }
+
+        return new GameSize(BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 5)..]));
+    }
+
     private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
     {
         var watch = Stopwatch.StartNew();
@@ -132,6 +152,25 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.Contains("keydown ArrowLeft ArrowLeft", log);
         Assert.Contains("keyup KeyW", log);
         Assert.Contains("keyup ArrowLeft", log);
+    }
+
+    [Fact]
+    public async Task Resize_BeforeAndWhileThePageRuns_IsTheSizeOfThePage()
+    {
+        await _engine.ResizeAsync(_directory, new GameSize(390, 844), Token);
+        await OpenAsync();
+        await WaitForLogAsync("size 390 844 1");
+        await WaitForFrameAsync(new GameSize(390, 844));
+        _stream.SetView(1500, 1500, 2);
+
+        await _engine.ResizeAsync(_directory, new GameSize(1080, 1920), Token);
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pointerdown   540 960 0");
+        await WaitForFrameAsync(new GameSize(2160, 3840));
+
+        await _engine.ResizeAsync(_directory, default, Token);
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pointerdown   750 750 0");
     }
 
     [Fact]

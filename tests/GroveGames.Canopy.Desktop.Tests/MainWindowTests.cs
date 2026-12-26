@@ -131,6 +131,11 @@ public sealed class MainWindowTests
             return null;
         }
 
+        public Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
         public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
         {
             _calls.Add($"open {Path.GetFileName(directory)} {answer}".TrimEnd());

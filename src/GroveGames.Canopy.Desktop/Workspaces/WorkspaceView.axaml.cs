@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input;
 using GroveGames.Canopy.Desktop.Chats;
 using GroveGames.Canopy.Desktop.Games;
 using GroveGames.Canopy.Host.Workspaces;
@@ -9,34 +10,44 @@ namespace GroveGames.Canopy.Desktop.Workspaces;
 public sealed partial class WorkspaceView : UserControl
 {
     private readonly IWorkspace _workspace;
+    private readonly PaneLayout _layout;
     private readonly IGameView? _game;
     private WorkspaceNotice? _notice;
 
     public IWorkspace Workspace => _workspace;
 
-    public WorkspaceView(IWorkspace workspace)
+    internal WorkspaceView(IWorkspace workspace, IWorkspaces workspaces, PaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(layout);
 
         _workspace = workspace;
+        _layout = layout;
         InitializeComponent();
-        ChatHost.Child = new ChatPane(workspace);
+        var chat = new ChatPane(workspace);
 
-        if (workspace is LocalWorkspace { Link: { } link } && OperatingSystem.IsMacOS())
+        // Next to the name of the project it belongs to, where it takes no room from the game.
+        chat.SizeHost.Child = new GameSizeButton(workspace, workspaces);
+        ChatHost.Child = chat;
+
+        if (workspace is LocalWorkspace { Link: { } link } local && OperatingSystem.IsMacOS() && local.OpenLinkPlayer() is { } player)
         {
-            _game = AddGame(new GameView(link));
+            _game = AddGame(new GameView(link, player));
         }
         else if (workspace.OpenGame() is { } stream)
         {
             _game = AddGame(new StreamGameView(stream));
         }
 
+        Splitter.DragCompleted += OnBorderDragged;
         workspace.StateChanged += ShowState;
         ShowState();
     }
 
     public void Show()
     {
+        PlaceBorder();
         IsVisible = true;
         _workspace.Start();
         _game?.SetPaused(false);
@@ -46,6 +57,18 @@ public sealed partial class WorkspaceView : UserControl
     {
         IsVisible = false;
         _game?.SetPaused(true);
+    }
+
+    private void PlaceBorder()
+    {
+        Layout.ColumnDefinitions[0].Width = new GridLength(_layout.GameShare, GridUnitType.Star);
+        Layout.ColumnDefinitions[2].Width = new GridLength(1 - _layout.GameShare, GridUnitType.Star);
+    }
+
+    private void OnBorderDragged(object? sender, VectorEventArgs e)
+    {
+        var game = Layout.ColumnDefinitions[0].ActualWidth;
+        _layout.SetGameShare(game / (game + Layout.ColumnDefinitions[2].ActualWidth));
     }
 
     private T AddGame<T>(T game) where T : Control, IGameView

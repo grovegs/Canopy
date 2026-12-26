@@ -12,11 +12,14 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 {
     private const int MaxQuickExits = 3;
     private const int MaxIcon = 8 * 1024 * 1024;
+    // An engine takes about a second for a new size, so it gets one when the user is done dragging.
+    private static readonly TimeSpan s_viewDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_quickExit = TimeSpan.FromMinutes(1);
 
     private readonly Project _project;
     private readonly IEngine? _engine;
     private readonly GameLink? _link;
+    private readonly GameSizes _sizes;
     private readonly TimeProvider _timeProvider;
     private readonly SynchronizationContext _context;
     private readonly WorkspaceInfo _info;
@@ -24,14 +27,17 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly AgentChat _chat;
     private readonly SharedGame? _game;
     private readonly LinkGameStream? _linkStream;
+    private readonly ITimer _viewTimer;
     private WorkspaceState? _state;
     private WorkspaceNotice _notice;
+    private GameSize _view;
     private CancellationTokenSource? _engineSource;
     private Task _engineTask;
     private string _branch;
     private bool _isAgentAsked;
     private bool _isAsking;
     private bool _isStarted;
+    private bool _isResizing;
     private bool _disposed;
 
     public Project Project => _project;
@@ -50,6 +56,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _game?.IsRunning == true,
         _chat.HasSaved,
         _chat.Activity,
+        _sizes.GetChosen(_project.Key),
         _chat.Notice,
         _notice,
         _chat.Permission);
@@ -60,15 +67,17 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     // The user answered what the engine asked before it closes.
     internal event Action<LocalWorkspace, string>? CloseRequested;
 
-    public LocalWorkspace(Project project, IAgent agent, IEngine? engine, GameLink? link, TimeProvider timeProvider)
+    public LocalWorkspace(Project project, IAgent agent, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(sizes);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _project = project;
         _engine = engine;
         _link = link;
+        _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
         _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, agent.Name, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
@@ -76,6 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
         _engineTask = Task.CompletedTask;
         _branch = string.Empty;
+        _viewTimer = timeProvider.CreateTimer(_ => _context.Post(_ => ResizeEngine(), null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         if (engine?.GetStream(project.Directory) is { } stream)
         {
@@ -84,6 +94,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         else if (link is not null && OperatingSystem.IsMacOS())
         {
             _linkStream = new LinkGameStream(link);
+            _linkStream.ViewChanged += view => _context.Post(_ => SetView(view), null);
             _game = new SharedGame(_linkStream);
         }
 
@@ -103,6 +114,32 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     public GameViewer? OpenGame()
     {
         return _game?.Open();
+    }
+
+    public void Resize(GameSize size)
+    {
+        if ((!size.IsEmpty && !size.IsValid) || State.Size == size)
+        {
+            return;
+        }
+
+        _sizes.Choose(_project.Key, size);
+        Change();
+
+        if (size.IsEmpty && !_view.IsEmpty)
+        {
+            // The window makes room first.
+            _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
+            return;
+        }
+
+        ResizeEngine();
+    }
+
+    // For the window that shows the link itself: it plays the game, but takes no frames.
+    public GameViewer? OpenLinkPlayer()
+    {
+        return _linkStream is null ? null : _game?.Open(takesFrames: false);
     }
 
     // A tab does nothing until it is first looked at, so many tabs do not start many engines at once.
@@ -203,6 +240,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
 
         _disposed = true;
+        await _viewTimer.DisposeAsync();
         await StopWatchingAsync();
         _link?.Dispose();
 
@@ -217,6 +255,35 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     IGameStream? IWorkspace.OpenGame()
     {
         return OpenGame();
+    }
+
+    // A page follows its window by itself, and has no view here.
+    private GameSize GetEngineSize()
+    {
+        return State.Size.IsEmpty ? _view : State.Size;
+    }
+
+    private void SetView(GameSize view)
+    {
+        if (_view == view || !view.IsValid || _disposed)
+        {
+            return;
+        }
+
+        _view = view;
+
+        if (State.Size.IsEmpty)
+        {
+            _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void ResizeEngine()
+    {
+        if (_engine is not null && _engineSource is { } source)
+        {
+            ResizeEngine(_engine, source.Token);
+        }
     }
 
     private byte[]? ReadIcon()
@@ -268,6 +335,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         {
             while (true)
             {
+                // A page that lays itself out only once has to start with its size.
+                await engine.ResizeAsync(_project.Directory, GetEngineSize(), source.Token);
                 var result = await engine.OpenAsync(_project.Directory, answer, source.Token);
                 answer = string.Empty;
 
@@ -278,6 +347,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
                 }
 
                 ShowReady(engine);
+                ResizeEngine(engine, source.Token);
                 var opened = _timeProvider.GetTimestamp();
                 await WatchAsync(engine, source.Token);
                 quickExits = _timeProvider.GetElapsedTime(opened) < s_quickExit ? quickExits + 1 : 0;
@@ -325,6 +395,37 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             {
                 ShowReady(engine);
             }
+        }
+    }
+
+    // The engine takes one size at a time, and a newer one follows it.
+    private async void ResizeEngine(IEngine engine, CancellationToken cancellationToken)
+    {
+        if (_isResizing)
+        {
+            return;
+        }
+
+        _isResizing = true;
+
+        try
+        {
+            GameSize size;
+
+            do
+            {
+                size = GetEngineSize();
+                await engine.ResizeAsync(_project.Directory, size, cancellationToken);
+            }
+            while (size != GetEngineSize());
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or IOException)
+        {
+            // The engine closes. It gets the size when it opens again.
+        }
+        finally
+        {
+            _isResizing = false;
         }
     }
 

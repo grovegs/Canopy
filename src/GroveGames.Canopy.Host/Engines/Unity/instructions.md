@@ -8,12 +8,12 @@ Control the Editor with these commands:
 - See if the Editor is ready: `unity status`
 - Read its log: `LOG`
 - List everything else it can do: `unity command --project-path "PROJECT"`
-- Change the picture size, before running the game: `unity command eval 'UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "Canopy"); return 1;' --project-path "PROJECT"`
 
 Rules:
 
 - Always name this project's path. Other Unity projects may be open, some of them copies of this one.
 - Do not open or close the Editor. Canopy opens it again if it crashes. It cannot open while the scripts have compile errors, so fix those first.
+- The person chooses the size of the picture above this chat. Do not change it yourself.
 - Stop the game before you recompile.
 - Save scenes you change in the Editor. The person has no window to do it in.
 - If a command reports an open dialog, Canopy is showing it to the person. Do not answer it or try to get around it. Say what it asks and wait.

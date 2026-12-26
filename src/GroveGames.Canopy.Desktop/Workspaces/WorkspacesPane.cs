@@ -9,6 +9,7 @@ namespace GroveGames.Canopy.Desktop.Workspaces;
 internal sealed class WorkspacesPane : Panel
 {
     private readonly IWorkspaces _workspaces;
+    private readonly PaneLayout _layout;
     private readonly StartPane _start;
     private readonly StackPanel _strip;
     private readonly List<WorkspaceTab> _tabs;
@@ -25,12 +26,14 @@ internal sealed class WorkspacesPane : Panel
     public event Action<string, string, string, Action>? ConfirmRequested;
 
     // Another computer has a name. Its folders cannot be chosen from here.
-    public WorkspacesPane(IWorkspaces workspaces, string computerName)
+    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout)
     {
         ArgumentNullException.ThrowIfNull(workspaces);
         ArgumentNullException.ThrowIfNull(computerName);
+        ArgumentNullException.ThrowIfNull(layout);
 
         _workspaces = workspaces;
+        _layout = layout;
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
@@ -157,7 +160,7 @@ internal sealed class WorkspacesPane : Panel
 
     private void Add(IWorkspace workspace)
     {
-        var tab = new WorkspaceTab(new WorkspaceView(workspace) { IsVisible = false });
+        var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces, _layout) { IsVisible = false });
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
         _tabs.Add(tab);

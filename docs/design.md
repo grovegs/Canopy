@@ -53,13 +53,15 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
 
+**Size of the game.** A button next to the name of the project, above the chat, chooses the size of its game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
+
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
 ```
 [ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
 ```
 
-"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. An HTML game has the size of the window that used it last.
+"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. With "Automatic" the game has the size of the window that used it last.
 
 The picker is also where all of remote access is set up, so there is no settings page:
 
@@ -77,7 +79,7 @@ The picker is also where all of remote access is set up, so there is no settings
 
 Canopy chooses ports, addresses and frame rates itself.
 
-Mobile shows the same two panes, one at a time or stacked. It has no computer of its own in the picker.
+Mobile shows the same game and chat in a layout of its own. It has no computer of its own in the picker.
 
 **Acceptance scenario:** open Canopy, ask the agent for a gameplay change and to run the game, and try the change in the game view, without seeing the Unity Editor. Then do the same from a phone.
 
@@ -175,7 +177,7 @@ An engine cannot open a folder twice, and two agents would overwrite each other.
 
 ### What is on disk
 
-In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
+In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
 
 ### 5.1 Running Unity out of sight
 
@@ -216,10 +218,13 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 - **Which projects.** A folder with an `index.html`, or a Unity project with one in a folder of `Assets/StreamingAssets`. There the page wins over Unity, which stays closed. The agent still uses Unity for builds. When the game is later remade in Unity and the page is gone, the same folder opens Unity.
 - **How it runs.** In a browser the user has installed (Chrome, Edge, Brave or Chromium), started without a window and with a profile of its own in the project's `~/.canopy` folder. It shares no cookies or sign-ins with the user's browser, and what the game saves stays there. A Mac may have none of them, and the tab then says what to install. Windows always has Edge, but the browser takes its pipes in another way there, so HTML games only run on macOS for now.
 - **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
+- **Size.** A chosen size is the size of the page. Each of its pixels is drawn as one or two, whichever looks sharp in the window. The browser sends frames with the scale it was started with, so Canopy limits them to the size it wants.
 - **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. Remote devices get the same JPEGs. The page gets the size of the pane and the pixels of the display.
 - **Changes.** The page reloads 0.3 seconds after the last changed file. Canopy runs no build step, so a page that needs one, such as Vite, does not work yet.
 - **Dialogs.** `alert` and `confirm` stop the page where nobody sees them, so they are an `EngineResult.Question`.
 - **The agent** reads the page's console and errors in `engine.log`. It cannot see or click the page yet (Q12).
+
+**Size of the picture.** Canopy runs a small script through `unity command eval` that calls `PlayModeWindow.SetCustomRenderingResolution`. Checked in Unity: it takes about 1 s, also works while the game runs, and keeps changing one entry named "Canopy" instead of adding one per size. An Editor that compiles takes no commands, so Canopy tries for a minute, and again whenever Unity opens. With "Automatic" Unity gets the pixels of the view a moment after the user stops dragging. Until then the picture is scaled.
 
 ---
 
@@ -396,6 +401,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Projects            | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                                                                                 |
 | Remote connection   | To the whole computer                                                    | To one tab: only one of them could be controlled                                                                                                                                   |
 | Way in from outside | A tunnel Canopy starts by itself                                         | A VPN: one more thing to install. A relay by Grove Games or by each user: a server to run. Port forwarding: fails behind many providers                                            |
+| Size of the game    | Chosen in Canopy, applied through `IEngine.ResizeAsync`                  | A message to the Unity package: it would need a new package version, and would come only after the game has started                                                                |
 | Checks and release  | Canopy's own workflows                                                   | The shared package workflow: it publishes libraries, and never builds the app                                                                                                      |
 
 ---
@@ -406,7 +412,6 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                   |
 | Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total.                                                                                                                                                                                           |
-| Q5  | Should the game view follow the pane's size, or keep a chosen device resolution?                                                                                                                                                                                                                        |
 | Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
 | Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
 | Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                      |

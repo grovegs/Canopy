@@ -24,6 +24,9 @@ internal sealed class LinkGameStream : IGameStream, IDisposable, IThreadPoolWork
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
+    // In pixels. Comes from any thread.
+    public event Action<GameSize>? ViewChanged;
+
     public LinkGameStream(GameLink link)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -43,9 +46,10 @@ internal sealed class LinkGameStream : IGameStream, IDisposable, IThreadPoolWork
         return _frames.TryTake(ref buffer, out length);
     }
 
-    // The game decides its own size.
+    // The game cannot change its own size. The engine can.
     public void SetView(int width, int height, double scale)
     {
+        ViewChanged?.Invoke(new GameSize((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
     }
 
     public void SetPaused(bool isPaused)

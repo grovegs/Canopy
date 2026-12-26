@@ -109,7 +109,7 @@ public sealed class ChatPaneTests
 
     private static async Task RunAsync(TestAgent agent, string data, Func<Window, TestAgent, Task> test)
     {
-        await using var workspace = new LocalWorkspace(new Project("/game", data), agent, null, null, TimeProvider.System);
+        await using var workspace = new LocalWorkspace(new Project("/game", data), agent, null, null, new GameSizes(data), TimeProvider.System);
         var window = new Window { Width = 700, Height = 700, Content = new ChatPane(workspace) };
         window.Show();
         workspace.Start();

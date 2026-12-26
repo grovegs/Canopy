@@ -1,7 +1,5 @@
 ﻿using System.Collections.Immutable;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -57,28 +55,6 @@ public sealed partial class ComputersMenu : UserControl
 
     private void AddItem(string label, string state, bool isSelected, Action action, Action? remove = null)
     {
-        var mark = new TextBlock { Text = isSelected ? "✓" : string.Empty, Width = 20 };
-        var name = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
-        var details = new TextBlock { Text = state, Margin = new Avalonia.Thickness(12, 0, 0, 0) };
-        details.Classes.Add("secondary");
-        Grid.SetColumn(name, 1);
-        Grid.SetColumn(details, 2);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { mark, name, details } };
-        var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        button.Classes.Add("menu");
-        button.Click += (_, _) => action();
-
-        if (remove is null)
-        {
-            Items.Children.Add(button);
-            return;
-        }
-
-        var removeButton = new Button { Content = "✕", FontSize = 10, VerticalAlignment = VerticalAlignment.Center };
-        removeButton.Classes.Add("quiet");
-        ToolTip.SetTip(removeButton, $"Remove {label}");
-        removeButton.Click += (_, _) => remove();
-        Grid.SetColumn(removeButton, 1);
-        Items.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { button, removeButton } });
+        Items.Children.Add(MenuRow.Create(label, state, isSelected, action, remove));
     }
 }

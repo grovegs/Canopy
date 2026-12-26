@@ -5,6 +5,7 @@ public sealed class GameViewer : IGameStream, IDisposable
 {
     private readonly SharedGame _game;
     private readonly FrameBuffer _frames;
+    private readonly bool _takesFrames;
     private bool _isPaused;
     private int _width;
     private int _height;
@@ -13,6 +14,7 @@ public sealed class GameViewer : IGameStream, IDisposable
     public bool IsRunning => _game.IsRunning;
     public bool HasFrame => _frames.HasFrame;
     internal bool IsPaused => _isPaused;
+    internal bool TakesFrames => _takesFrames && !_isPaused;
     internal int Width => _width;
     internal int Height => _height;
     internal double Scale => _scale;
@@ -20,12 +22,13 @@ public sealed class GameViewer : IGameStream, IDisposable
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
-    internal GameViewer(SharedGame game)
+    internal GameViewer(SharedGame game, bool takesFrames)
     {
         ArgumentNullException.ThrowIfNull(game);
 
         _game = game;
         _frames = new FrameBuffer();
+        _takesFrames = takesFrames;
         _isPaused = true;
     }
 
