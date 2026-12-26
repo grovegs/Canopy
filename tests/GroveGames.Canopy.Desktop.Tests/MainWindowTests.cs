@@ -10,6 +10,7 @@ using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Desktop.Tests;
@@ -122,6 +123,11 @@ public sealed class MainWindowTests
         public string GetInstructions(string directory)
         {
             return string.Empty;
+        }
+
+        public IGameStream? GetStream(string directory)
+        {
+            return null;
         }
 
         public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)

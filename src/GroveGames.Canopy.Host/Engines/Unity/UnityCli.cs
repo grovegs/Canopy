@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Processes;
 using GroveGames.Canopy.Host.Projects;
 
@@ -75,6 +76,11 @@ public sealed class UnityCli : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         return UnityIcon.Find(directory);
+    }
+
+    public IGameStream? GetStream(string directory)
+    {
+        return null;
     }
 
     public async Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
