@@ -11,12 +11,14 @@ public sealed partial class WorkspaceView : UserControl
 {
     private const double MinGameWidth = 240;
     private const double MinChatWidth = 320;
+    private const double MinChatHeight = 200;
+    private const double DividerSize = 4;
 
     private readonly IWorkspace _workspace;
     private readonly IGameView? _game;
     private readonly GameSizeButton _sizeButton;
     private WorkspaceNotice? _notice;
-    private bool _isFitted;
+    private ChatPlacement _placement;
 
     public IWorkspace Workspace => _workspace;
 
@@ -65,31 +67,50 @@ public sealed partial class WorkspaceView : UserControl
         return base.MeasureOverride(availableSize);
     }
 
-    // The chat starts where the picture ends. A game that follows the window leaves the choice to the user.
+    // The chat starts where the picture ends: beside a game that fills the height, below a wider one.
+    // A game that follows the window leaves the border to the user.
     private void PlaceChat(Size available)
     {
         var picture = _workspace.State.Picture;
-        var columns = Columns.ColumnDefinitions;
 
         if (picture.IsEmpty || !double.IsFinite(available.Width) || !double.IsFinite(available.Height))
         {
-            if (_isFitted)
-            {
-                _isFitted = false;
-                Splitter.IsEnabled = true;
-                columns[0].Width = new GridLength(3, GridUnitType.Star);
-                columns[2].Width = new GridLength(2, GridUnitType.Star);
-            }
-
+            SetPlacement(ChatPlacement.Free);
             return;
         }
 
         var width = Math.Round(available.Height * picture.Width / picture.Height);
-        var most = Math.Max(MinGameWidth, available.Width - Splitter.Width - MinChatWidth);
-        _isFitted = true;
-        Splitter.IsEnabled = false;
-        columns[0].Width = new GridLength(Math.Clamp(width, MinGameWidth, most));
-        columns[2].Width = new GridLength(1, GridUnitType.Star);
+
+        if (width <= available.Width - DividerSize - MinChatWidth)
+        {
+            SetPlacement(ChatPlacement.Beside);
+            Layout.ColumnDefinitions[0].Width = new GridLength(Math.Max(width, MinGameWidth));
+            return;
+        }
+
+        var height = Math.Round(available.Width * picture.Height / picture.Width);
+        SetPlacement(ChatPlacement.Below);
+        Layout.RowDefinitions[0].Height = new GridLength(Math.Clamp(height, 0, Math.Max(0, available.Height - DividerSize - MinChatHeight)));
+    }
+
+    private void SetPlacement(ChatPlacement placement)
+    {
+        if (_placement == placement)
+        {
+            return;
+        }
+
+        _placement = placement;
+        var isBelow = placement == ChatPlacement.Below;
+        var first = placement == ChatPlacement.Free ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
+        var last = new GridLength(placement == ChatPlacement.Free ? 2 : 1, GridUnitType.Star);
+        Layout.ColumnDefinitions = isBelow ? [] : [new ColumnDefinition(first), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(last)];
+        Layout.RowDefinitions = isBelow ? [new RowDefinition(first), new RowDefinition(GridLength.Auto), new RowDefinition(last)] : [];
+        Splitter.IsEnabled = placement == ChatPlacement.Free;
+        Grid.SetColumn(Splitter, isBelow ? 0 : 1);
+        Grid.SetColumn(ChatHost, isBelow ? 0 : 2);
+        Grid.SetRow(Splitter, isBelow ? 1 : 0);
+        Grid.SetRow(ChatHost, isBelow ? 2 : 0);
     }
 
     private T AddGame<T>(T game) where T : Control, IGameView
