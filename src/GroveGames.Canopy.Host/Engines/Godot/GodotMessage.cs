@@ -15,17 +15,12 @@ internal readonly ref struct GodotMessage
     private const int MainThread = 1;
 
     private readonly ReadOnlySpan<byte> _name;
-    private readonly ReadOnlySpan<byte> _data;
 
     public ReadOnlySpan<byte> Name => _name;
 
-    // The bytes of the first value, when it has bytes.
-    public ReadOnlySpan<byte> Data => _data;
-
-    private GodotMessage(ReadOnlySpan<byte> name, ReadOnlySpan<byte> data)
+    private GodotMessage(ReadOnlySpan<byte> name)
     {
         _name = name;
-        _data = data;
     }
 
     // Takes a message without its length. One that makes no sense has no name.
@@ -38,10 +33,7 @@ internal readonly ref struct GodotMessage
             return default;
         }
 
-        return TryReadWord(ref content, out kind) && (kind & KindMask) == (int)GodotValueKind.List && TryReadWord(ref content, out _)
-            && TryReadWord(ref content, out kind) && (kind & KindMask) == (int)GodotValueKind.Data && TryReadBytes(ref content, out var data)
-            ? new GodotMessage(name, data)
-            : new GodotMessage(name, default);
+        return new GodotMessage(name);
     }
 
     // A number becomes the first value.

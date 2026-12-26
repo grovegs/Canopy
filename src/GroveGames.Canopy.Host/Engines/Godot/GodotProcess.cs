@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
@@ -23,6 +24,7 @@ internal sealed partial class GodotProcess : IAsyncDisposable
     private readonly List<string> _errors;
     private ITimer? _aliveTimer;
     private GodotChannel? _channel;
+    private volatile GodotPictures? _pictures;
     private volatile bool _isQuiet;
 
     // The first errors of this run, for the user.
@@ -133,10 +135,32 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         return channel;
     }
 
+    // The game connects a second time for its pictures, once it runs.
+    public async Task ReceivePicturesAsync(FrameBuffer frames, Action received, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var pictures = new GodotPictures(await _listener.AcceptAsync(cancellationToken).ConfigureAwait(false), frames, received);
+            _pictures = pictures;
+            pictures.Start();
+        }
+        catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The game ended first.
+        }
+    }
+
     public async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
     {
         await _process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         await _output.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        // A picture still on its way would look like a running game.
+        if (_pictures is { } pictures)
+        {
+            await pictures.Closed.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return _process.ExitCode;
     }
 
@@ -167,6 +191,7 @@ internal sealed partial class GodotProcess : IAsyncDisposable
 
         _channel?.Dispose();
         _listener.Dispose();
+        _pictures?.Dispose();
         await _output.ConfigureAwait(false);
         _process.Dispose();
     }

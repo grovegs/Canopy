@@ -1,11 +1,11 @@
-# Runs the game of a project for Canopy, which stays outside of the project. The debugger connection carries the picture and the input.
+# Runs the game of a project for Canopy, which stays outside of the project. The debugger connection carries the input, and a second one the picture.
 extends SceneTree
 
 enum Phase { MOVED, PRESSED, RELEASED }
 
-# Pictures on their way from the GPU or being encoded, and those Canopy has not taken yet. Its answer takes about three frames.
+# Pictures on their way from the GPU or being encoded.
 const MAX_WORK := 8
-const MAX_UNTAKEN := 6
+const SOCKET := "game.sock"
 const MAX_FPS := 60
 const QUALITY := 0.85
 const MAX_SILENCE := 10.0
@@ -18,10 +18,18 @@ var _pointer := Vector2.ZERO
 var _last := PackedByteArray()
 var _commands: Array[Array] = []
 var _tasks: Array[int] = []
-var _work := 0
-var _untaken := 0
+var _reading := 0
 var _drawn := 0
-var _sent := 0
+var _stream := StreamPeerUDS.new()
+var _sender := Thread.new()
+var _ready := Semaphore.new()
+var _mutex := Mutex.new()
+
+# The mutex guards these. Only the newest picture waits.
+var _picture := PackedByteArray()
+var _newest := 0
+var _is_closing := false
+
 var _silence := 0.0
 var _paused := false
 
@@ -34,6 +42,13 @@ func _initialize() -> void:
 
 	EngineDebugger.register_message_capture("canopy", _receive)
 	RenderingServer.frame_post_draw.connect(_on_drawn)
+
+	if _stream.connect_to_host((get_script() as Script).resource_path.get_base_dir().path_join(SOCKET)) != OK:
+		push_error("Canopy does not take the picture.")
+		quit(1)
+		return
+
+	_sender.start(_send_pictures)
 
 	if Engine.max_fps == 0:
 		Engine.max_fps = MAX_FPS
@@ -75,8 +90,6 @@ func _receive(message: String, data: Array) -> bool:
 	match message:
 		"alive":
 			pass
-		"taken":
-			_untaken -= 1
 		_:
 			_commands.append([message, data])
 
@@ -115,10 +128,9 @@ func _set_paused(paused: bool) -> void:
 
 
 func _on_drawn() -> void:
-	if _paused or _work >= MAX_WORK or _untaken >= MAX_UNTAKEN:
+	if _paused or _reading + _tasks.size() >= MAX_WORK:
 		return
 
-	_work += 1
 	_drawn += 1
 	var device := RenderingServer.get_rendering_device()
 	var texture := root.get_texture()
@@ -131,20 +143,26 @@ func _on_drawn() -> void:
 			var size := Vector2i(format.width, format.height)
 
 			if device.texture_get_data_async(id, 0, _on_read.bind(size, _drawn)) == OK:
+				_reading += 1
 				return
 
 	# The compatibility renderer and HDR have no fast way, so the game waits for the picture.
 	var image := texture.get_image()
 
 	if image == null or image.is_empty():
-		_work -= 1
 		return
 
 	image.convert(Image.FORMAT_RGBA8)
-	_on_read(image.get_data(), image.get_size(), _drawn)
+	_encode_later(image.get_data(), image.get_size(), _drawn)
 
 
 func _on_read(data: PackedByteArray, size: Vector2i, number: int) -> void:
+	_reading -= 1
+	_encode_later(data, size, number)
+
+
+# A picture that did not change is not sent again.
+func _encode_later(data: PackedByteArray, size: Vector2i, number: int) -> void:
 	_tasks.append(WorkerThreadPool.add_task(_encode.bind(data, _last, size, number)))
 	_last = data
 
@@ -157,26 +175,54 @@ func _finish_tasks() -> void:
 			_tasks.remove_at(index)
 
 
-# On another thread, where several run at once. A picture that did not change is not sent again.
+# On another thread, where several run at once. A picture that was overtaken by a newer one is left out.
 func _encode(data: PackedByteArray, last: PackedByteArray, size: Vector2i, number: int) -> void:
-	var frame := PackedByteArray()
-
-	if data != last and data.size() == size.x * size.y * 4:
-		frame = Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, data).save_jpg_to_buffer(QUALITY)
-
-	_send.call_deferred(frame, number)
-
-
-# A picture that was overtaken by a newer one is left out.
-func _send(frame: PackedByteArray, number: int) -> void:
-	_work -= 1
-
-	if frame.is_empty() or _paused or number < _sent:
+	if data == last or data.size() != size.x * size.y * 4:
 		return
 
-	_sent = number
-	_untaken += 1
-	EngineDebugger.send_message("canopy:frame", [frame])
+	var picture := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, data).save_jpg_to_buffer(QUALITY)
+	_mutex.lock()
+
+	if number > _newest:
+		_newest = number
+		_picture = picture
+
+	_mutex.unlock()
+	_ready.post()
+
+
+# On a thread of its own, which may wait for Canopy. The debugger connection is too slow for this: it sleeps for 7 ms at a time.
+func _send_pictures() -> void:
+	while true:
+		_ready.wait()
+		_mutex.lock()
+		var picture := _picture
+		var is_closing := _is_closing
+		_picture = PackedByteArray()
+		_mutex.unlock()
+
+		if is_closing:
+			return
+
+		if picture.is_empty():
+			continue
+
+		_stream.put_32(picture.size())
+
+		if _stream.put_data(picture) != OK:
+			return
+
+
+func _finalize() -> void:
+	for task: int in _tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+
+	if _sender.is_started():
+		_mutex.lock()
+		_is_closing = true
+		_mutex.unlock()
+		_ready.post()
+		_sender.wait_to_finish()
 
 
 func _send_pointer(phase: int, button: int, position: Vector2) -> void:

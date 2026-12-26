@@ -14,7 +14,6 @@ public sealed class GodotMessageTests
         var message = GodotMessage.Parse(Convert.FromHexString(ProcessId));
 
         Assert.True(message.Name.SequenceEqual("set_pid"u8));
-        Assert.True(message.Data.IsEmpty);
     }
 
     [Fact]
@@ -58,7 +57,7 @@ public sealed class GodotMessageTests
     }
 
     [Fact]
-    public void Write_Bytes_CanBeParsed()
+    public void Write_EveryKind_CanBeParsed()
     {
         var writer = new ArrayBufferWriter<byte>();
 
@@ -66,7 +65,7 @@ public sealed class GodotMessageTests
 
         var message = GodotMessage.Parse(writer.WrittenSpan[GodotMessage.HeaderSize..]);
         Assert.True(message.Name.SequenceEqual("canopy:frame"u8));
-        Assert.Equal([1, 2, 3, 4, 5], message.Data.ToArray());
+        Assert.Equal(92, writer.WrittenCount);
     }
 
     [Fact]

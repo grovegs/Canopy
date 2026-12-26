@@ -330,6 +330,7 @@ internal sealed class GodotGame : IGameStream
             }
 
             channel.Start();
+            _ = process.ReceivePicturesAsync(_frames, OnPicture, cancellationToken);
         }
 
         var exit = process.WaitForExitAsync(cancellationToken);
@@ -391,26 +392,26 @@ internal sealed class GodotGame : IGameStream
     // Runs on the channel's thread.
     private void OnMessage(GodotMessage message)
     {
-        if (message.Name.SequenceEqual("canopy:frame"u8))
-        {
-            _channel?.SendCommand("canopy:taken");
-
-            if (_isPaused || message.Data.IsEmpty)
-            {
-                return;
-            }
-
-            _frames.Write(message.Data);
-            ShowRunning(true);
-            FrameReady?.Invoke();
-        }
-        else if (message.Name.SequenceEqual("canopy:ready"u8))
+        if (message.Name.SequenceEqual("canopy:ready"u8))
         {
             lock (_lock)
             {
                 _channel?.SendCommand("canopy:paused", GodotValue.Boolean(_isPaused));
             }
         }
+    }
+
+    // Runs on the thread of the pictures.
+    private void OnPicture()
+    {
+        if (_isPaused)
+        {
+            _frames.Clear();
+            return;
+        }
+
+        ShowRunning(true);
+        FrameReady?.Invoke();
     }
 
     // What the editor says about the screen: its scale, dots per inch, the largest scale, its number and its brightness. Without it a point would be two pixels.

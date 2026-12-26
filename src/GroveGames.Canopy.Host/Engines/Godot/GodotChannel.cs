@@ -10,7 +10,7 @@ internal sealed class GodotChannel : IDisposable
 {
     public delegate void MessageHandler(GodotMessage message);
 
-    private const int InitialSize = 1024 * 1024;
+    private const int InitialSize = 64 * 1024;
     private const int MaxMessage = 64 * 1024 * 1024;
     private const int MaxQueued = 1024;
 
@@ -116,7 +116,7 @@ internal sealed class GodotChannel : IDisposable
 
         try
         {
-            while (ReadFully(buffer.AsSpan(0, GodotMessage.HeaderSize)))
+            while (_socket.TryReceiveAll(buffer.AsSpan(0, GodotMessage.HeaderSize)))
             {
                 var length = BinaryPrimitives.ReadInt32LittleEndian(buffer);
 
@@ -130,7 +130,7 @@ internal sealed class GodotChannel : IDisposable
                     buffer = new byte[Math.Max(length, buffer.Length * 2)];
                 }
 
-                if (!ReadFully(buffer.AsSpan(0, length)))
+                if (!_socket.TryReceiveAll(buffer.AsSpan(0, length)))
                 {
                     break;
                 }
@@ -145,22 +145,5 @@ internal sealed class GodotChannel : IDisposable
 
         Dispose();
         _closed.TrySetResult();
-    }
-
-    private bool ReadFully(Span<byte> buffer)
-    {
-        while (!buffer.IsEmpty)
-        {
-            var count = _socket.Receive(buffer);
-
-            if (count == 0)
-            {
-                return false;
-            }
-
-            buffer = buffer[count..];
-        }
-
-        return true;
     }
 }

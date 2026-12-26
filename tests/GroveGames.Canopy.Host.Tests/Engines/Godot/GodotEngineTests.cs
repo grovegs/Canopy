@@ -174,6 +174,23 @@ public sealed class GodotEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Frames_InALargeWindow_ArriveSixtyTimesASecond()
+    {
+        await OpenAsync();
+        _stream.SetView(1600, 1000, 1);
+        await WaitForFrameAsync(new GameSize(1600, 1000));
+        var frames = 0;
+        _stream.FrameReady += () => Interlocked.Increment(ref frames);
+        await Task.Delay(500, Token);
+        var before = Volatile.Read(ref frames);
+        var watch = Stopwatch.StartNew();
+
+        await Task.Delay(2000, Token);
+
+        Assert.InRange((Volatile.Read(ref frames) - before) / watch.Elapsed.TotalSeconds, 57, 63);
+    }
+
+    [Fact]
     public async Task Input_InTheGame_ArrivesInOrderWhereItWasMeant()
     {
         await _engine.ResizeAsync(_directory, new GameSize(320, 200), Token);
