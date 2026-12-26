@@ -9,8 +9,8 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 // A browser of the user's, without a window and with a profile of its own. It closes by itself when Canopy is gone.
 internal sealed class Browser : IAsyncDisposable
 {
-    // The browser wants its pipes as files 3 and 4, which .NET cannot arrange. Everything else is passed on as separate arguments.
-    private const string Launcher = "exec 3<&\"$1\" 4>&\"$2\"; shift 2; exec \"$@\" >/dev/null 2>&1";
+    // The browser wants its pipes as files 3 and 4, which .NET cannot arrange. Everything else is passed on as separate arguments. On Windows it takes their numbers.
+    private const string Launcher = "exec 3</dev/fd/\"$1\" 4>/dev/fd/\"$2\"; shift 2; exec \"$@\" >/dev/null 2>&1";
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(5);
     private static readonly string[] s_macBrowsers =
     [
@@ -18,6 +18,15 @@ internal sealed class Browser : IAsyncDisposable
         "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "Brave Browser.app/Contents/MacOS/Brave Browser",
         "Chromium.app/Contents/MacOS/Chromium",
+    ];
+
+    private static readonly string[] s_linuxBrowsers = ["google-chrome", "microsoft-edge", "brave-browser", "chromium"];
+    private static readonly string[] s_windowsBrowsers =
+    [
+        @"Google\Chrome\Application\chrome.exe",
+        @"Microsoft\Edge\Application\msedge.exe",
+        @"BraveSoftware\Brave-Browser\Application\brave.exe",
+        @"Chromium\Application\chrome.exe",
     ];
 
     private readonly Process _process;
@@ -38,17 +47,13 @@ internal sealed class Browser : IAsyncDisposable
         _channel.Start();
     }
 
-    // Not on Windows yet, where the pipes are handed over in another way.
     public static string? Find()
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            return null;
-        }
+        var (folders, browsers) = OperatingSystem.IsWindows() ? (GetWindowsFolders(), s_windowsBrowsers)
+            : OperatingSystem.IsMacOS() ? (["/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")], s_macBrowsers)
+            : (["/usr/bin", "/usr/local/bin"], s_linuxBrowsers);
 
-        string[] folders = ["/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")];
-
-        foreach (var browser in s_macBrowsers)
+        foreach (var browser in browsers)
         {
             foreach (var folder in folders)
             {
@@ -70,8 +75,7 @@ internal sealed class Browser : IAsyncDisposable
         PrivateFiles.CreateDirectory(profile);
         var commands = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         var messages = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
-        var startInfo = new ProcessStartInfo("/bin/sh", [
-            "-c", Launcher, "canopy", commands.GetClientHandleAsString(), messages.GetClientHandleAsString(), path,
+        string[] arguments = [
             "--headless=new",
             "--remote-debugging-pipe",
             $"--user-data-dir={profile}",
@@ -84,9 +88,14 @@ internal sealed class Browser : IAsyncDisposable
 
             // Its own profile holds no passwords, so it never asks for the user's keychain.
             "--use-mock-keychain",
-            "about:blank",
-        ])
-        { UseShellExecute = false };
+            "--no-startup-window",
+        ];
+        var input = commands.GetClientHandleAsString();
+        var output = messages.GetClientHandleAsString();
+        var startInfo = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo(path, [$"--remote-debugging-io-pipes={input},{output}", .. arguments])
+            : new ProcessStartInfo("/bin/sh", ["-c", Launcher, "canopy", input, output, path, .. arguments]);
+        startInfo.UseShellExecute = false;
 
         try
         {
@@ -101,6 +110,16 @@ internal sealed class Browser : IAsyncDisposable
             messages.Dispose();
             throw new IOException(exception.Message, exception);
         }
+    }
+
+    private static string[] GetWindowsFolders()
+    {
+        return
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        ];
     }
 
     // Lets the browser save what the game stored.

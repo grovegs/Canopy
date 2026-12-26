@@ -11,7 +11,7 @@ A native desktop app for developing a game: the running game on the left, a chat
 
 Unity, Godot and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
 
-> Status: early. The desktop app has a working chat with Claude and shows a running Unity, Godot or HTML game on macOS. See [docs/design.md](docs/design.md).
+> Status: early. The desktop app has a working chat with Claude and shows a running Unity, Godot or HTML game on macOS. On Windows and Linux it shows HTML games. See [docs/design.md](docs/design.md).
 
 ## Run
 
@@ -19,7 +19,7 @@ Unity, Godot and HTML games come first, GroveEngine next. Built with .NET and [A
 dotnet run --project src/GroveGames.Canopy.Desktop -- /path/to/project
 ```
 
-`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT. The Release workflow builds the installers: a `.dmg` for macOS and a setup program for Windows, where Canopy has no game view yet.
+`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT. The Release workflow builds the installers: a `.dmg` for macOS, a setup program for Windows, and a `.deb` and an archive for Linux.
 
 ## Repository
 
