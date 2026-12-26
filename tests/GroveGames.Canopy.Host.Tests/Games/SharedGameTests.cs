@@ -136,6 +136,22 @@ public sealed class SharedGameTests
     }
 
     [Fact]
+    public void Open_WithoutFrames_PlaysAndGivesItsSizeButStartsNoFrames()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        using var window = game.Open(takesFrames: false);
+        window.SetView(800, 600, 2);
+        window.SetPaused(false);
+
+        stream.Show([1]);
+        window.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0, 0);
+
+        Assert.Null(Take(window));
+        Assert.Equal(["pause", "view 800x600", "Pressed"], stream.Calls);
+    }
+
+    [Fact]
     public void Frames_Many_DoNotAllocate()
     {
         var stream = new TestStream();

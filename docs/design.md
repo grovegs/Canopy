@@ -53,7 +53,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
 
-**Size of the game.** A button at the right end of the tabs chooses the size of the selected tab's game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. "Automatic" is the size of the window for an HTML game, and whatever the Game view had before for Unity. A size that does not fit the window is shown smaller, never cut. The chat starts right where the picture ends. It is beside a game that fills the height of the window, and below a wider one, where it keeps at least 200 points. Only a game that follows the window has a border to drag.
+**Size of the game.** A button at the right end of the tabs chooses the size of the selected tab's game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
 
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
@@ -61,7 +61,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 [ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
 ```
 
-"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. An HTML game has the size of the window that used it last.
+"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. With "Automatic" the game has the size of the window that used it last.
 
 The picker is also where all of remote access is set up, so there is no settings page:
 
@@ -79,7 +79,7 @@ The picker is also where all of remote access is set up, so there is no settings
 
 Canopy chooses ports, addresses and frame rates itself.
 
-Mobile shows the same two panes, one at a time or stacked. It has no computer of its own in the picker.
+Mobile shows the same game and chat in a layout of its own. It has no computer of its own in the picker.
 
 **Acceptance scenario:** open Canopy, ask the agent for a gameplay change and to run the game, and try the change in the game view, without seeing the Unity Editor. Then do the same from a phone.
 
@@ -177,7 +177,7 @@ An engine cannot open a folder twice, and two agents would overwrite each other.
 
 ### What is on disk
 
-In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
+In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
 
 ### 5.1 Running Unity out of sight
 
@@ -224,7 +224,7 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 - **Dialogs.** `alert` and `confirm` stop the page where nobody sees them, so they are an `EngineResult.Question`.
 - **The agent** reads the page's console and errors in `engine.log`. It cannot see or click the page yet (Q12).
 
-**Size of the picture.** Canopy runs a small script through `unity command eval` that calls `PlayModeWindow.SetCustomRenderingResolution`. Checked in Unity: it takes about 1 s, also works while the game runs, and keeps changing one entry named "Canopy" instead of adding one per size. An Editor that compiles takes no commands, so Canopy tries for a minute, and again whenever Unity opens. "Automatic" selects what was selected before, and touches nothing that Canopy did not set.
+**Size of the picture.** Canopy runs a small script through `unity command eval` that calls `PlayModeWindow.SetCustomRenderingResolution`. Checked in Unity: it takes about 1 s, also works while the game runs, and keeps changing one entry named "Canopy" instead of adding one per size. An Editor that compiles takes no commands, so Canopy tries for a minute, and again whenever Unity opens. With "Automatic" Unity gets the pixels of the view a moment after the user stops dragging. Until then the picture is scaled.
 
 ---
 

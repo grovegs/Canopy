@@ -89,14 +89,13 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        if (await FindEditorAsync(directory, false).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
+        if (size.IsEmpty || await FindEditorAsync(directory, false).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        var script = ReadResource("size.csx")
-            .Replace("WIDTH", size.Width.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("HEIGHT", size.Height.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        // Unity keeps one size with this name and changes it, so the user's own list stays as it is.
+        var script = string.Create(CultureInfo.InvariantCulture, $"UnityEditor.PlayModeWindow.SetCustomRenderingResolution({size.Width}, {size.Height}, \"Canopy\"); return \"done\";");
         var started = _timeProvider.GetTimestamp();
 
         // An Editor that compiles takes no commands.

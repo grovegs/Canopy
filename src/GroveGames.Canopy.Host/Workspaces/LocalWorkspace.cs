@@ -12,6 +12,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 {
     private const int MaxQuickExits = 3;
     private const int MaxIcon = 8 * 1024 * 1024;
+    // An engine takes about a second for a new size, so it gets one when the user is done dragging.
+    private static readonly TimeSpan s_viewDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_quickExit = TimeSpan.FromMinutes(1);
 
     private readonly Project _project;
@@ -25,9 +27,10 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly AgentChat _chat;
     private readonly SharedGame? _game;
     private readonly LinkGameStream? _linkStream;
+    private readonly ITimer _viewTimer;
     private WorkspaceState? _state;
     private WorkspaceNotice _notice;
-    private GameSize _lastPicture;
+    private GameSize _view;
     private CancellationTokenSource? _engineSource;
     private Task _engineTask;
     private string _branch;
@@ -54,7 +57,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.HasSaved,
         _chat.Activity,
         _sizes.GetChosen(_project.Key),
-        GetPicture(),
         _chat.Notice,
         _notice,
         _chat.Permission);
@@ -83,6 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
         _engineTask = Task.CompletedTask;
         _branch = string.Empty;
+        _viewTimer = timeProvider.CreateTimer(_ => _context.Post(_ => ResizeEngine(), null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         if (engine?.GetStream(project.Directory) is { } stream)
         {
@@ -91,6 +94,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         else if (link is not null && OperatingSystem.IsMacOS())
         {
             _linkStream = new LinkGameStream(link);
+            _linkStream.ViewChanged += view => _context.Post(_ => SetView(view), null);
             _game = new SharedGame(_linkStream);
         }
 
@@ -122,10 +126,20 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes.Choose(_project.Key, size);
         Change();
 
-        if (_engine is not null && _engineSource is { } source)
+        if (size.IsEmpty && !_view.IsEmpty)
         {
-            ResizeEngine(_engine, source.Token);
+            // The window makes room first.
+            _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
+            return;
         }
+
+        ResizeEngine();
+    }
+
+    // For the window that shows the link itself: it plays the game, but takes no frames.
+    public GameViewer? OpenLinkPlayer()
+    {
+        return _linkStream is null ? null : _game?.Open(takesFrames: false);
     }
 
     // A tab does nothing until it is first looked at, so many tabs do not start many engines at once.
@@ -226,6 +240,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
 
         _disposed = true;
+        await _viewTimer.DisposeAsync();
         await StopWatchingAsync();
         _link?.Dispose();
 
@@ -242,17 +257,33 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         return OpenGame();
     }
 
-    // The last picture stays the answer after the game stops, so the window does not jump between two runs.
-    private GameSize GetPicture()
+    // A page follows its window by itself, and has no view here.
+    private GameSize GetEngineSize()
     {
-        if (OperatingSystem.IsMacOS() && _linkStream is { Size: { IsEmpty: false } size })
+        return State.Size.IsEmpty ? _view : State.Size;
+    }
+
+    private void SetView(GameSize view)
+    {
+        if (_view == view || !view.IsValid || _disposed)
         {
-            _lastPicture = size;
-            return size;
+            return;
         }
 
-        var chosen = _sizes.GetChosen(_project.Key);
-        return chosen.IsEmpty ? _lastPicture : chosen;
+        _view = view;
+
+        if (State.Size.IsEmpty)
+        {
+            _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void ResizeEngine()
+    {
+        if (_engine is not null && _engineSource is { } source)
+        {
+            ResizeEngine(_engine, source.Token);
+        }
     }
 
     private byte[]? ReadIcon()
@@ -305,7 +336,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             while (true)
             {
                 // A page that lays itself out only once has to start with its size.
-                await engine.ResizeAsync(_project.Directory, State.Size, source.Token);
+                await engine.ResizeAsync(_project.Directory, GetEngineSize(), source.Token);
                 var result = await engine.OpenAsync(_project.Directory, answer, source.Token);
                 answer = string.Empty;
 
@@ -383,10 +414,10 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
             do
             {
-                size = State.Size;
+                size = GetEngineSize();
                 await engine.ResizeAsync(_project.Directory, size, cancellationToken);
             }
-            while (size != State.Size);
+            while (size != GetEngineSize());
         }
         catch (Exception exception) when (exception is OperationCanceledException or IOException)
         {

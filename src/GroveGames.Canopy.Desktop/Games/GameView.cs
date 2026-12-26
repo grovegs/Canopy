@@ -19,6 +19,7 @@ internal sealed class GameView : Control, IGameView
     private static readonly TimeSpan s_releasePoll = TimeSpan.FromMilliseconds(1);
 
     private readonly GameLink _link;
+    private readonly IGameStream _player;
     private readonly HashSet<ushort> _pressedKeys;
     private readonly Action _show;
     private volatile bool _isPaused;
@@ -42,11 +43,13 @@ internal sealed class GameView : Control, IGameView
 
     public event Action? RunningChanged;
 
-    public GameView(GameLink link)
+    public GameView(GameLink link, IGameStream player)
     {
         ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(player);
 
         _link = link;
+        _player = player;
         _pressedKeys = [];
         _show = Show;
         _isPaused = true;
@@ -65,6 +68,7 @@ internal sealed class GameView : Control, IGameView
         {
             _isPaused = isPaused;
             _link.SetWatched(!isPaused);
+            _player.SetPaused(isPaused);
         }
     }
 
@@ -100,6 +104,7 @@ internal sealed class GameView : Control, IGameView
     protected override Size ArrangeOverride(Size finalSize)
     {
         Place(finalSize);
+        _player.SetView((int)finalSize.Width, (int)finalSize.Height, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         return finalSize;
     }
 
@@ -122,7 +127,7 @@ internal sealed class GameView : Control, IGameView
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        _link.SendScroll(e.Delta.X, e.Delta.Y);
+        _player.SendScroll(e.Delta.X, e.Delta.Y);
         e.Handled = true;
     }
 
@@ -140,7 +145,7 @@ internal sealed class GameView : Control, IGameView
 
         if (_pressedKeys.Add(usage))
         {
-            _link.SendKey(usage, true);
+            _player.SendKey(usage, e.KeySymbol ?? string.Empty, true);
         }
     }
 
@@ -150,7 +155,7 @@ internal sealed class GameView : Control, IGameView
 
         if (_pressedKeys.Remove(usage))
         {
-            _link.SendKey(usage, false);
+            _player.SendKey(usage, e.KeySymbol ?? string.Empty, false);
             e.Handled = true;
         }
     }
@@ -159,7 +164,7 @@ internal sealed class GameView : Control, IGameView
     {
         base.OnLostFocus(e);
         _pressedKeys.Clear();
-        _link.ResetInput();
+        _player.ResetInput();
     }
 
     private void SendPointer(GamePointerPhase phase, PointerEventArgs e, MouseButton button)
@@ -176,7 +181,7 @@ internal sealed class GameView : Control, IGameView
             MouseButton.Middle => GamePointerButton.Middle,
             _ => GamePointerButton.Left,
         };
-        _link.SendPointer(phase, gameButton, (point.X - _picture.X) / _picture.Width, (point.Y - _picture.Y) / _picture.Height);
+        _player.SendPointer(phase, gameButton, (point.X - _picture.X) / _picture.Width, (point.Y - _picture.Y) / _picture.Height);
     }
 
     private void Place(Size bounds)

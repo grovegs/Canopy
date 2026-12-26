@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The size of a game's picture. The empty one leaves it to the window or the engine.
+// The size of a game's picture. With the empty one it follows the window.
 public readonly struct GameSize : IEquatable<GameSize>
 {
     private const int Min = 64;

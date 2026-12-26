@@ -18,7 +18,7 @@ public interface IEngine
     // The game as Canopy gets it from the engine itself, or null when the game connects to Canopy instead.
     IGameStream? GetStream(string directory);
 
-    // Gives the game this size, or lets go of one it gave before. Does nothing when the engine is not open.
+    // Gives the game this size. The empty one leaves it to the engine. Does nothing when the engine is not open.
     Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken);
 
     // The answer is the value of the choice the user made, or empty when nothing was asked yet.

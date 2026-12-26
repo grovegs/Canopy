@@ -19,22 +19,13 @@ internal sealed class LinkGameStream : IGameStream, IDisposable, IThreadPoolWork
     private int _isEncoding;
 
     public bool IsRunning => _isRunning;
-    // Empty while no game runs.
-    public GameSize Size
-    {
-        get
-        {
-            lock (_surfacesLock)
-            {
-                return _surfaces is { } surfaces ? new GameSize(surfaces.Width, surfaces.Height) : default;
-            }
-        }
-    }
-
     public bool HasFrame => _frames.HasFrame;
 
     public event Action? RunningChanged;
     public event Action? FrameReady;
+
+    // In pixels. Comes from any thread.
+    public event Action<GameSize>? ViewChanged;
 
     public LinkGameStream(GameLink link)
     {
@@ -55,9 +46,10 @@ internal sealed class LinkGameStream : IGameStream, IDisposable, IThreadPoolWork
         return _frames.TryTake(ref buffer, out length);
     }
 
-    // The game decides its own size.
+    // The game cannot change its own size. The engine can.
     public void SetView(int width, int height, double scale)
     {
+        ViewChanged?.Invoke(new GameSize((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
     }
 
     public void SetPaused(bool isPaused)

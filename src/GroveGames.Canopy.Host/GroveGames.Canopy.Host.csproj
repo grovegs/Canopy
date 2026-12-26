@@ -17,7 +17,6 @@
     <EmbeddedResource Include="Engines/Unity/hide.js" LogicalName="GroveGames.Canopy.Host.Engines.Unity.hide.js" />
     <EmbeddedResource Include="Engines/Unity/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Unity.instructions.md" />
     <EmbeddedResource Include="Engines/Unity/unsaved.csx" LogicalName="GroveGames.Canopy.Host.Engines.Unity.unsaved.csx" />
-    <EmbeddedResource Include="Engines/Unity/size.csx" LogicalName="GroveGames.Canopy.Host.Engines.Unity.size.csx" />
     <EmbeddedResource Include="Engines/Unity/save.csx" LogicalName="GroveGames.Canopy.Host.Engines.Unity.save.csx" />
     <EmbeddedResource Include="Engines/Unity/discard.csx" LogicalName="GroveGames.Canopy.Host.Engines.Unity.discard.csx" />
   </ItemGroup>

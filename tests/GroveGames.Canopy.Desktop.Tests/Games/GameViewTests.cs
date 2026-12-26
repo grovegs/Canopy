@@ -75,6 +75,65 @@ public sealed class GameViewTests
         }
     }
 
+    private sealed class TestPlayer : IGameStream
+    {
+        private readonly GameLink _link;
+
+        public bool IsRunning => true;
+        public bool HasFrame => false;
+
+        public event Action? RunningChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action? FrameReady
+        {
+            add { }
+            remove { }
+        }
+
+        public TestPlayer(GameLink link)
+        {
+            _link = link;
+        }
+
+        public bool TryTakeFrame(ref byte[] buffer, out int length)
+        {
+            length = 0;
+            return false;
+        }
+
+        public void SetView(int width, int height, double scale)
+        {
+        }
+
+        public void SetPaused(bool isPaused)
+        {
+        }
+
+        public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
+        {
+            _link.SendPointer(phase, button, x, y);
+        }
+
+        public void SendScroll(double x, double y)
+        {
+            _link.SendScroll(x, y);
+        }
+
+        public void SendKey(ushort usage, string text, bool isPressed)
+        {
+            _link.SendKey(usage, isPressed);
+        }
+
+        public void ResetInput()
+        {
+            _link.ResetInput();
+        }
+    }
+
     private static TestMessage Read(Socket game)
     {
         Span<byte> buffer = stackalloc byte[24];
@@ -106,7 +165,7 @@ public sealed class GameViewTests
             var path = $"/tmp/canopy-test-{Guid.NewGuid():N}/game.sock";
             var port = new TestSurfacePort();
             var link = new GameLink(path, port);
-            var view = new GameView(link);
+            var view = new GameView(link, new TestPlayer(link));
             view.SetPaused(false);
             link.Start();
             var window = new Window { Width = 800, Height = 600, Content = view };

@@ -357,6 +357,18 @@ public sealed class RemoteTabsTests
         await WaitForAsync(() => window.GetLogicalDescendants().OfType<ChatPane>().Any(pane => pane.IsShown()));
     }
 
+    private static void Drag(Window window, GridSplitter border, double distance)
+    {
+        var point = border.TranslatePoint(new Point(2, 200), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseMove(point + new Point(distance / 2, 0));
+        window.UpdateLayout();
+        window.MouseMove(point + new Point(distance, 0));
+        window.UpdateLayout();
+        window.MouseUp(point + new Point(distance, 0), MouseButton.Left);
+        window.UpdateLayout();
+    }
+
     private static GameSizeMenu OpenSizes(Window window)
     {
         var button = window.GetLogicalDescendants().OfType<Button>().Single(button => button.IsShown() && button.Content is string text && text.EndsWith(" ▾", StringComparison.Ordinal));
@@ -494,43 +506,29 @@ public sealed class RemoteTabsTests
     }
 
     [Fact]
-    public Task Size_Chosen_LeavesNoSpaceBetweenTheGameAndTheChat()
+    public Task Border_OnlyMovesWhenTheUserDragsIt()
     {
-        return RunAsync(async (mac, notebook, _, _) =>
+        return RunAsync(async (mac, _, _, _) =>
         {
-            await SelectTabAsync(notebook);
-            var menu = OpenSizes(mac);
-            ClickItem(menu, "1080 × 1920");
+            mac.UpdateLayout();
+            var game = mac.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+            var border = mac.GetLogicalDescendants().OfType<GridSplitter>().Single(splitter => splitter.IsShown());
+            var width = game.Bounds.Width;
 
-            foreach (var window in (Window[])[mac, notebook])
+            Drag(mac, border, -200);
+            Assert.Equal(width - 200, game.Bounds.Width, 2.0);
+            width = game.Bounds.Width;
+
+            foreach (var size in (string[])["1080 × 1920", "1920 × 1080", "Automatic"])
             {
-                await WaitForAsync(() => FindButton(window, "1080 × 1920 ▾") is not null);
-                window.UpdateLayout();
-                var game = window.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
-                var chat = window.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown());
-                Assert.InRange(game.Bounds.Width - (game.Bounds.Height * 1080 / 1920), -1, 1);
-                Assert.InRange(chat.TranslatePoint(default, window)!.Value.X - game.TranslatePoint(new Point(game.Bounds.Width, 0), window)!.Value.X, 0, 6);
+                ClickItem(OpenSizes(mac), size);
+                await WaitForAsync(() => FindButton(mac, size + " ▾") is not null);
+                mac.UpdateLayout();
+                Assert.Equal(width, game.Bounds.Width);
             }
 
-            // A wide game leaves no room beside it, so the chat goes below and is as wide as the window.
-            ClickItem(OpenSizes(mac), "1920 × 1080");
-            await WaitForAsync(() => FindButton(mac, "1920 × 1080 ▾") is not null);
-            mac.UpdateLayout();
-            var wide = mac.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
-            var below = mac.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown());
-            Assert.Equal(mac.ClientSize.Width, below.Bounds.Width, 1.0);
-            Assert.InRange(below.TranslatePoint(default, mac)!.Value.Y - wide.TranslatePoint(new Point(0, wide.Bounds.Height), mac)!.Value.Y, 0, 4);
-
-            // In a tall window nothing is left beside the game either.
-            mac.Width = 700;
-            mac.Height = 900;
-            mac.UpdateLayout();
-            Assert.Equal(700 * 1080 / 1920, wide.Bounds.Height, 1.0);
-
-            ClickItem(OpenSizes(mac), "Automatic");
-            await WaitForAsync(() => FindButton(mac, "Automatic ▾") is not null);
-            mac.UpdateLayout();
-            Assert.Equal(0, below.TranslatePoint(default, wide)!.Value.Y, 1.0);
+            Drag(mac, border, 5000);
+            Assert.Equal(320, mac.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown()).Bounds.Width, 1.0);
         });
     }
 

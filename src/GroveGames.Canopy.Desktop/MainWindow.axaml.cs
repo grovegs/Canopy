@@ -18,6 +18,7 @@ namespace GroveGames.Canopy.Desktop;
 public sealed partial class MainWindow : Window
 {
     private readonly LocalWorkspaces _workspaces;
+    private readonly PaneLayout _layout;
     private readonly WorkspacesPane _here;
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
     private readonly RemoteAccess _access;
@@ -44,8 +45,9 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _workspaces = new LocalWorkspaces(agent, engines, createLink, dataDirectory, timeProvider);
+        _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
-        _here = new WorkspacesPane(_workspaces, string.Empty);
+        _here = new WorkspacesPane(_workspaces, string.Empty, _layout);
         _panes = [];
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
         _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), timeProvider);
@@ -292,7 +294,7 @@ public sealed partial class MainWindow : Window
                 continue;
             }
 
-            var pane = new WorkspacesPane(computer.Workspaces, computer.Name);
+            var pane = new WorkspacesPane(computer.Workspaces, computer.Name, _layout);
             pane.ConfirmRequested += Confirm;
             computer.Workspaces.Changed += ShowRemote;
             _panes.Add(computer, pane);

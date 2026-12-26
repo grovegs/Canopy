@@ -30,9 +30,10 @@ internal sealed class SharedGame
         stream.FrameReady += OnFrameReady;
     }
 
-    public GameViewer Open()
+    // Whoever sees the game in another way only plays it, and takes no frames.
+    public GameViewer Open(bool takesFrames = true)
     {
-        var viewer = new GameViewer(this);
+        var viewer = new GameViewer(this, takesFrames);
 
         lock (_lock)
         {
@@ -74,7 +75,7 @@ internal sealed class SharedGame
             }
 
             // A game that stands still sends no new frame, so a second viewer starts with the last one.
-            if (_length > 0)
+            if (_length > 0 && viewer.TakesFrames)
             {
                 viewer.Receive(_frame.AsSpan(0, _length));
             }
@@ -175,7 +176,7 @@ internal sealed class SharedGame
 
     private void UpdatePaused()
     {
-        var isPaused = _viewers.TrueForAll(static viewer => viewer.IsPaused);
+        var isPaused = _viewers.TrueForAll(static viewer => !viewer.TakesFrames);
 
         if (_isPaused != isPaused)
         {
@@ -215,7 +216,7 @@ internal sealed class SharedGame
 
             foreach (var viewer in _viewers)
             {
-                if (!viewer.IsPaused)
+                if (viewer.TakesFrames)
                 {
                     viewer.Receive(_frame.AsSpan(0, length));
                 }

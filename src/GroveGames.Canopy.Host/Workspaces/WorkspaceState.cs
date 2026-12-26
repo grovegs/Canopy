@@ -15,7 +15,6 @@ public sealed class WorkspaceState
     private readonly bool _hasSaved;
     private readonly string _activity;
     private readonly GameSize _size;
-    private readonly GameSize _picture;
     private readonly WorkspaceNotice? _agent;
     private readonly WorkspaceNotice _engine;
     private readonly WorkspacePermission? _permission;
@@ -31,11 +30,8 @@ public sealed class WorkspaceState
     public bool HasSaved => _hasSaved;
     public string Activity => _activity;
 
-    // Empty when the user chose none.
+    // Empty when the game follows the window.
     public GameSize Size => _size;
-
-    // What the game is drawn with. Empty when it follows the window, or is not known yet.
-    public GameSize Picture => _picture;
 
     // Stands in the place of the chat until the user is signed in.
     public WorkspaceNotice? Agent => _agent;
@@ -46,7 +42,7 @@ public sealed class WorkspaceState
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, string activity, GameSize size, GameSize picture, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, string activity, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission)
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
@@ -57,7 +53,6 @@ public sealed class WorkspaceState
         _hasSaved = hasSaved;
         _activity = activity ?? string.Empty;
         _size = size;
-        _picture = picture;
         _agent = agent;
         _engine = engine ?? new WorkspaceNotice(string.Empty, string.Empty, []);
         _permission = permission;

@@ -144,7 +144,6 @@ public sealed unsafe partial class LinkGameStreamTests
         }
 
         Assert.True(stream.IsRunning);
-        Assert.Equal(new GameSize(320, 200), stream.Size);
         stream.SetPaused(true);
         Send(game, new GameMessage(GameMessageKind.Frame, 0, 0, 0, 0, 0));
         Assert.False(frameReady.WaitOne(50));
@@ -154,7 +153,6 @@ public sealed unsafe partial class LinkGameStreamTests
         Assert.True(SpinWait.SpinUntil(() => !stream.IsRunning, s_timeout));
         link.Dispose();
         stream.Dispose();
-        Assert.True(stream.Size.IsEmpty);
         Assert.Equal(0, port.Users);
         Directory.Delete(Path.GetDirectoryName(path)!);
 
