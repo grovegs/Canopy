@@ -20,14 +20,19 @@ public sealed partial class ChatPane : UserControl
     private const int NothingNew = int.MaxValue;
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
+    private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
+    private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
     private readonly IWorkspace _workspace;
     private readonly SuggestionList _suggestions;
+    private readonly ChatMenu _menu;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
+
+    internal ChatMenu Menu => _menu;
 
     public ChatPane(IWorkspace workspace)
     {
@@ -54,8 +59,11 @@ public sealed partial class ChatPane : UserControl
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
         TakeBackButton.Click += OnTakeBackClick;
-        HistoryButton.Click += OnHistoryClick;
-        NewChatButton.Click += OnNewChatClick;
+        BackButton.Click += (_, _) => ShowSaved(false);
+        _menu = new ChatMenu();
+        _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && workspace.Messages.Count > 0));
+        _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
+        MenuHost.Child = _menu;
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);
@@ -80,10 +88,6 @@ public sealed partial class ChatPane : UserControl
         ShowPermission(state.Permission);
         Activity.Text = state.Activity;
         Activity.IsVisible = state.IsWorking;
-        NewChatButton.IsVisible = _workspace.Messages.Count > 0;
-        NewChatButton.IsEnabled = !state.IsWorking;
-        HistoryButton.IsVisible = state.HasSaved;
-        HistoryButton.IsEnabled = !state.IsWorking;
         StopButton.IsVisible = state.IsWorking;
         WaitingRow.IsVisible = state.Waiting is not null;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
@@ -188,8 +192,6 @@ public sealed partial class ChatPane : UserControl
             }
         }
 
-        NewChatButton.IsVisible = messages.Count > 0;
-
         if (follow)
         {
             Dispatcher.UIThread.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
@@ -223,7 +225,6 @@ public sealed partial class ChatPane : UserControl
     private async void ShowSaved(bool isShown)
     {
         HistoryView.IsVisible = isShown;
-        HistoryButton.Content = isShown ? "Back" : "History";
         HistoryList.Children.Clear();
 
         if (!isShown)
@@ -429,15 +430,5 @@ public sealed partial class ChatPane : UserControl
 
         Input.CaretIndex = Input.Text.Length;
         Input.Focus();
-    }
-
-    private void OnNewChatClick(object? sender, RoutedEventArgs e)
-    {
-        _workspace.StartNew();
-    }
-
-    private void OnHistoryClick(object? sender, RoutedEventArgs e)
-    {
-        ShowSaved(!HistoryView.IsVisible);
     }
 }
