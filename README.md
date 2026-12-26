@@ -22,14 +22,14 @@ dotnet run --project src/GroveGames.Canopy.Desktop -- /path/to/project
 
 ## Repository
 
-| Path                                 | What                                                |
-| ------------------------------------ | --------------------------------------------------- |
-| `docs/design.md`                     | Design document                                     |
-| `src/GroveGames.Canopy.Host`         | Agents and the game link, without any UI            |
-| `src/GroveGames.Canopy.Desktop`      | The desktop app                                     |
-| `src/GroveGames.Canopy.Unity`        | Unity package `com.grovegames.canopy`               |
-| `spikes/terminal`, `spikes/gameview` | Throwaway experiments and their results             |
-| `archive/`                           | The earlier phone PWA direction, for reference only |
+| Path                            | What                                                |
+| ------------------------------- | --------------------------------------------------- |
+| `docs/design.md`                | Design document                                     |
+| `src/GroveGames.Canopy.Host`    | Agents and the game link, without any UI            |
+| `src/GroveGames.Canopy.Desktop` | The desktop app                                     |
+| `src/GroveGames.Canopy.Unity`   | Unity package `com.grovegames.canopy`               |
+| `spikes/`                       | Throwaway experiments and their results             |
+| `archive/`                      | The earlier phone PWA direction, for reference only |
 
 ## License
 
