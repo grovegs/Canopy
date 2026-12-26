@@ -13,7 +13,7 @@ internal sealed class HtmlPage : IGameStream
     private const string Origin = "http://game.canopy.localhost";
     private const string Allow = "accept";
     private const double ScrollStep = 50;
-    private const double MaxScale = 3;
+    private const double MaxScale = 2;
     private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
 
@@ -96,7 +96,8 @@ internal sealed class HtmlPage : IGameStream
                 : "HTML games only run on macOS for now.");
         }
 
-        var browser = Browser.Start(path, _profile, _scale, OnMessage, _timeProvider);
+        // Its frames never get a larger scale than it was started with.
+        var browser = Browser.Start(path, _profile, MaxScale, OnMessage, _timeProvider);
 
         try
         {
@@ -372,12 +373,15 @@ internal sealed class HtmlPage : IGameStream
         channel.Send("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"));
     }
 
-    private static void SendStart(BrowserChannel channel)
+    // Without a limit the frames have the scale the browser was started with, whatever the page has now.
+    private void SendStart(BrowserChannel channel)
     {
-        channel.Send("Page.startScreencast", 0, static (writer, _) =>
+        channel.Send("Page.startScreencast", (Width: (int)Math.Ceiling(_width * _scale), Height: (int)Math.Ceiling(_height * _scale)), static (writer, max) =>
         {
             writer.WriteString("format"u8, "jpeg"u8);
             writer.WriteNumber("quality"u8, 85);
+            writer.WriteNumber("maxWidth"u8, max.Width);
+            writer.WriteNumber("maxHeight"u8, max.Height);
         });
     }
 
@@ -416,6 +420,13 @@ internal sealed class HtmlPage : IGameStream
         if (_channel is { } channel)
         {
             SendView(channel);
+
+            if (!_isPaused)
+            {
+                // A running screencast ignores a new limit.
+                channel.Send("Page.stopScreencast");
+                SendStart(channel);
+            }
         }
     }
 
