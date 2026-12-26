@@ -75,6 +75,7 @@ public sealed class RemoteTabsTests
     {
         private TestSession _session;
 
+        public string Id => "test";
         public string Name => "Test";
         public string Icon => "M1,8 H15";
         public string InstallHint => string.Empty;
@@ -86,7 +87,12 @@ public sealed class RemoteTabsTests
             _session = new TestSession();
         }
 
-        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+        public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
         {
             return Task.FromResult(AgentStatus.Ready);
         }
@@ -286,7 +292,7 @@ public sealed class RemoteTabsTests
 
     private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
     {
-        var window = new MainWindow(agent, [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
+        var window = new MainWindow([agent], [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
         window.Show();
         return window;
     }

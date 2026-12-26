@@ -37,14 +37,13 @@ public sealed partial class MainWindow : Window
     // The tabs the title bar belongs to.
     private WorkspacesPane Shown => _computer is not null && _panes.TryGetValue(_computer, out var pane) ? pane : _here;
 
-    public MainWindow(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, TimeProvider timeProvider, string? directory)
+    public MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, TimeProvider timeProvider, string? directory)
     {
-        ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _workspaces = new LocalWorkspaces(agent, engines, createLink, dataDirectory, timeProvider);
+        _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
         _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
         _here = new WorkspacesPane(_workspaces, string.Empty, _layout);

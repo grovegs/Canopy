@@ -14,10 +14,12 @@ public sealed class ChatLog
     private readonly string _path;
     private readonly string _savedDirectory;
     private string? _sessionId;
+    private string? _agentId;
     private string _firstLine;
     private string _name;
 
     public string? SessionId => _sessionId;
+    public string? AgentId => _agentId;
     public string Title => _name.Length > 0 ? _name : _firstLine;
     public bool HasSaved => Directory.Exists(_savedDirectory) && Directory.EnumerateFiles(_savedDirectory, "*" + Extension).Any();
 
@@ -75,6 +77,16 @@ public sealed class ChatLog
         }
 
         Append(new ChatEntry(ChatEntryKind.Session, sessionId ?? string.Empty));
+    }
+
+    public void SetAgent(string agentId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(agentId);
+
+        if (_agentId != agentId)
+        {
+            Append(new ChatEntry(ChatEntryKind.Owner, agentId));
+        }
     }
 
     public void Append(ChatEntry entry)
@@ -150,6 +162,11 @@ public sealed class ChatLog
             Write(stream, new ChatEntry(ChatEntryKind.Session, _sessionId ?? string.Empty));
             Write(stream, new ChatEntry(ChatEntryKind.Title, Title));
 
+            if (_agentId is not null)
+            {
+                Write(stream, new ChatEntry(ChatEntryKind.Owner, _agentId));
+            }
+
             foreach (var entry in entries)
             {
                 Write(stream, entry);
@@ -162,6 +179,7 @@ public sealed class ChatLog
     private void Reset()
     {
         _sessionId = null;
+        _agentId = null;
         _firstLine = string.Empty;
         _name = string.Empty;
     }
@@ -172,6 +190,9 @@ public sealed class ChatLog
         {
             case ChatEntryKind.Session:
                 _sessionId = entry.Text.Length > 0 ? entry.Text : null;
+                break;
+            case ChatEntryKind.Owner:
+                _agentId = entry.Text;
                 break;
             case ChatEntryKind.Title:
                 _name = GetFirstLine(entry.Text);
@@ -247,7 +268,7 @@ public sealed class ChatLog
                 return false;
             }
 
-            foreach (var candidate in (ReadOnlySpan<ChatEntryKind>)[ChatEntryKind.Session, ChatEntryKind.User, ChatEntryKind.Agent, ChatEntryKind.Title])
+            foreach (var candidate in (ReadOnlySpan<ChatEntryKind>)[ChatEntryKind.Session, ChatEntryKind.User, ChatEntryKind.Agent, ChatEntryKind.Title, ChatEntryKind.Owner])
             {
                 if (kind.ValueKind == JsonValueKind.String && kind.ValueEquals(GetName(candidate)))
                 {
@@ -271,6 +292,7 @@ public sealed class ChatLog
             ChatEntryKind.Session => "session",
             ChatEntryKind.User => "user",
             ChatEntryKind.Title => "title",
+            ChatEntryKind.Owner => "owner",
             _ => "agent",
         };
     }

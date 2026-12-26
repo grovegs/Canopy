@@ -18,7 +18,7 @@ public sealed class ClaudeAgentTests
     [Fact]
     public async Task GetStatusAsync_MissingCommand_IsNotInstalled()
     {
-        var status = await new ClaudeAgent("/nonexistent/claude").GetStatusAsync(TestContext.Current.CancellationToken);
+        var status = await new ClaudeAgent("/nonexistent/claude").GetStatusAsync("/game", TestContext.Current.CancellationToken);
 
         Assert.Equal(AgentStatus.NotInstalled, status);
     }

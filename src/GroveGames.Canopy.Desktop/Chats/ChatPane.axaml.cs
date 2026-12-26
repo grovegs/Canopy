@@ -28,6 +28,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ChatMenu _menu;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
+    private string _agentIcon;
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
@@ -39,14 +40,11 @@ public sealed partial class ChatPane : UserControl
         ArgumentNullException.ThrowIfNull(workspace);
 
         _workspace = workspace;
+        _agentIcon = string.Empty;
         _firstNew = NothingNew;
         InitializeComponent();
 
         Header.Text = workspace.Info.Name;
-        AgentIcon.Data = Geometry.Parse(workspace.Info.AgentIcon);
-        AgentIcon.IsVisible = workspace.Info.AgentIcon.Length > 0;
-        ToolTip.SetTip(AgentIcon, workspace.Info.AgentName);
-        AutomationProperties.SetName(AgentIcon, workspace.Info.AgentName);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         AddFileButton.Click += OnAddFileClick;
@@ -61,7 +59,7 @@ public sealed partial class ChatPane : UserControl
         TakeBackButton.Click += OnTakeBackClick;
         BackButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
-        _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && workspace.Messages.Count > 0));
+        _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
         MenuHost.Child = _menu;
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
@@ -84,6 +82,7 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         var wasShown = ChatView.IsVisible;
+        ShowAgent(state);
         ShowNotice(state.Agent);
         ShowPermission(state.Permission);
         Activity.Text = state.Activity;
@@ -96,6 +95,21 @@ public sealed partial class ChatPane : UserControl
         {
             Input.Focus();
         }
+    }
+
+    private void ShowAgent(WorkspaceState state)
+    {
+        AgentIcon.IsVisible = state.AgentIcon.Length > 0;
+
+        if (_agentIcon == state.AgentIcon)
+        {
+            return;
+        }
+
+        _agentIcon = state.AgentIcon;
+        AgentIcon.Data = _agentIcon.Length > 0 ? Geometry.Parse(_agentIcon) : null;
+        ToolTip.SetTip(AgentIcon, state.AgentName);
+        AutomationProperties.SetName(AgentIcon, state.AgentName);
     }
 
     private void ShowNotice(WorkspaceNotice? notice)
@@ -115,11 +129,23 @@ public sealed partial class ChatPane : UserControl
 
         foreach (var action in notice.Actions)
         {
-            var button = new Button { Content = action.Label, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var button = new Button { Content = CreateLabel(action), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
             button.Classes.Set("accent", action.IsPrimary);
             button.Click += (_, _) => _workspace.Run(action.Id);
             StartActions.Children.Add(button);
         }
+    }
+
+    private static object CreateLabel(WorkspaceAction action)
+    {
+        if (action.Icon.Length == 0)
+        {
+            return action.Label;
+        }
+
+        var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(action.Icon), Width = 16, Height = 16, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
+        icon.Classes.Add("icon");
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { icon, new TextBlock { Text = action.Label } } };
     }
 
     private void ShowPermission(WorkspacePermission? permission)

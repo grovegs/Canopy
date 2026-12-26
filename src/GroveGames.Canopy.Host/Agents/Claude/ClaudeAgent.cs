@@ -19,6 +19,7 @@ public sealed class ClaudeAgent : IAgent
     private string? _command;
     private string? _path;
 
+    public string Id => "claude";
     public string Name => "Claude";
     public string Icon => "M9.8,8.3 L14.9,9.1 M9.3,9.3 L12.2,12.3 M8.3,9.8 L9.1,14.9 M7.2,9.6 L5.3,13.3 M6.4,8.8 L1.8,11.2 M6.2,7.7 L2.1,7 M6.7,6.7 L3.1,3 M7.7,6.2 L7.1,2.1 M8.8,6.4 L11.2,1.8 M9.6,7.2 L13.4,5.3";
     public string InstallHint => "npm install -g @anthropic-ai/claude-code";
@@ -35,12 +36,16 @@ public sealed class ClaudeAgent : IAgent
         ];
     }
 
-    public async Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+    public async Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
     {
         _path = await LoginShell.GetPathAsync(cancellationToken).ConfigureAwait(false);
         _command = _configuredCommand ?? LoginShell.Find(CommandName, _path);
+        return _command is not null;
+    }
 
-        if (_command is null)
+    public async Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
+    {
+        if (!await IsInstalledAsync(cancellationToken).ConfigureAwait(false))
         {
             return AgentStatus.NotInstalled;
         }

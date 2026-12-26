@@ -33,7 +33,7 @@ internal sealed class RemoteWorkspace : IWorkspace
         _info = info;
         _messages = [];
         _game = new RemoteGameStream(workspaces, info.Id);
-        _state = new WorkspaceState(info.Name, string.Empty, false, false, false, false, false, string.Empty, default, new WorkspaceNotice(info.AgentName, string.Empty, []), new WorkspaceNotice(string.Empty, string.Empty, []), null, null, []);
+        _state = new WorkspaceState(info.Name, string.Empty, false, false, false, false, false, false, string.Empty, string.Empty, string.Empty, default, new WorkspaceNotice(info.Name, string.Empty, []), new WorkspaceNotice(string.Empty, string.Empty, []), null, null, []);
     }
 
     public IGameStream? OpenGame()

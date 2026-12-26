@@ -11,7 +11,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 {
     private const int MaxRecent = 8;
 
-    private readonly IAgent _agent;
+    private readonly ImmutableArray<IAgent> _agents;
     private readonly ImmutableArray<IEngine> _engines;
     private readonly Func<Project, GameLink?> _createLink;
     private readonly string _dataDirectory;
@@ -36,14 +36,13 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     // The user answered what an engine asked while Canopy was quitting, which can now go on.
     public event Action<LocalWorkspace, string>? QuitAnswered;
 
-    public LocalWorkspaces(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider)
+    public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _agent = agent;
+        _agents = agents;
         _engines = engines;
         _createLink = createLink;
         _dataDirectory = dataDirectory;
@@ -178,7 +177,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
         // A window with a link would wait for a game to connect to it.
         var link = engine?.GetStream(project.Directory) is null ? _createLink(project) : null;
-        var workspace = new LocalWorkspace(project, _agent, engine, link, _sizes, _timeProvider);
+        var workspace = new LocalWorkspace(project, _agents, engine, link, _sizes, _timeProvider);
         workspace.CloseRequested += OnCloseAnswered;
         _all.Add(workspace);
         _recent.Remove(project.Directory);

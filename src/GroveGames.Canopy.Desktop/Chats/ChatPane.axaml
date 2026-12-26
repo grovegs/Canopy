@@ -1,26 +1,27 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Chats.ChatPane">
-  <Panel Background="Transparent">
-    <StackPanel x:Name="StartView" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+  <Grid RowDefinitions="Auto,*" Background="Transparent">
+    <Grid ColumnDefinitions="*,Auto" Margin="20,12,12,8">
+      <DockPanel HorizontalAlignment="Left">
+        <Path x:Name="AgentIcon" Width="16" Height="16" Margin="0,0,8,0" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+        <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <Decorator x:Name="MenuHost" Grid.Column="1" />
+    </Grid>
+
+    <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
       <SelectableTextBlock x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="StartActions" Spacing="8" Margin="0,8,0,0" />
     </StackPanel>
 
-    <Grid x:Name="ChatView" RowDefinitions="Auto,*,Auto,Auto,Auto" IsVisible="False">
-      <Grid ColumnDefinitions="*,Auto" Margin="20,12,12,8">
-        <DockPanel HorizontalAlignment="Left">
-          <Path x:Name="AgentIcon" Width="16" Height="16" Margin="0,0,8,0" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
-          <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
-        <Decorator x:Name="MenuHost" Grid.Column="1" />
-      </Grid>
-      <ScrollViewer x:Name="Scroller" Grid.Row="1">
+    <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto" IsVisible="False">
+      <ScrollViewer x:Name="Scroller">
         <StackPanel x:Name="Messages" Margin="20,8,20,16" Spacing="16" />
       </ScrollViewer>
-      <TextBlock x:Name="Activity" Grid.Row="2" Margin="20,0,20,8" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" IsVisible="False" />
-      <Border x:Name="PermissionCard" Grid.Row="3" Classes="card" Margin="12,0,12,8" IsVisible="False">
+      <TextBlock x:Name="Activity" Grid.Row="1" Margin="20,0,20,8" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" IsVisible="False" />
+      <Border x:Name="PermissionCard" Grid.Row="2" Classes="card" Margin="12,0,12,8" IsVisible="False">
         <StackPanel Spacing="10">
           <TextBlock x:Name="PermissionTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
           <Border Classes="code">
@@ -35,7 +36,7 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <Border Grid.Row="4" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">
+      <Border Grid.Row="3" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">
         <StackPanel>
           <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
           <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto" Margin="8,0,0,4" IsVisible="False">
@@ -60,14 +61,15 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Border x:Name="HistoryView" Grid.Row="1" Grid.RowSpan="4" Background="{StaticResource SurfaceBrush}" IsVisible="False">
-        <DockPanel>
-          <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="quiet" Content="Back" Margin="12,0" />
-          <ScrollViewer>
-            <StackPanel x:Name="HistoryList" Margin="12,8,12,16" Spacing="4" />
-          </ScrollViewer>
-        </DockPanel>
-      </Border>
     </Grid>
-  </Panel>
+
+    <Border x:Name="HistoryView" Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="False">
+      <DockPanel>
+        <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="quiet" Content="Back" Margin="12,0" />
+        <ScrollViewer>
+          <StackPanel x:Name="HistoryList" Margin="12,8,12,16" Spacing="4" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
 </UserControl>

@@ -56,7 +56,10 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _isAsking,
         _game?.IsRunning == true,
         _chat.HasSaved,
+        _chat.CanChooseAgent,
         _chat.Activity,
+        _chat.Agent?.Name ?? string.Empty,
+        _chat.Agent?.Icon ?? string.Empty,
         _sizes.GetChosen(_project.Key),
         _chat.Notice,
         _notice,
@@ -70,10 +73,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     // The user answered what the engine asked before it closes.
     internal event Action<LocalWorkspace, string>? CloseRequested;
 
-    public LocalWorkspace(Project project, IAgent agent, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
+    public LocalWorkspace(Project project, ImmutableArray<IAgent> agents, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(sizes);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -83,7 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, agent.Name, agent.Icon, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
+        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
         _actions = new WorkspaceActions();
         _files = new ProjectFiles(project.Directory, timeProvider);
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
@@ -107,7 +109,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             _game.RunningChanged += () => _context.Post(static workspace => ((LocalWorkspace)workspace!).Change(), this);
         }
 
-        _chat = new AgentChat(agent, project, engine?.GetInstructions(project.Directory) ?? string.Empty, _actions);
+        _chat = new AgentChat(agents, project, engine?.GetInstructions(project.Directory) ?? string.Empty, _actions);
         _chat.Changed += Change;
         _chat.MessagesChanged += first => MessagesChanged?.Invoke(first);
         _chat.Ready += StartEngine;
