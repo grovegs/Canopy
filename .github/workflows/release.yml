@@ -1,0 +1,105 @@
+name: 🚀 Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version-type:
+        description: Select the version to increment, or auto to read it from the commits
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - major
+          - minor
+          - patch
+      environment:
+        description: Development only builds installers to download from the run. Production, from main only, also creates the tag and the GitHub release.
+        required: true
+        default: Development
+        type: choice
+        options:
+          - Development
+          - Production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump-version.outputs.next-version }}
+      changelog: ${{ steps.generate-changelog.outputs.changelog-markdown }}
+
+    steps:
+      - name: 🛑 Require Main
+        if: inputs.environment == 'Production' && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          echo "::error::Production is released from main only."
+          exit 1
+
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 📝 Generate Changelog
+        id: generate-changelog
+        uses: grovegs/actions/.github/actions/generate-changelog@v1.14.1
+        with:
+          include-prereleases: false
+
+      - name: 🆙 Bump Version
+        id: bump-version
+        uses: grovegs/actions/.github/actions/bump-version@v1.14.1
+        with:
+          version-type: ${{ inputs.version-type }}
+          version-suffix: ${{ inputs.environment == 'Development' && 'dev' || '' }}
+
+  installers:
+    name: Installers
+    needs: prepare
+    uses: ./.github/workflows/installers.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      retention-days: 14
+
+  publish:
+    name: Publish to GitHub
+    needs: [prepare, installers]
+    if: inputs.environment == 'Production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+
+      - name: 📥 Download Installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      - name: 🏷️ Create Tag
+        uses: grovegs/actions/.github/actions/create-tag@v1.14.1
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+
+      - name: 🚀 Publish to GitHub
+        uses: grovegs/actions/.github/actions/publish-github@v1.14.1
+        with:
+          title: Canopy v${{ needs.prepare.outputs.version }}
+          version: v${{ needs.prepare.outputs.version }}
+          changelog: ${{ needs.prepare.outputs.changelog }}
+          github-token: ${{ github.token }}
+          assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe

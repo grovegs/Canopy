@@ -321,6 +321,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Editor             | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                           |
 | Messages           | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Look again for remote messages (N3)            |
 | Projects           | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                             |
+| Checks and release | Canopy's own workflows                                                   | The shared package workflow: it publishes libraries, and never builds the app                                                  |
 
 ---
 
@@ -335,3 +336,26 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                               |
 | Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                     |
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                             |
+| Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                |
+
+---
+
+## 14. Checks and releases
+
+Canopy is an application, so it has its own workflows and takes only the format and test jobs from `grovegs/workflows`.
+
+| Workflow         | Starts                          | Does                                                                                                   |
+| ---------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `checks.yml`     | Pull requests, pushes to `main` | Format, tests and the installers. `Checks Passed` is the required check                                |
+| `installers.yml` | Called by the other two         | Native AOT build and installer for each system. An IL warning fails it                                 |
+| `release.yml`    | By hand                         | Development: installers to download from the run. Production, from `main` only: tag and GitHub release |
+
+| System       | Installer                                    | Checked in every pull request                                |
+| ------------ | -------------------------------------------- | ------------------------------------------------------------ |
+| macOS, arm64 | `.dmg` to drag `Canopy.app` out of           | Mounts, the signature is intact, the version is right        |
+| Windows, x64 | Setup program for the current user, no admin | Installs, Canopy opens its window and stays open, uninstalls |
+
+- The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
+- Nothing is signed by a known publisher yet (Q11), so macOS and Windows warn when a downloaded Canopy is opened for the first time.
+- The Windows installer only proves that the app runs. The game view comes with N5, and finding the CLIs and Unity there is not tested.
+- macOS is built on Grove Games' own Mac, because GitHub's cost ten times a Linux one. Move it to GitHub's before the repository becomes public: anyone's pull request would run on that Mac.

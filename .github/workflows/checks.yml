@@ -4,20 +4,58 @@ on:
   push:
     branches:
       - main
-      - develop
   pull_request:
 
 permissions:
   contents: read
   packages: read
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
-    name: Check Package
-    uses: grovegs/workflows/.github/workflows/package-checks.yml@v2.2.1
+  format:
+    name: Format
+    uses: grovegs/workflows/.github/workflows/package-format.yml@v2.2.1
     with:
       files: "**/*.{json,md}"
       dotnet-project: .
-      dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
       global-json-file: global.json
       unity-package: src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy
+
+  test:
+    name: Test
+    uses: grovegs/workflows/.github/workflows/package-tests.yml@v2.2.1
+    with:
+      dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
+      global-json-file: global.json
+
+  installers:
+    name: Installers
+    uses: ./.github/workflows/installers.yml
+    with:
+      version: 0.0.0-check
+
+  checks-passed:
+    name: Checks Passed
+    needs: [format, test, installers]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: ✅ Check Results
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+
+          for result in ${RESULTS}; do
+              if [ "${result}" != "success" ]; then
+                  echo "::error::A check ended as ${result}."
+                  exit 1
+              fi
+          done
+
+          echo "Every check passed."

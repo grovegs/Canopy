@@ -1,0 +1,111 @@
+name: 📦 Installers
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version of the installers, such as 1.2.3 or 1.2.3-dev
+        required: true
+        type: string
+      retention-days:
+        description: How long the installers can be downloaded from the run
+        required: false
+        default: 1
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: self-hosted
+    timeout-minutes: 30
+
+    steps:
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+
+      - name: 🔧 Setup .NET
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1.14.1
+        with:
+          global-json-file: global.json
+
+      - name: 📦 Build Installer
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: src/GroveGames.Canopy.Desktop/MacOS/dmg.sh installers
+
+      - name: 🔎 Check Installer
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          volume="$(mktemp -d)"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "${volume}" "installers/Canopy-${VERSION}-macos-arm64.dmg"
+          trap 'hdiutil detach -quiet "${volume}"' EXIT
+          codesign --verify --deep --strict "${volume}/Canopy.app"
+          test "$(plutil -extract CFBundleShortVersionString raw "${volume}/Canopy.app/Contents/Info.plist")" = "${VERSION%%-*}"
+          test "$(readlink "${volume}/Applications")" = /Applications
+
+      - name: 📤 Upload Installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-macos
+          path: installers/*.dmg
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+          compression-level: 0
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+
+      - name: 🔧 Setup .NET
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1.14.1
+        with:
+          global-json-file: global.json
+
+      - name: 📦 Build Installer
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: src/GroveGames.Canopy.Desktop/Windows/setup.ps1 $env:VERSION installers
+
+      - name: 🔎 Install, Start And Uninstall
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs/Canopy'
+
+          $setup = Start-Process "installers/Canopy-$env:VERSION-windows-x64-setup.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "The installer ended with $($setup.ExitCode)." }
+
+          $canopy = Start-Process (Join-Path $folder 'Canopy.exe') -PassThru
+          if ($canopy.WaitForExit(10000)) { throw "Canopy closed by itself with $($canopy.ExitCode)." }
+          $canopy.Refresh()
+          if ($canopy.MainWindowTitle -notlike '*Canopy*') { throw "Canopy opened no window." }
+          Stop-Process -Id $canopy.Id
+          $canopy.WaitForExit()
+
+          Start-Process (Join-Path $folder 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          if (Test-Path (Join-Path $folder 'Canopy.exe')) { throw "Canopy.exe is still there after uninstalling." }
+
+      - name: 📤 Upload Installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-windows
+          path: installers/*.exe
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+          compression-level: 0
