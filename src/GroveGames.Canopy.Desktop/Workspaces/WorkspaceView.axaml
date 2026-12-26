@@ -3,7 +3,7 @@
              x:Class="GroveGames.Canopy.Desktop.Workspaces.WorkspaceView">
   <Grid x:Name="Columns" ColumnDefinitions="3*,Auto,2*">
     <Border Background="{StaticResource SurfaceBrush}">
-      <Grid RowDefinitions="*,Auto">
+      <Panel>
         <Panel x:Name="GameHost" />
         <Border x:Name="StatusPanel" Background="{StaticResource SurfaceBrush}">
           <StackPanel MaxWidth="420" Margin="16" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -12,8 +12,7 @@
             <WrapPanel x:Name="StatusActions" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center" HorizontalAlignment="Center" />
           </StackPanel>
         </Border>
-        <Button x:Name="SizeButton" Grid.Row="1" Classes="quiet" Margin="8,4" FontSize="12" HorizontalAlignment="Center" ToolTip.Tip="Size of the game" />
-      </Grid>
+      </Panel>
     </Border>
     <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" MinWidth="4" Background="{StaticResource DividerBrush}" />
     <Border x:Name="ChatHost" Grid.Column="2" Background="{StaticResource SurfaceBrush}" />

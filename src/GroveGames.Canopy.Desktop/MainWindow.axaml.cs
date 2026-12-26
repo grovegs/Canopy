@@ -272,6 +272,8 @@ public sealed partial class MainWindow : Window
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
         TabsScroller.Content = Shown.Strip;
+        ToolsHost.IsVisible = isReady;
+        ToolsHost.Child = Shown.Tools;
 
         if (_computer is not null)
         {

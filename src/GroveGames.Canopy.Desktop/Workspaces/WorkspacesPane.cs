@@ -5,18 +5,22 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Desktop.Workspaces;
 
-// The tabs of one computer. The window puts the strip into its title bar.
+// The tabs of one computer. The window puts the strip and the tools into its title bar.
 internal sealed class WorkspacesPane : Panel
 {
     private readonly IWorkspaces _workspaces;
     private readonly StartPane _start;
     private readonly StackPanel _strip;
+    private readonly Decorator _tools;
     private readonly List<WorkspaceTab> _tabs;
     private WorkspaceTab? _selected;
     private ulong? _awaited;
     private bool _isShown;
 
     public Control Strip => _strip;
+
+    // What belongs to the selected tab.
+    public Control Tools => _tools;
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
@@ -33,6 +37,7 @@ internal sealed class WorkspacesPane : Panel
         _workspaces = workspaces;
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        _tools = new Decorator();
         _tabs = [];
         IsVisible = false;
         Children.Add(_start);
@@ -98,6 +103,7 @@ internal sealed class WorkspacesPane : Panel
             }
         }
 
+        _tools.Child = selected?.View.SizeButton;
         _start.IsVisible = selected is null;
 
         if (selected is null)

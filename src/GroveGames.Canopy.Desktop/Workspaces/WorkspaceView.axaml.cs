@@ -2,7 +2,6 @@
 using Avalonia.Controls;
 using GroveGames.Canopy.Desktop.Chats;
 using GroveGames.Canopy.Desktop.Games;
-using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Desktop.Workspaces;
@@ -14,14 +13,15 @@ public sealed partial class WorkspaceView : UserControl
     private const double MinChatWidth = 320;
 
     private readonly IWorkspace _workspace;
-    private readonly IWorkspaces _workspaces;
     private readonly IGameView? _game;
-    private readonly GameSizeMenu _sizes;
-    private readonly Flyout _sizeFlyout;
+    private readonly GameSizeButton _sizeButton;
     private WorkspaceNotice? _notice;
     private bool _isFitted;
 
     public IWorkspace Workspace => _workspace;
+
+    // The window puts it into its title bar, so the game keeps the whole height.
+    internal Control SizeButton => _sizeButton;
 
     public WorkspaceView(IWorkspace workspace, IWorkspaces workspaces)
     {
@@ -29,16 +29,8 @@ public sealed partial class WorkspaceView : UserControl
         ArgumentNullException.ThrowIfNull(workspaces);
 
         _workspace = workspace;
-        _workspaces = workspaces;
-        _sizes = new GameSizeMenu();
-        _sizeFlyout = new Flyout { Content = _sizes, Placement = PlacementMode.Top };
+        _sizeButton = new GameSizeButton(workspace, workspaces);
         InitializeComponent();
-        SizeButton.Flyout = _sizeFlyout;
-        SizeButton.IsVisible = workspace.Info.EngineName.Length > 0;
-        _sizeFlyout.Opening += (_, _) => ShowSizes();
-        _sizes.SizeChosen += ChooseSize;
-        _sizes.AddChosen += AddSize;
-        _sizes.RemoveChosen += RemoveSize;
         ChatHost.Child = new ChatPane(workspace);
 
         if (workspace is LocalWorkspace { Link: { } link } && OperatingSystem.IsMacOS())
@@ -92,9 +84,7 @@ public sealed partial class WorkspaceView : UserControl
             return;
         }
 
-        SizeButton.Measure(Size.Infinity);
-        var height = Math.Max(0, available.Height - SizeButton.DesiredSize.Height);
-        var width = Math.Round(height * picture.Width / picture.Height);
+        var width = Math.Round(available.Height * picture.Width / picture.Height);
         var most = Math.Max(MinGameWidth, available.Width - Splitter.Width - MinChatWidth);
         _isFitted = true;
         Splitter.IsEnabled = false;
@@ -109,34 +99,10 @@ public sealed partial class WorkspaceView : UserControl
         return game;
     }
 
-    private void ShowSizes()
-    {
-        _sizes.Show(_workspaces.Sizes, _workspace.State.Size);
-    }
-
-    private void ChooseSize(GameSize size)
-    {
-        _sizeFlyout.Hide();
-        _workspace.Resize(size);
-    }
-
-    private void AddSize(GameSize size)
-    {
-        _workspaces.AddSize(size);
-        ChooseSize(size);
-    }
-
-    private void RemoveSize(GameSize size)
-    {
-        _sizeFlyout.Hide();
-        _workspaces.RemoveSize(size);
-    }
-
     private void ShowState()
     {
         ShowPanel();
         InvalidateMeasure();
-        SizeButton.Content = $"{GameSizeMenu.Describe(_workspace.State.Size)} ▾";
         var notice = _workspace.State.Engine;
 
         if (notice == _notice)
