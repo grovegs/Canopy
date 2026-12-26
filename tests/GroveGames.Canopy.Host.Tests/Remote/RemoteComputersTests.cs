@@ -1,0 +1,173 @@
+﻿using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using GroveGames.Canopy.Host.Remote;
+
+namespace GroveGames.Canopy.Host.Tests.Remote;
+
+public sealed class RemoteComputersTests : IAsyncLifetime
+{
+    // Waits between attempts are over at once.
+    private sealed class TestTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var isWait = dueTime == TimeSpan.FromSeconds(2) || dueTime == TimeSpan.FromSeconds(4) || dueTime == TimeSpan.FromSeconds(8) || dueTime == TimeSpan.FromSeconds(16) || dueTime == TimeSpan.FromSeconds(30);
+            return System.CreateTimer(callback, state, isWait ? TimeSpan.FromMilliseconds(20) : dueTime, period);
+        }
+    }
+
+    private readonly string _directory;
+    private readonly TestTimeProvider _time;
+    private readonly RemoteAccess _access;
+    private readonly int _port;
+    private RemoteComputers _computers;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public RemoteComputersTests()
+    {
+        _directory = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+        _time = new TestTimeProvider();
+        _port = FindFreePort();
+        _access = CreateAccess(_port);
+        _computers = CreateComputers();
+    }
+
+    public ValueTask InitializeAsync()
+    {
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _computers.DisposeAsync();
+        await _access.DisposeAsync();
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    private static int FindFreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private RemoteAccess CreateAccess(int port)
+    {
+        return new RemoteAccess(Path.Combine(_directory, "mac"), "Studio Mac", port, static (_, _) => Task.FromResult(true), _time);
+    }
+
+    private RemoteComputers CreateComputers()
+    {
+        return new RemoteComputers(Path.Combine(_directory, "notebook"), "Notebook", _time);
+    }
+
+    private async Task<RemoteComputer> PairAsync()
+    {
+        await _access.TurnOnAsync(Token);
+        Assert.Equal(RemoteConnectStatus.Connected, await _computers.PairAsync(_access.CreateLink(), Token));
+        return Assert.Single(_computers.All);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
+            await Task.Delay(5, Token);
+        }
+    }
+
+    [Fact]
+    public async Task Pair_ThenRestart_ConnectsAgainByItself()
+    {
+        var computer = await PairAsync();
+        Assert.Equal("Studio Mac", computer.Name);
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Connected);
+        await _computers.DisposeAsync();
+
+        _computers = CreateComputers();
+        _computers.Start();
+
+        await WaitForAsync(() => Assert.Single(_computers.All).Status == RemoteComputerStatus.Connected);
+    }
+
+    [Fact]
+    public async Task Access_OffAndOnAgain_ComputerIsOfflineAndComesBack()
+    {
+        var computer = await PairAsync();
+
+        await _access.TurnOffAsync();
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Offline);
+
+        await _access.TurnOnAsync(Token);
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Connected);
+    }
+
+    [Fact]
+    public async Task RemoveDevice_OnTheOtherSide_StopsTrying()
+    {
+        var computer = await PairAsync();
+
+        await _access.RemoveDeviceAsync(Assert.Single(_access.Devices).Fingerprint);
+
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Removed);
+        Assert.Empty(_access.Devices);
+    }
+
+    [Fact]
+    public async Task Pair_KnownComputer_KeepsOneEntry()
+    {
+        await PairAsync();
+
+        await PairAsync();
+
+        await WaitForAsync(() => _computers.All[0].Status == RemoteComputerStatus.Connected);
+        Assert.Single(_access.Devices);
+    }
+
+    [Fact]
+    public async Task Remove_Computer_IsGoneAfterARestart()
+    {
+        var computer = await PairAsync();
+
+        await _computers.RemoveAsync(computer);
+        await _computers.DisposeAsync();
+        _computers = CreateComputers();
+        _computers.Start();
+
+        Assert.Empty(_computers.All);
+    }
+
+    [Fact]
+    public async Task Restore_IsOnOnlyIfItWasLeftOn()
+    {
+        await _access.RestoreAsync(Token);
+        Assert.False(_access.IsOn);
+
+        await _access.TurnOnAsync(Token);
+        await _access.DisposeAsync();
+        await using var second = CreateAccess(_port);
+        await second.RestoreAsync(Token);
+        Assert.True(second.IsOn);
+
+        await second.TurnOffAsync();
+        await using var third = CreateAccess(_port);
+        await third.RestoreAsync(Token);
+        Assert.False(third.IsOn);
+    }
+
+    [Fact]
+    public async Task TurnOn_PortIsTaken_ThrowsAndStaysOff()
+    {
+        await _access.TurnOnAsync(Token);
+        await using var second = new RemoteAccess(Path.Combine(_directory, "other"), "Other", _port, static (_, _) => Task.FromResult(true), _time);
+
+        await Assert.ThrowsAnyAsync<IOException>(() => second.TurnOnAsync(Token));
+
+        Assert.False(second.IsOn);
+    }
+}
