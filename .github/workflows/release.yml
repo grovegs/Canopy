@@ -32,7 +32,7 @@ concurrency:
 jobs:
   prepare:
     name: Prepare Release
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     outputs:
       version: ${{ steps.bump-version.outputs.next-version }}
       changelog: ${{ steps.generate-changelog.outputs.changelog-markdown }}
@@ -75,7 +75,7 @@ jobs:
     name: Publish to GitHub
     needs: [prepare, installers]
     if: inputs.environment == 'Production'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     permissions:
       contents: write
 

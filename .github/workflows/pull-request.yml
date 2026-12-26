@@ -15,3 +15,5 @@ jobs:
   check-title:
     name: Check Title
     uses: grovegs/workflows/.github/workflows/pull-request-title.yml@v2.2.1
+    with:
+      runs-on: self-hosted
