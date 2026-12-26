@@ -53,7 +53,31 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
 
-Mobile shows the same two panes, one at a time or stacked.
+**Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
+
+```
+[ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
+```
+
+"+" opens a project on that computer, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them.
+
+The picker is also where all of remote access is set up, so there is no settings page:
+
+```
+✓ This Mac
+  Studio Mac        2 tabs, 1 needs an answer
+  Work PC           offline
+  ─────────
+  + Connect to another computer…
+  Allow access to this Mac…            off
+```
+
+- **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline.
+- **Allow access to this Mac** is the other direction, and is off at first. Turning it on shows a QR code for phones and tablets, and "Copy link" for computers. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
+
+Canopy chooses ports, addresses and frame rates itself.
+
+Mobile shows the same two panes, one at a time or stacked. It has no computer of its own in the picker.
 
 **Acceptance scenario:** open Canopy, ask the agent for a gameplay change and to run the game, and try the change in the game view, without seeing the Unity Editor. Then do the same from a phone.
 
@@ -256,8 +280,14 @@ The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest wit
 
 - The Host listens on nothing until the user turns on remote access.
 - Every remote connection is authenticated before any message is handled. There is no anonymous mode, not even on the local network.
-- **(proposed)** Pairing with a QR code shown on the desktop: it carries the address, the Host's certificate fingerprint and a one-time code. Each device then has its own key, which the desktop can revoke.
-- **(proposed)** From outside the home network, a VPN such as Tailscale or a tunnel carries the same authenticated connection.
+- Each Canopy has its own key and a self-signed certificate, made on first use and readable by the user only. A device is recognized by its key, not by an address or a password.
+- The pairing link, also shown as a QR code, carries the addresses, the key fingerprint of the computer and a secret that works once and for 5 minutes. After the secret, the user still has to allow the device. Every device can be removed.
+- All traffic is TLS from device to device, with both certificates checked against the known fingerprints, inside a WebSocket. A tunnel therefore sees nothing but encrypted bytes, and Canopy has no cryptography of its own.
+- A device tries all known addresses at once and keeps the first one that proves to be the right computer. Some never answer, such as those of a VPN or behind a firewall.
+- With its firewall on, macOS may ask whether Canopy may accept connections. Until the user allows it, only the tunnel gets through.
+- On the same network a device connects directly. From outside, Canopy runs `cloudflared` in the background, and the same connection goes through its temporary address. The user needs no account and nobody runs a server. Canopy downloads the version it was tested with when remote access is first turned on, and runs it only if the hash matches.
+- The address of the tunnel lasts as long as `cloudflared` runs, so it keeps running while Canopy restarts. A device learns a new address when it is next on the same network.
+- The tunnel only carries. Cloudflare offers these addresses for testing and may stop them, so nothing else may depend on it. [iroh](https://docs.iroh.computer) is the likely replacement.
 - The local engine socket is readable by the current user only.
 
 ---
@@ -266,13 +296,14 @@ The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest wit
 
 Apple M2 Pro, macOS 15.4, Avalonia 12.2.2, .NET 11.
 
-| Spike                                                   | Criterion                                              | Result                                                             |
-| ------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| [1. Terminal](../spikes/terminal/README.md)             | Colors, shortcuts, paste, Turkish, resize, long output | Pass                                                               |
-| [2. Game view](../spikes/gameview/README.md), 1920×1080 | 60 FPS                                                 | Pass: 60.0 FPS                                                     |
-|                                                         | Tap to response under 100 ms                           | Pass: median 18–20 ms, worst 30 ms, plus up to one display refresh |
-|                                                         | At most 2 ms per Unity frame                           | Pass: +0.08 ms on average                                          |
-|                                                         | With the terminal flooding                             | 60.2 FPS                                                           |
+| Spike                                                   | Criterion                                              | Result                                                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| [1. Terminal](../spikes/terminal/README.md)             | Colors, shortcuts, paste, Turkish, resize, long output | Pass                                                                                                                        |
+| [2. Game view](../spikes/gameview/README.md), 1920×1080 | 60 FPS                                                 | Pass: 60.0 FPS                                                                                                              |
+|                                                         | Tap to response under 100 ms                           | Pass: median 18–20 ms, worst 30 ms, plus up to one display refresh                                                          |
+|                                                         | At most 2 ms per Unity frame                           | Pass: +0.08 ms on average                                                                                                   |
+|                                                         | With the terminal flooding                             | 60.2 FPS                                                                                                                    |
+| [3. Tunnel](../spikes/tunnel/README.md), 60 KB frames   | 30 FPS from the internet                               | Pass: 30.2 FPS, frames 73 ms old, 112 ms round trip. At 60 FPS the connection was full and everything waited up to a second |
 
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
 
@@ -297,7 +328,9 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N1b | More agents    | An ACP client works with at least one other CLI, chosen on the start screen                                                                                                                         |
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input      |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart |
-| N3  | Remote         | Authenticated WebSocket; a second desktop app acts as the remote client; JPEG video                                                                                                                 |
+| N3a | Pairing        | Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off                                                                    |
+| N3b | Shared tabs    | The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video                                                      |
+| N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                        |
 | N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                        |
 | N5  | H.264, Windows | Hardware video on mobile; D3D11 game view                                                                                                                                                           |
 | N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                   |
@@ -306,37 +339,39 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 
 ## 12. Decisions
 
-| Decision           | Chosen                                                                   | Instead of                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Product            | Native .NET desktop app, mobile as remote                                | Phone PWA (v0.1)                                                                                                               |
-| UI                 | Avalonia 12, free packages                                               | MAUI, a web view                                                                                                               |
-| Agent              | A chat over the CLI's JSON protocol, behind `IAgent`                     | A terminal (built, then replaced on 2026-12-26): shows logs and needs terminal habits. It is in `archive/terminal`             |
-| Engine dialogs     | One question type for every engine, shown in the tab                     | A flag or screen per dialog: the UI would have to know Unity. Accepting for the user: rewrites their files                     |
-| Engine control     | Canopy opens and closes the engine with the tab; the agent does the rest | Leaving it all to the agent: closing must work without one. Play and Recompile buttons: a second way to do what the agent does |
-| Same project twice | A git worktree managed by Canopy                                         | Two engines on one folder: not possible. A plain copy: no way back into the project                                            |
-| Game per tab       | One socket per project folder                                            | One socket and a router: more code and a new message                                                                           |
-| Host               | Library inside the desktop app                                           | Separate relay executable                                                                                                      |
-| Desktop picture    | Shared GPU texture                                                       | Unity Render Streaming: encodes video to show it on the same machine, and needs a Node sidecar                                 |
-| Surface transfer   | Mach ports                                                               | Global IOSurface ids: fail on macOS 15, and any process could read them                                                        |
-| Editor             | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                           |
-| Messages           | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Look again for remote messages (N3)            |
-| Projects           | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                             |
-| Checks and release | Canopy's own workflows                                                   | The shared package workflow: it publishes libraries, and never builds the app                                                  |
+| Decision            | Chosen                                                                   | Instead of                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Product             | Native .NET desktop app, mobile as remote                                | Phone PWA (v0.1)                                                                                                                        |
+| UI                  | Avalonia 12, free packages                                               | MAUI, a web view                                                                                                                        |
+| Agent               | A chat over the CLI's JSON protocol, behind `IAgent`                     | A terminal (built, then replaced on 2026-12-26): shows logs and needs terminal habits. It is in `archive/terminal`                      |
+| Engine dialogs      | One question type for every engine, shown in the tab                     | A flag or screen per dialog: the UI would have to know Unity. Accepting for the user: rewrites their files                              |
+| Engine control      | Canopy opens and closes the engine with the tab; the agent does the rest | Leaving it all to the agent: closing must work without one. Play and Recompile buttons: a second way to do what the agent does          |
+| Same project twice  | A git worktree managed by Canopy                                         | Two engines on one folder: not possible. A plain copy: no way back into the project                                                     |
+| Game per tab        | One socket per project folder                                            | One socket and a router: more code and a new message                                                                                    |
+| Host                | Library inside the desktop app                                           | Separate relay executable                                                                                                               |
+| Desktop picture     | Shared GPU texture                                                       | Unity Render Streaming: encodes video to show it on the same machine, and needs a Node sidecar                                          |
+| Surface transfer    | Mach ports                                                               | Global IOSurface ids: fail on macOS 15, and any process could read them                                                                 |
+| Editor              | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                                    |
+| Messages            | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Look again for remote messages (N3b)                    |
+| Projects            | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                                      |
+| Remote connection   | To the whole computer                                                    | To one tab: only one of them could be controlled                                                                                        |
+| Way in from outside | A tunnel Canopy starts by itself                                         | A VPN: one more thing to install. A relay by Grove Games or by each user: a server to run. Port forwarding: fails behind many providers |
+| Checks and release  | Canopy's own workflows                                                   | The shared package workflow: it publishes libraries, and never builds the app                                                           |
 
 ---
 
 ## 13. Open questions
 
-| #   | Question                                                                                                                                                                                                                                                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                  |
-| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total.                                                                                                                                                                                          |
-| Q5  | Should the game view follow the pane's size, or keep a chosen device resolution?                                                                                                                                                                                                                       |
-| Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
-| Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                               |
-| Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                     |
-| Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                             |
-| Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                |
+| #   | Question                                                                                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                   |
+| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total.                                                                                                                                                                                           |
+| Q5  | Should the game view follow the pane's size, or keep a chosen device resolution?                                                                                                                                                                                                                        |
+| Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
+| Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
+| Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                      |
+| Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
+| Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                 |
 
 ---
 
