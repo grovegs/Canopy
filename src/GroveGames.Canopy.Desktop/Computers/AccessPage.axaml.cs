@@ -87,7 +87,7 @@ public sealed partial class AccessPage : UserControl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ProblemText.Text = $"This did not work. Another program, or a second Canopy, may be using port {RemoteServer.DefaultPort}.\n\n{exception.Message}";
+            ProblemText.Text = $"This did not work. Another program, or a second Canopy, may be using port {RemoteServer.DefaultEndPoint.Port}.\n\n{exception.Message}";
             ProblemText.IsVisible = true;
         }
 

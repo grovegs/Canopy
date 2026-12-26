@@ -502,7 +502,8 @@ internal sealed class HtmlPage : IGameStream
             // The agent may be replacing it right now, and the page reloads after that.
         }
 
-        if (body is null)
+        // Every browser asks for this one, whether the page has it or not.
+        if (body is null && url.AbsolutePath != "/favicon.ico")
         {
             _log.Write("not found", url.AbsolutePath);
         }
@@ -556,7 +557,7 @@ internal sealed class HtmlPage : IGameStream
     private void WriteConsole(JsonElement content)
     {
         var parts = content.GetProperty("args"u8).EnumerateArray().Select(static argument =>
-            argument.TryGetProperty("value"u8, out var value) ? value.ToString() : argument.TryGetProperty("description"u8, out var description) ? description.ToString() : string.Empty);
+            argument.TryGetProperty("value"u8, out var value) ? value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText() : argument.TryGetProperty("description"u8, out var description) ? description.ToString() : string.Empty);
         _log.Write(content.GetProperty("type"u8).GetString()!, string.Join(' ', parts));
     }
 

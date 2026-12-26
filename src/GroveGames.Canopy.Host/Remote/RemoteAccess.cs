@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Net;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -9,7 +10,7 @@ public sealed class RemoteAccess : IAsyncDisposable
     private readonly string _directory;
     private readonly string _onPath;
     private readonly string _name;
-    private readonly int _port;
+    private readonly IPEndPoint _endPoint;
     private readonly Func<string, CancellationToken, Task<bool>> _allow;
     private readonly TimeProvider _timeProvider;
     private readonly RemotePeersFile _devices;
@@ -24,17 +25,18 @@ public sealed class RemoteAccess : IAsyncDisposable
     // Comes from any thread.
     public event Action? Changed;
 
-    public RemoteAccess(string dataDirectory, string name, int port, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
+    public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(endPoint);
         ArgumentNullException.ThrowIfNull(allow);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _directory = Path.Combine(dataDirectory, "remote");
         _onPath = Path.Combine(_directory, "on");
         _name = name;
-        _port = port;
+        _endPoint = endPoint;
         _allow = allow;
         _timeProvider = timeProvider;
         _devices = new RemotePeersFile(Path.Combine(_directory, "devices.json"));
@@ -63,7 +65,7 @@ public sealed class RemoteAccess : IAsyncDisposable
             }
 
             _identity ??= RemoteIdentity.Load(_directory);
-            var server = new RemoteServer(_identity, _devices, _name, _port, _allow, _timeProvider);
+            var server = new RemoteServer(_identity, _devices, _name, _endPoint, _allow, _timeProvider);
             server.Connected += OnConnected;
 
             try

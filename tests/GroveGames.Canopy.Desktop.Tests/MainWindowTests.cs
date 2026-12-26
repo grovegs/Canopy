@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Net;
 using System.Threading.Channels;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -175,7 +176,7 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory)
     {
-        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), 0, TimeProvider.System, directory);
+        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), TimeProvider.System, directory);
         window.Show();
         return window;
     }

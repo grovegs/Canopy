@@ -17,16 +17,17 @@ namespace GroveGames.Canopy.Host.Remote;
 // Lets paired devices in. It exists only while remote access is on, so nothing listens before or after.
 public sealed class RemoteServer : IAsyncDisposable
 {
-    public const int DefaultPort = 47810;
     private const int MaxStrangers = 8;
     private const int MaxAddresses = 8;
     private const int MaxNameLength = 40;
+    public static readonly IPEndPoint DefaultEndPoint = new(IPAddress.IPv6Any, 47810);
     private static readonly TimeSpan s_helloTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_allowTimeout = TimeSpan.FromMinutes(2);
 
     private readonly RemoteIdentity _identity;
     private readonly RemotePeersFile _devices;
     private readonly string _name;
+    private readonly IPEndPoint _endPoint;
     private readonly Func<string, CancellationToken, Task<bool>> _allow;
     private readonly TimeProvider _timeProvider;
     private readonly PairingSecret _secret;
@@ -42,11 +43,12 @@ public sealed class RemoteServer : IAsyncDisposable
     public event Action<RemoteConnection>? Connected;
 
     // The allow function asks the user about a new device, by the name the device gave itself.
-    public RemoteServer(RemoteIdentity identity, RemotePeersFile devices, string name, int port, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
+    public RemoteServer(RemoteIdentity identity, RemotePeersFile devices, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(devices);
         ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(endPoint);
         ArgumentNullException.ThrowIfNull(allow);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -60,8 +62,9 @@ public sealed class RemoteServer : IAsyncDisposable
         _disposeSource = new CancellationTokenSource();
         _lock = new Lock();
         _connections = [];
-        _port = port;
-        _application = CreateApplication(port);
+        _endPoint = endPoint;
+        _port = endPoint.Port;
+        _application = CreateApplication(endPoint);
     }
 
     // Throws IOException when another program has the port.
@@ -126,10 +129,10 @@ public sealed class RemoteServer : IAsyncDisposable
         return clean.Length > 0 ? clean : "Unnamed device";
     }
 
-    private WebApplication CreateApplication(int port)
+    private WebApplication CreateApplication(IPEndPoint endPoint)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.ListenAnyIP(port));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(endPoint));
         var application = builder.Build();
         application.UseWebSockets(new WebSocketOptions { KeepAliveInterval = RemoteStream.KeepAlive, KeepAliveTimeout = RemoteStream.KeepAlive });
         application.Run(HandleAsync);
@@ -280,6 +283,11 @@ public sealed class RemoteServer : IAsyncDisposable
     // The .local name keeps working when the router gives the computer another address.
     private ImmutableArray<Uri> GetAddresses()
     {
+        if (IPAddress.IsLoopback(_endPoint.Address))
+        {
+            return [new Uri($"ws://{_endPoint.Address}:{_port}/")];
+        }
+
         var addresses = ImmutableArray.CreateBuilder<Uri>();
 
         foreach (var network in NetworkInterface.GetAllNetworkInterfaces())

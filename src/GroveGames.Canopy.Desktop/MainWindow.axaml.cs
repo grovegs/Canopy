@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Net;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -43,7 +44,7 @@ public sealed partial class MainWindow : Window
     private bool _isQuitting;
     private bool _isClosing;
 
-    public MainWindow(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, int remotePort, TimeProvider timeProvider, string? directory)
+    public MainWindow(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, TimeProvider timeProvider, string? directory)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(createLink);
@@ -60,7 +61,7 @@ public sealed partial class MainWindow : Window
         _start = new StartPane();
         _tabs = [];
         _closeTask = Task.CompletedTask;
-        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remotePort, AllowDeviceAsync, timeProvider);
+        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, timeProvider);
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
         _menu = new ComputersMenu();
         _accessPage = new AccessPage(_access) { IsVisible = false };
