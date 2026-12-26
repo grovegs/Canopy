@@ -14,6 +14,7 @@ internal static class ClaudeToolText
             "Grep" or "Glob" or "ToolSearch" => "Searching",
             "WebSearch" or "WebFetch" => "Searching the web",
             "Task" or "Agent" => "Working with a helper",
+            "ExitPlanMode" or "EnterPlanMode" => "Planning",
             _ => "Using " + tool,
         };
     }
@@ -25,6 +26,8 @@ internal static class ClaudeToolText
             "Edit" or "Write" or "NotebookEdit" => $"Edit {GetFileName(input)}?",
             "Read" => $"Read {GetFileName(input)}?",
             "Bash" => "Run this command?",
+            "ExitPlanMode" => "Start with this plan?",
+            "EnterPlanMode" => "Make a plan first?",
             _ => $"Allow {tool}?",
         };
     }
@@ -34,6 +37,8 @@ internal static class ClaudeToolText
     {
         return tool switch
         {
+            "ExitPlanMode" when GetString(input, "plan"u8) is { } plan => plan,
+            "EnterPlanMode" => "Nothing is changed until you have agreed to the plan.",
             "Bash" when GetString(input, "command"u8) is { } command => command,
             "Read" when GetString(input, "file_path"u8) is { } path => path,
             "Write" when GetString(input, "file_path"u8) is { } path => $"{path}\n\n{GetString(input, "content"u8)}",

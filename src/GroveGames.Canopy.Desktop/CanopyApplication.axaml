@@ -105,6 +105,9 @@
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
     </Style>
+    <Style Selector="Button.menu.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+    </Style>
     <Style Selector="Button.pill">
       <Setter Property="Height" Value="32" />
       <Setter Property="Padding" Value="14,0" />

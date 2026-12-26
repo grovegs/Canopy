@@ -7,6 +7,7 @@ internal sealed class ClaudeStreamParser
 {
     private readonly Dictionary<string, JsonElement> _permissions;
     private readonly Lock _lock;
+    private string? _mode;
     private bool _isStreaming;
 
     public ClaudeStreamParser()
@@ -51,6 +52,10 @@ internal sealed class ClaudeStreamParser
             {
                 ParseSystem(root, output);
             }
+            else if (type.ValueEquals("conversation_reset"u8))
+            {
+                output.Add(AgentEvent.Notice("Claude no longer remembers the messages above."));
+            }
             else if (IsFromHelper(root))
             {
                 return;
@@ -81,9 +86,27 @@ internal sealed class ClaudeStreamParser
         return root.TryGetProperty("parent_tool_use_id"u8, out var parent) && parent.ValueKind == JsonValueKind.String;
     }
 
-    private static void ParseSystem(JsonElement root, List<AgentEvent> output)
+    private void ParseSystem(JsonElement root, List<AgentEvent> output)
     {
-        if (ClaudeToolText.GetString(root, "subtype"u8) == "init" && ClaudeToolText.GetString(root, "session_id"u8) is { Length: > 0 } id)
+        var subtype = ClaudeToolText.GetString(root, "subtype"u8);
+
+        // The first one is how the session was started.
+        if (ClaudeToolText.GetString(root, "permissionMode"u8) is { } mode && mode != _mode)
+        {
+            if (_mode is not null)
+            {
+                output.Add(AgentEvent.SettingChanged(ClaudeOptions.ModeId, ClaudeOptions.NameMode(mode)));
+            }
+
+            _mode = mode;
+        }
+
+        if (subtype == "compact_boundary" && root.TryGetProperty("compact_metadata"u8, out var metadata) && ClaudeToolText.GetString(metadata, "trigger"u8) == "manual")
+        {
+            output.Add(AgentEvent.Notice("Claude summarized the conversation to make room."));
+        }
+
+        if (subtype == "init" && ClaudeToolText.GetString(root, "session_id"u8) is { Length: > 0 } id)
         {
             output.Add(AgentEvent.SessionStarted(id));
         }

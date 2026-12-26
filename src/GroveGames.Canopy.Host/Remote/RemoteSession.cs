@@ -310,6 +310,10 @@ public sealed class RemoteSession
                 }
 
                 break;
+            case RemoteCommandKind.GetCommands:
+                return new RemoteReply(command.Request, true, default, 0, [], null, null, commands: await workspace.GetCommandsAsync());
+            case RemoteCommandKind.FindFiles:
+                return new RemoteReply(command.Request, true, default, 0, [], null, null, files: await workspace.FindFilesAsync(command.Text));
             case RemoteCommandKind.TakeBack:
                 return CreateReply(command, await workspace.TakeBackAsync());
             case RemoteCommandKind.Choose when command.Text.Split('\n') is [var option, var value]:

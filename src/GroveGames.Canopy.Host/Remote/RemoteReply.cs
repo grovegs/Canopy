@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -14,6 +15,8 @@ internal sealed class RemoteReply
     private readonly ImmutableArray<SavedChat> _saved;
     private readonly byte[]? _icon;
     private readonly string? _path;
+    private readonly ImmutableArray<AgentCommand> _commands;
+    private readonly ImmutableArray<string> _files;
 
     public int Request => _request;
     public bool IsDone => _isDone;
@@ -22,9 +25,11 @@ internal sealed class RemoteReply
     public ImmutableArray<SavedChat> Saved => _saved;
     public byte[]? Icon => _icon;
     public string? Path => _path;
+    public ImmutableArray<AgentCommand> Commands => _commands;
+    public ImmutableArray<string> Files => _files;
 
     [JsonConstructor]
-    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon, string? path)
+    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon, string? path, ImmutableArray<AgentCommand> commands = default, ImmutableArray<string> files = default)
     {
         _request = request;
         _isDone = isDone;
@@ -33,5 +38,7 @@ internal sealed class RemoteReply
         _saved = saved.IsDefault ? [] : saved;
         _icon = icon;
         _path = path;
+        _commands = commands.IsDefault ? [] : commands;
+        _files = files.IsDefault ? [] : files;
     }
 }

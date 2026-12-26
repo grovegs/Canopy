@@ -24,8 +24,8 @@ internal sealed class AgentChat : IAsyncDisposable
     private WaitingMessage? _waiting;
     private ImmutableArray<AgentSetting> _settings;
     private ImmutableArray<AgentSetting> _sessionSettings;
-    private ImmutableArray<AgentOption> _options;
-    private Task _optionsTask;
+    private AgentFeatures _features;
+    private Task _featuresTask;
     private string _lastPrompt;
     private ImmutableArray<string> _lastFiles;
     private string _activity;
@@ -43,7 +43,7 @@ internal sealed class AgentChat : IAsyncDisposable
     public WorkspacePermission? Permission => _permissions.TryPeek(out var permission) ? permission : null;
     public ChatLog Log => _log;
     public WaitingMessage? Waiting => _waiting;
-    public ImmutableArray<AgentOption> Options => _options;
+    public ImmutableArray<AgentOption> Options => _features.Options;
 
     // A long reply arrives in many small pieces. Its text is put together only when somebody looks.
     public IReadOnlyList<ChatMessage> Messages
@@ -86,8 +86,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _lastFiles = [];
         _settings = AgentSettingsFile.Load(project.AgentSettingsPath);
         _sessionSettings = [];
-        _options = [];
-        _optionsTask = Task.CompletedTask;
+        _featuresTask = Task.CompletedTask;
         _activity = Thinking;
         _notice = new WorkspaceNotice(agent.Name, string.Empty, []);
     }
@@ -103,7 +102,7 @@ internal sealed class AgentChat : IAsyncDisposable
             if (status == AgentStatus.Ready)
             {
                 OpenChat();
-                _optionsTask = LoadOptionsAsync();
+                _featuresTask = LoadFeaturesAsync();
                 Ready?.Invoke();
             }
             else
@@ -155,14 +154,18 @@ internal sealed class AgentChat : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(optionId);
         ArgumentNullException.ThrowIfNull(value);
 
-        if (_disposed || !_options.Any(option => option.Id == optionId && option.Choices.Any(choice => choice.Value == value)))
+        if (_disposed || !Options.Any(option => option.Id == optionId && option.Choices.Any(choice => choice.Value == value)))
         {
             return;
         }
 
-        _settings = [.. _settings.Where(setting => setting.Id != optionId), new AgentSetting(optionId, value)];
-        AgentSettingsFile.Save(_project.AgentSettingsPath, _settings);
-        _optionsTask = LoadOptionsAsync();
+        SetSetting(optionId, value);
+    }
+
+    public async Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
+    {
+        await _featuresTask;
+        return _features.Commands;
     }
 
     public async void Interrupt()
@@ -308,11 +311,11 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    private async Task LoadOptionsAsync()
+    private async Task LoadFeaturesAsync()
     {
         try
         {
-            _options = await _agent.GetOptionsAsync(_settings, _disposeSource.Token);
+            _features = await _agent.GetFeaturesAsync(_project.Directory, _settings, _disposeSource.Token);
             Changed?.Invoke();
         }
         catch (OperationCanceledException)
@@ -321,10 +324,22 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
+    private void SetSetting(string optionId, string value)
+    {
+        _settings = Replace(_settings, optionId, value);
+        AgentSettingsFile.Save(_project.AgentSettingsPath, _settings);
+        _featuresTask = LoadFeaturesAsync();
+    }
+
+    private static ImmutableArray<AgentSetting> Replace(ImmutableArray<AgentSetting> settings, string optionId, string value)
+    {
+        return [.. settings.Where(setting => setting.Id != optionId), new AgentSetting(optionId, value)];
+    }
+
     // What was chosen before and the agent still offers.
     private ImmutableArray<AgentSetting> GetSettings()
     {
-        return [.. _options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
+        return [.. Options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
     }
 
     private Task SendAsync(WaitingMessage message)
@@ -345,11 +360,11 @@ internal sealed class AgentChat : IAsyncDisposable
 
         try
         {
-            await _optionsTask;
+            await _featuresTask;
             var settings = GetSettings();
 
             // Every agent can continue a conversation with other settings, but not all can change them on the way.
-            if (_session is not null && !settings.AsSpan().SequenceEqual(_sessionSettings.AsSpan()))
+            if (_session is not null && (settings.Length != _sessionSettings.Length || settings.Except(_sessionSettings).Any()))
             {
                 await CloseSessionAsync();
             }
@@ -442,6 +457,13 @@ internal sealed class AgentChat : IAsyncDisposable
                     _ = SendAsync(waiting);
                 }
 
+                break;
+            case AgentEventKind.SettingChanged:
+                _sessionSettings = Replace(_sessionSettings, agentEvent.Id, agentEvent.Text);
+                SetSetting(agentEvent.Id, agentEvent.Text);
+                break;
+            case AgentEventKind.Notice:
+                AddMessage(ChatMessageKind.Notice, agentEvent.Text);
                 break;
             case AgentEventKind.SignInRequired:
                 _ = CloseSessionAsync();

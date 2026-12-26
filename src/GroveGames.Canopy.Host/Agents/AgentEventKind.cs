@@ -11,4 +11,6 @@ public enum AgentEventKind
     TurnCompleted,
     SignInRequired,
     Stopped,
+    SettingChanged,
+    Notice,
 }

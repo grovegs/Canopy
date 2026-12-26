@@ -113,4 +113,36 @@ public sealed class ClaudeStreamParserTests
     {
         Assert.Empty(ParseLine(line));
     }
+
+    [Fact]
+    public void Parse_PlanAgreed_TellsThatTheModeChanged()
+    {
+        var parser = new ClaudeStreamParser();
+        var events = new List<AgentEvent>();
+
+        foreach (var line in new[]
+        {
+            """{"type":"system","subtype":"init","permissionMode":"plan","session_id":"s"}""",
+            """{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Slow the goblins","planFilePath":"/plans/a.md"}}}""",
+            """{"type":"system","subtype":"status","status":null,"permissionMode":"default","session_id":"s"}""",
+            """{"type":"system","subtype":"init","permissionMode":"default","session_id":"s"}""",
+        })
+        {
+            parser.Parse(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(line)), events);
+        }
+
+        var permission = Assert.Single(events, static e => e.Kind == AgentEventKind.PermissionRequested);
+        Assert.Equal("1. Slow the goblins", permission.Text);
+        var changed = Assert.Single(events, static e => e.Kind == AgentEventKind.SettingChanged);
+        Assert.Equal(("mode", "manual"), (changed.Id, changed.Text));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"conversation_reset","trigger":"clear","session_id":"s"}""", 1)]
+    [InlineData("""{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual"}}""", 1)]
+    [InlineData("""{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto"}}""", 0)]
+    public void Parse_CommandThatChangesTheConversation_SaysSo(string line, int expected)
+    {
+        Assert.Equal(expected, ParseLine(line).Count(static e => e.Kind == AgentEventKind.Notice));
+    }
 }

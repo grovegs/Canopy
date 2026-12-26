@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -21,6 +22,7 @@ public sealed partial class ChatPane : UserControl
     private const double MaxInputShare = 0.4;
 
     private readonly IWorkspace _workspace;
+    private readonly SuggestionList _suggestions;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private int _firstNew;
@@ -35,13 +37,19 @@ public sealed partial class ChatPane : UserControl
         _firstNew = NothingNew;
         InitializeComponent();
 
-        Header.Text = $"{workspace.Info.AgentName}  ·  {workspace.Info.Name}";
+        Header.Text = workspace.Info.Name;
+        AgentIcon.Data = Geometry.Parse(workspace.Info.AgentIcon);
+        AgentIcon.IsVisible = workspace.Info.AgentIcon.Length > 0;
+        ToolTip.SetTip(AgentIcon, workspace.Info.AgentName);
+        AutomationProperties.SetName(AgentIcon, workspace.Info.AgentName);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         AddFileButton.Click += OnAddFileClick;
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragOverHandler(this, OnDragOver);
         DragDrop.AddDropHandler(this, OnDrop);
+        _suggestions = new SuggestionList(workspace, Input);
+        SuggestionsHost.Child = _suggestions;
         OptionsHost.Child = new AgentOptionsButton(workspace);
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
@@ -389,7 +397,11 @@ public sealed partial class ChatPane : UserControl
 
     private async void OnInputKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        if (e.KeyModifiers == KeyModifiers.None && _suggestions.Handle(e.Key))
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             await SendAsync();

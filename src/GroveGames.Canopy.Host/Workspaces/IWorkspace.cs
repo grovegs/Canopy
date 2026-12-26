@@ -33,6 +33,12 @@ public interface IWorkspace
 
     // Makes a file of this device one the agent can read, and returns its path there. Null when that failed.
     Task<string?> AddFileAsync(string path, CancellationToken cancellationToken);
+    // What the agent does when a message starts with a slash.
+    Task<ImmutableArray<AgentCommand>> GetCommandsAsync();
+
+    // A few files of the project with this text in their path.
+    Task<ImmutableArray<string>> FindFilesAsync(string text);
+
     // Takes the waiting message back. Returns false when it is already on its way.
     Task<bool> TakeBackAsync();
 

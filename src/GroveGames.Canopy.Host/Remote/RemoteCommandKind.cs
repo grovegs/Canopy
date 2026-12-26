@@ -24,4 +24,6 @@ internal enum RemoteCommandKind
     DropFile,
     TakeBack,
     Choose,
+    GetCommands,
+    FindFiles,
 }

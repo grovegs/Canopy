@@ -1,12 +1,18 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Media;
+using GroveGames.Canopy.Desktop.Games;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Workspaces;
 
-namespace GroveGames.Canopy.Desktop.Games;
+namespace GroveGames.Canopy.Desktop.Workspaces;
 
-// Shows the size of a tab's game and opens the menu to choose another.
-internal sealed class GameSizeButton : Button
+// Opens what can be set for a tab, which is the size of its game.
+internal sealed class WorkspaceSettingsButton : Button
 {
+    private const string Drawing = "M3,8 H3.01 M8,8 H8.01 M13,8 H13.01";
+
     private readonly IWorkspace _workspace;
     private readonly IWorkspaces _workspaces;
     private readonly GameSizeMenu _menu;
@@ -14,7 +20,7 @@ internal sealed class GameSizeButton : Button
 
     protected override Type StyleKeyOverride => typeof(Button);
 
-    public GameSizeButton(IWorkspace workspace, IWorkspaces workspaces)
+    public WorkspaceSettingsButton(IWorkspace workspace, IWorkspaces workspaces)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(workspaces);
@@ -22,11 +28,14 @@ internal sealed class GameSizeButton : Button
         _workspace = workspace;
         _workspaces = workspaces;
         _menu = new GameSizeMenu();
-        _flyout = new Flyout { Content = _menu, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        _flyout = new Flyout { Content = _menu, Placement = PlacementMode.BottomEdgeAlignedRight };
         Flyout = _flyout;
         IsVisible = workspace.Info.EngineName.Length > 0;
         Classes.Add("quiet");
-        ToolTip.SetTip(this, "Size of the game");
+        AutomationProperties.SetName(this, "Settings");
+        var drawing = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Drawing), StrokeThickness = 2.6, StrokeLineCap = PenLineCap.Round, Width = 16, Height = 16 };
+        drawing.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, this.GetObservable(ForegroundProperty));
+        Content = drawing;
         _flyout.Opening += (_, _) => _menu.Show(_workspaces.Sizes, _workspace.State.Size);
         _menu.SizeChosen += Choose;
         _menu.AddChosen += AddSize;
@@ -55,6 +64,6 @@ internal sealed class GameSizeButton : Button
 
     private void ShowSize()
     {
-        Content = $"{GameSizeMenu.Describe(_workspace.State.Size)} ▾";
+        ToolTip.SetTip(this, $"Settings. Game size: {GameSizeMenu.Describe(_workspace.State.Size)}");
     }
 }

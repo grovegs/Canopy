@@ -1,17 +1,26 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Claude;
 
-// The models the CLI offers this user, and how hard each of them can think.
+// The models the CLI offers this user, how hard each of them can think, whether it plans first, and its commands.
 internal static class ClaudeOptions
 {
+    public const string ModeId = "mode";
     private const string ModelId = "model";
     private const string EffortId = "effort";
     private const string DefaultModel = "default";
+    private const int MaxDescription = 160;
+    private const string AskMode = "manual";
+    private const string PlanMode = "plan";
+    private const string SkipMode = "bypassPermissions";
 
-    // Reads the answer to an initialize request. Empty when the CLI gave none.
-    public static ImmutableArray<ClaudeModel> ReadModels(string output)
+    // Many of the built-in commands are about the terminal, or do what Canopy has a button for.
+    private static readonly FrozenSet<string> s_commands = FrozenSet.Create("batch", "code-review", "compact", "context", "deep-research", "goal", "init", "recap", "security-review", "simplify", "usage", "verify");
+
+    // Reads the answer to an initialize request. Null when there is none.
+    public static ClaudeOffer? Read(string output)
     {
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -24,7 +33,7 @@ internal static class ClaudeOptions
                     && response.TryGetProperty("models"u8, out var models)
                     && models.ValueKind == JsonValueKind.Array)
                 {
-                    return ReadModels(models);
+                    return new ClaudeOffer(ReadModels(models), ReadCommands(response), NameMode(ReadText(response, "current_permission_mode"u8)));
                 }
             }
             catch (Exception exception) when (exception is JsonException or InvalidOperationException)
@@ -33,29 +42,23 @@ internal static class ClaudeOptions
             }
         }
 
-        return [];
+        return null;
+    }
+
+    // The CLI takes one name for the usual mode and reports it with another.
+    public static string NameMode(string value)
+    {
+        return value is "default" or "" ? AskMode : value;
     }
 
     // How hard to think depends on the model, so the second option follows the first.
-    public static ImmutableArray<AgentOption> Create(ImmutableArray<ClaudeModel> models, ImmutableArray<AgentSetting> chosen)
+    public static ImmutableArray<AgentOption> Create(ClaudeOffer offer, ImmutableArray<AgentSetting> chosen)
     {
-        if (models.IsEmpty)
-        {
-            return [];
-        }
+        ArgumentNullException.ThrowIfNull(offer);
 
-        var modelValue = Find(chosen, ModelId);
-        var model = models.FirstOrDefault(model => model.Value == modelValue, models[0]);
-        var options = ImmutableArray.CreateBuilder<AgentOption>(2);
-        options.Add(new AgentOption(ModelId, "Model", model.Value, [.. models.Select(static model => new AgentChoice(model.Value, model.Name, model.Description))]));
-
-        if (!model.Efforts.IsEmpty)
-        {
-            var effort = Find(chosen, EffortId);
-            var choices = model.Efforts.Select(static value => new AgentChoice(value, NameEffort(value), string.Empty));
-            options.Add(new AgentOption(EffortId, "Effort", model.Efforts.Contains(effort) ? effort : string.Empty, [new AgentChoice(string.Empty, "Default", string.Empty), .. choices]));
-        }
-
+        var options = ImmutableArray.CreateBuilder<AgentOption>(3);
+        AddModel(options, offer.Models, chosen);
+        AddMode(options, offer.Mode, chosen);
         return options.ToImmutable();
     }
 
@@ -67,7 +70,87 @@ internal static class ClaudeOptions
             {
                 arguments.AddRange(["--" + setting.Id, setting.Value]);
             }
+            else if (setting.Id == ModeId && setting.Value != SkipMode)
+            {
+                // A continued conversation keeps its mode, so leaving it has to be said.
+                arguments.AddRange(["--permission-mode", setting.Value]);
+            }
         }
+    }
+
+    private static void AddModel(ImmutableArray<AgentOption>.Builder options, ImmutableArray<ClaudeModel> models, ImmutableArray<AgentSetting> chosen)
+    {
+        if (models.IsEmpty)
+        {
+            return;
+        }
+
+        var modelValue = Find(chosen, ModelId);
+        var model = models.FirstOrDefault(model => model.Value == modelValue, models[0]);
+        options.Add(new AgentOption(ModelId, "Model", model.Value, [.. models.Select(static model => new AgentChoice(model.Value, model.Name, model.Description))]));
+
+        if (!model.Efforts.IsEmpty)
+        {
+            var effort = Find(chosen, EffortId);
+            var choices = model.Efforts.Select(static value => new AgentChoice(value, NameEffort(value), string.Empty));
+            options.Add(new AgentOption(EffortId, "Effort", model.Efforts.Contains(effort) ? effort : string.Empty, [new AgentChoice(string.Empty, "Default", string.Empty), .. choices]));
+        }
+    }
+
+    // The user's own mode is there to go back to. Canopy never offers one that skips permissions.
+    private static void AddMode(ImmutableArray<AgentOption>.Builder options, string own, ImmutableArray<AgentSetting> chosen)
+    {
+        if (own == SkipMode)
+        {
+            return;
+        }
+
+        var choices = ImmutableArray.CreateBuilder<AgentChoice>(3);
+
+        foreach (var mode in new[] { own, AskMode, PlanMode }.Distinct())
+        {
+            var (name, description) = DescribeMode(mode);
+            choices.Add(new AgentChoice(mode, name, description));
+        }
+
+        var value = Find(chosen, ModeId);
+        options.Add(new AgentOption(ModeId, "Mode", choices.Any(choice => choice.Value == value) ? value : own, choices.ToImmutable()));
+    }
+
+    private static (string Name, string Description) DescribeMode(string mode)
+    {
+        return mode switch
+        {
+            AskMode => ("Ask first", "Asks before it changes a file or runs a command"),
+            PlanMode => ("Plan first", "Changes nothing until you have agreed to a plan"),
+            "acceptEdits" => ("Accept edits", "Changes files without asking, as in your Claude settings"),
+            _ => ("Your settings", "Works as in your Claude settings"),
+        };
+    }
+
+    private static ImmutableArray<AgentCommand> ReadCommands(JsonElement response)
+    {
+        if (!response.TryGetProperty("commands"u8, out var commands) || commands.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var result = ImmutableArray.CreateBuilder<AgentCommand>();
+
+        foreach (var command in commands.EnumerateArray())
+        {
+            var name = ReadText(command, "name"u8);
+            var isBuiltIn = command.TryGetProperty("builtin"u8, out var builtIn) && builtIn.ValueKind == JsonValueKind.True;
+
+            if (name.Length > 0 && (!isBuiltIn || s_commands.Contains(name)))
+            {
+                var description = ReadText(command, "menuDescription"u8) is { Length: > 0 } text ? text : ReadText(command, "description"u8);
+                result.Add(new AgentCommand(name, description.Length > MaxDescription ? string.Concat(description.AsSpan(0, MaxDescription), "…") : description));
+            }
+        }
+
+        // The user's own commands first.
+        return [.. result.OrderBy(static command => s_commands.Contains(command.Name)).ThenBy(static command => command.Name, StringComparer.Ordinal)];
     }
 
     private static ImmutableArray<ClaudeModel> ReadModels(JsonElement models)

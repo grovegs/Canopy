@@ -5,13 +5,15 @@ namespace GroveGames.Canopy.Host.Agents;
 public interface IAgent
 {
     string Name { get; }
+
+    // The path of a drawing of 16 by 16.
+    string Icon { get; }
     string InstallHint { get; }
     ImmutableArray<AgentSignInMethod> SignInMethods { get; }
     Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken);
     Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken);
 
-    // What the user can choose, with what was chosen before. One choice can change what the others offer.
-    // Empty when the agent offers nothing.
-    Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken);
+    // What the user can choose, with what was chosen before, and the commands. One choice can change what the others offer.
+    Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken);
     Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken);
 }
