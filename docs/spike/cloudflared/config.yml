@@ -1,0 +1,18 @@
+# cloudflared tunnel config. One hostname: the relay serves the chat at /relay
+# and proxies everything else (receiver page + signaling) to the Render Streaming WebApp.
+#
+#   cloudflared tunnel login
+#   cloudflared tunnel create remote-dev
+#   cloudflared tunnel route dns remote-dev dev.example.com
+#   cloudflared tunnel run remote-dev
+#
+# Then in Cloudflare Zero Trust > Access > Applications, add a self-hosted app for
+# dev.example.com with a policy that allows only your email. Do not skip this.
+
+tunnel: <TUNNEL_ID>
+credentials-file: C:\Users\<you>\.cloudflared\<TUNNEL_ID>.json
+
+ingress:
+  - hostname: dev.example.com
+    service: http://127.0.0.1:5080
+  - service: http_status:404

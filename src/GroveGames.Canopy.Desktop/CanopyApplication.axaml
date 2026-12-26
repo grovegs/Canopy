@@ -1,0 +1,77 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.Desktop.CanopyApplication"
+             Name="Canopy"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#16181D" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#20232A" />
+    <SolidColorBrush x:Key="CodeBrush" Color="#101216" />
+    <SolidColorBrush x:Key="GameSurfaceBrush" Color="#0C0D10" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#2A2D35" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8A8F9C" />
+    <SolidColorBrush x:Key="NoticeBrush" Color="#E5A25B" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock.secondary">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Border.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,4,4,4" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      </Style>
+      <Style Selector="^.selected">
+        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="Border.tab Path">
+      <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.tab Ellipse">
+      <Setter Property="Fill" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="Border.tab Ellipse.attention">
+      <Setter Property="Fill" Value="{StaticResource NoticeBrush}" />
+    </Style>
+    <Style Selector="Border.code">
+      <Setter Property="Background" Value="{StaticResource CodeBrush}" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Border.user">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Margin" Value="48,0,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="SelectableTextBlock.notice">
+      <Setter Property="Foreground" Value="{StaticResource NoticeBrush}" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.quiet">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBox.chat">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Style Selector="^:focus /template/ Border#PART_BorderElement, ^:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+    </Style>
+  </Application.Styles>
+</Application>

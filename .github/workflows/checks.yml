@@ -1,0 +1,23 @@
+name: ✅ Checks
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  checks:
+    name: Check Package
+    uses: grovegs/workflows/.github/workflows/package-checks.yml@v2.1.1
+    with:
+      files: "**/*.{json,md}"
+      dotnet-project: .
+      dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
+      global-json-file: global.json
+      unity-package: src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy

@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GroveGames.Canopy.Desktop.MainWindow"
+        Title="Canopy"
+        Width="1280"
+        Height="760"
+        MinWidth="640"
+        MinHeight="360"
+        Background="{StaticResource SurfaceBrush}">
+  <Grid RowDefinitions="Auto,*">
+    <Border Background="{StaticResource GameSurfaceBrush}" Padding="8,6">
+      <Grid ColumnDefinitions="Auto,Auto,*">
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="4" />
+        </ScrollViewer>
+        <Button x:Name="NewTabButton" Grid.Column="1" Classes="quiet" Content="+" Margin="4,0,0,0" ToolTip.Tip="New tab" />
+      </Grid>
+    </Border>
+    <Panel x:Name="Pages" Grid.Row="1" />
+    <Border x:Name="ConfirmPanel" Grid.RowSpan="2" Background="#B0000000" IsVisible="False">
+      <Border Width="380" Padding="24" CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="ConfirmText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+            <Button x:Name="ConfirmButton" Classes="accent" IsDefault="True" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</Window>

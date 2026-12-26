@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GroveGames.Canopy.Host/GroveGames.Canopy.Host.csproj" />
+    <Project Path="src/GroveGames.Canopy.Desktop/GroveGames.Canopy.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GroveGames.Canopy.Host.Tests/GroveGames.Canopy.Host.Tests.csproj" />
+    <Project Path="tests/GroveGames.Canopy.Desktop.Tests/GroveGames.Canopy.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>

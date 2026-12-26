@@ -1,0 +1,503 @@
+﻿using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Threading.Channels;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using GroveGames.Canopy.Desktop.Workspaces;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Projects;
+
+namespace GroveGames.Canopy.Desktop.Tests;
+
+public sealed class MainWindowTests
+{
+    private sealed class TestSession : IAgentSession
+    {
+        private readonly Channel<AgentEvent> _events;
+
+        public ChannelReader<AgentEvent> Events => _events.Reader;
+
+        public TestSession()
+        {
+            _events = Channel.CreateUnbounded<AgentEvent>();
+        }
+
+        public Task SendAsync(string text, CancellationToken cancellationToken)
+        {
+            _events.Writer.TryWrite(AgentEvent.TurnCompleted(false, string.Empty));
+            return Task.CompletedTask;
+        }
+
+        public Task InterruptAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task AnswerAsync(string permissionId, AgentPermissionAnswer answer, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _events.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class TestAgent : IAgent
+    {
+        public string Name => "Test";
+        public string InstallHint => string.Empty;
+        public ImmutableArray<AgentSignInMethod> SignInMethods => [];
+
+        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(AgentStatus.Ready);
+        }
+
+        public Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IAgentSession>(new TestSession());
+        }
+    }
+
+    private sealed class TestEngine : IEngine
+    {
+        private readonly List<string> _calls;
+        private readonly Queue<EngineResult> _openResults;
+        private TaskCompletionSource<EngineResult> _change;
+        private bool _isUnsaved;
+
+        public string Name => "Engine";
+        public string Icon => "M0,0 L16,16";
+        public List<string> Calls => _calls;
+        public Queue<EngineResult> OpenResults => _openResults;
+
+        public TestEngine()
+        {
+            _calls = [];
+            _openResults = new Queue<EngineResult>();
+            _change = new TaskCompletionSource<EngineResult>();
+        }
+
+        public void Crash()
+        {
+            Change(EngineResult.Closed());
+        }
+
+        public void Change(EngineResult result)
+        {
+            var change = _change;
+            _change = new TaskCompletionSource<EngineResult>();
+            change.SetResult(result);
+        }
+
+        public void SetUnsaved()
+        {
+            _isUnsaved = true;
+        }
+
+        public bool Supports(string directory)
+        {
+            return true;
+        }
+
+        public string? FindGameIcon(string directory)
+        {
+            var path = Path.Combine(directory, "icon.png");
+            return File.Exists(path) ? path : null;
+        }
+
+        public string GetInstructions(string directory)
+        {
+            return string.Empty;
+        }
+
+        public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            _calls.Add($"open {Path.GetFileName(directory)} {answer}".TrimEnd());
+            return Task.FromResult(_openResults.TryDequeue(out var result) ? result : EngineResult.Open());
+        }
+
+        public Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)
+        {
+            return _change.Task.WaitAsync(cancellationToken);
+        }
+
+        public Task AnswerAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            _calls.Add($"answer {answer}");
+            Change(EngineResult.Open());
+            return Task.CompletedTask;
+        }
+
+        public Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            _calls.Add($"close {Path.GetFileName(directory)} {answer}".TrimEnd());
+            _isUnsaved &= answer.Length == 0;
+            return Task.FromResult(_isUnsaved ? Ask("A.unity", EngineChoiceKind.Answer, "Close without saving", "discard") : EngineResult.Closed());
+        }
+    }
+
+    private static EngineResult Ask(string details, EngineChoiceKind kind, string label, string value)
+    {
+        return EngineResult.Question("What now?", details, [new EngineChoice(kind, label, value)]);
+    }
+
+    private static Task RunAsync(Func<string, TestEngine, Task> test)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            Directory.CreateDirectory(Path.Combine(root, "One"));
+            Directory.CreateDirectory(Path.Combine(root, "Two"));
+            await test(root, new TestEngine());
+            Directory.Delete(root, recursive: true);
+        });
+    }
+
+    private static MainWindow Open(string root, TestEngine engine, string? directory)
+    {
+        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), TimeProvider.System, directory);
+        window.Show();
+        return window;
+    }
+
+    private static async Task CloseAsync(Window window)
+    {
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Close();
+        ConfirmIfAsked(window, "Quit");
+        await WaitForAsync(() => isClosed);
+    }
+
+    private static void ConfirmIfAsked(Window window, string label)
+    {
+        if (window.GetLogicalDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, label)))
+        {
+            Click(window, label);
+        }
+    }
+
+    private static List<string> Tabs(Window window)
+    {
+        return [.. window.GetLogicalDescendants().OfType<WorkspaceTab>().Select(tab => tab.View.Project.Name)];
+    }
+
+    private static bool IsShown(ILogical window, string text)
+    {
+        return window.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
+    }
+
+    private static void Click(ILogical parent, string label)
+    {
+        parent.GetLogicalDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Equals(b.Content, label)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static void Choose(Window window, string directory)
+    {
+        window.GetLogicalDescendants().OfType<Button>()
+            .Single(b => b.IsEffectivelyVisible && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.EndsWith(directory) == true && t.FontSize == 11))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
+            await Task.Delay(5);
+        }
+    }
+
+    [Fact]
+    public Task Start_FirstTime_AsksForAProject()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, null);
+
+            Assert.Empty(Tabs(window));
+            Assert.True(IsShown(window, "Open your game"));
+            Assert.Empty(engine.Calls);
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Tabs_AfterARestart_ComeBackAndOpenTheirEngineWhenLookedAt()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await CloseAsync(window);
+            window = Open(root, engine, Path.Combine(root, "Two"));
+            Assert.Equal(["One", "Two"], Tabs(window));
+            await CloseAsync(window);
+            engine.Calls.Clear();
+
+            window = Open(root, engine, null);
+            await WaitForAsync(() => engine.Calls.Count > 0);
+            Assert.Equal(["One", "Two"], Tabs(window));
+            Assert.Equal(["open Two"], engine.Calls);
+
+            await CloseAsync(window);
+            Assert.Equal(["open Two", "close Two"], engine.Calls);
+        });
+    }
+
+    [Fact]
+    public Task Tab_Title_IsTheTopicUntilItIsRenamed()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            var tab = window.GetLogicalDescendants().OfType<WorkspaceTab>().Single();
+            Assert.True(IsShown(tab, "One"));
+
+            await tab.View.Chat.AskAsync("Add a menu\nwith a play button");
+            Assert.True(IsShown(tab, "Add a menu"));
+            Assert.False(IsShown(tab, "One"));
+
+            tab.StartRename();
+            var editor = tab.GetLogicalDescendants().OfType<TextBox>().Single();
+            editor.Text = "Menu";
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+            Assert.Equal("Menu", tab.View.Title);
+            Assert.True(IsShown(tab, "Menu"));
+
+            tab.StartRename();
+            editor.Text = "Something else";
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.Equal("Menu", tab.View.Title);
+            await CloseAsync(window);
+
+            window = Open(root, engine, null);
+            Assert.True(IsShown(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Menu"));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Tab_Icon_IsTheGamesOwnOrTheEngines()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            await File.WriteAllBytesAsync(Path.Combine(root, "One", "icon.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            await File.WriteAllTextAsync(Path.Combine(root, "Two", "icon.png"), "not an image");
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            Click(window, "+");
+            await CloseAsync(window);
+            window = Open(root, engine, Path.Combine(root, "Two"));
+            var tabs = window.GetLogicalDescendants().OfType<WorkspaceTab>().ToList();
+
+            await WaitForAsync(() => tabs[0].GetLogicalDescendants().OfType<Image>().Any());
+            Assert.Single(tabs[1].GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Close_Tab_ClosesItsEngineAndKeepsTheProjectInRecent()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Assert.True(IsShown(window, "Close One?"));
+            Assert.Equal(["open One"], engine.Calls);
+            Click(window, "Close");
+
+            await WaitForAsync(() => Tabs(window).Count == 0);
+            Assert.Equal(["open One", "close One"], engine.Calls);
+            Choose(window, "One");
+            Assert.Equal(["One"], Tabs(window));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Close_UnsavedChanges_AsksFirst()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            engine.SetUnsaved();
+
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Click(window, "Close");
+            await WaitForAsync(() => IsShown(window, "A.unity"));
+            Assert.Equal(["One"], Tabs(window));
+
+            Click(window, "Close without saving");
+            await WaitForAsync(() => Tabs(window).Count == 0);
+            Assert.Equal("close One discard", engine.Calls[^1]);
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Close_Cancelled_LeavesTheEngineAlone()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Click(window, "Cancel");
+            window.Close();
+            Assert.True(IsShown(window, "Quit Canopy?"));
+            Click(window, "Cancel");
+
+            Assert.True(IsShown(window, "Engine is ready"));
+            Assert.Equal(["One"], Tabs(window));
+            Assert.Equal(["open One"], engine.Calls);
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Quit_UnsavedChanges_GoesOnAfterTheAnswerAndKeepsTheTab()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            var isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            engine.SetUnsaved();
+
+            window.Close();
+            Click(window, "Quit");
+            await WaitForAsync(() => IsShown(window, "A.unity"));
+            Click(window, "Close without saving");
+
+            await WaitForAsync(() => isClosed);
+            Assert.Equal(["open One", "close One", "close One discard"], engine.Calls);
+            window = Open(root, engine, null);
+            Assert.Equal(["One"], Tabs(window));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Open_ProjectThatIsAlreadyOpen_OffersACopy()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            Click(window, "+");
+            Choose(window, "One");
+            Assert.True(IsShown(window, "One is already open"));
+
+            Click(window, "Open a copy");
+            await WaitForAsync(() => IsShown(window, "Canopy could not make a copy"));
+
+            Click(window, "Back");
+            Choose(window, "One");
+            Click(window, "Go to its tab");
+            Assert.Equal(["One"], Tabs(window));
+            Assert.False(IsShown(window, "already open"));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Engine_Crashes_OpensAgainUntilItKeepsCrashing()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+
+            for (var i = 1; i < 3; i++)
+            {
+                await WaitForAsync(() => IsShown(window, "Engine is ready"));
+                engine.Crash();
+                await WaitForAsync(() => engine.Calls.Count == i + 1);
+            }
+
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            engine.Crash();
+            await WaitForAsync(() => IsShown(window, "keeps stopping"));
+            Assert.Equal(["open One", "open One", "open One"], engine.Calls);
+
+            Click(window, "Try again");
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Question_AskAgent_OpensAgainWhenTheAgentIsDone()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            engine.OpenResults.Enqueue(Ask("A.cs(1,1)", EngineChoiceKind.AskAgent, "Ask to fix them", "Fix A.cs"));
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "A.cs(1,1)"));
+
+            Click(window, "Ask to fix them");
+
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            Assert.Equal(["open One", "open One"], engine.Calls);
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Question_Answered_ReachesTheEngineOnce()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            engine.OpenResults.Enqueue(Ask("Old.cs", EngineChoiceKind.Answer, "Go on", "yes"));
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Old.cs"));
+            var view = window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().View;
+            Assert.True(view.NeedsAnswer);
+
+            Click(window, "Go on");
+
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            Assert.False(view.NeedsAnswer);
+            engine.Crash();
+            await WaitForAsync(() => engine.Calls.Count == 3);
+            Assert.Equal(["open One", "open One yes", "open One"], engine.Calls);
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Question_WhileTheEngineIsOpen_IsAnsweredWithoutOpeningAgain()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+
+            engine.Change(Ask("Update A.cs?", EngineChoiceKind.Answer, "No", "7 1"));
+            await WaitForAsync(() => IsShown(window, "Update A.cs?"));
+            Click(window, "No");
+
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            Assert.Equal(["open One", "answer 7 1"], engine.Calls);
+            await CloseAsync(window);
+        });
+    }
+}

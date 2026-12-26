@@ -1,0 +1,183 @@
+﻿using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Engines.Unity;
+
+namespace GroveGames.Canopy.Host.Tests.Engines.Unity;
+
+// The answers were recorded from the unity command 1.0.1 with Unity 6000.7.0f1, with paths replaced.
+public sealed class UnityCliTests : IDisposable
+{
+    private const string Editor = "66558 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -projectpath /game -acceptSoftwareTermsForThisRunOnly -canopyHidden -useHub";
+    private const string UsersEditor = "66558 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -projectpath /game -useHub";
+    private const string Worker = "66596 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -adb2 -batchMode -noUpm -name AssetImportWorkerHW0 -projectPath /game";
+
+    private const string CompileError = "Assets/Sample/CanopyBroken.cs(1,12): error CS1002: ; expected";
+    private const string ObsoleteWarning = "Assets/Sample/OldApi.cs(2,96): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'";
+    private const string UpdaterMark = "[API Updater] Updated Files:";
+
+    private readonly string _root;
+
+    public UnityCliTests()
+    {
+        _root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_root, recursive: true);
+    }
+
+    [Fact]
+    public void ReadClose_Closed_IsClosed()
+    {
+        var result = UnityCli.ReadClose("""{"success":true,"command":"close","data":{"project":"/game","pid":66298,"closed":true,"method":"graceful","reason":"closed","unsaved":["Assets/A.unity"]},"errors":[],"warnings":[]}""");
+
+        Assert.Equal(EngineStatus.Closed, result.Status);
+    }
+
+    [Fact]
+    public void ReadClose_UnsavedScenes_NamesThem()
+    {
+        var result = UnityCli.ReadClose("""{"success":false,"command":"close","data":{"project":"/game","pid":66298,"closed":false,"method":"none","reason":"unsaved_changes","unsaved":["Assets/A.unity","Assets/B.unity"]},"errors":[{"code":"PROJECTS_CLOSE_UNSAVED_CHANGES","message":"The editor has unsaved changes."}],"warnings":[]}""");
+
+        Assert.Equal(EngineStatus.Question, result.Status);
+        Assert.Equal("Assets/A.unity\nAssets/B.unity", result.Details);
+        Assert.Equal(["save", "discard"], result.Choices.Select(choice => choice.Value));
+    }
+
+    [Fact]
+    public void ReadClose_Failed_OffersToForceIt()
+    {
+        var result = UnityCli.ReadClose("""{"success":false,"command":"close","data":null,"errors":[{"code":"X","message":"The editor did not exit."}],"warnings":[]}""");
+
+        Assert.Equal(EngineStatus.Question, result.Status);
+        Assert.StartsWith("The editor did not exit.", result.Details);
+        Assert.Equal([string.Empty, "discard"], result.Choices.Select(choice => choice.Value));
+    }
+
+    [Theory]
+    [InlineData("\"\"\n", "")]
+    [InlineData("\"Assets/A.unity\\nAssets/B.prefab\"\n<claude-code-hint />\n", "Assets/A.unity\nAssets/B.prefab")]
+    [InlineData("null\n", null)]
+    [InlineData("\n", null)]
+    [InlineData("", null)]
+    public void ReadUnsaved_Answer_NamesFilesOrIsNullWhenBusy(string output, string? expected)
+    {
+        Assert.Equal(expected, UnityCli.ReadUnsaved(output));
+    }
+
+    [Theory]
+    [InlineData("""{"success":false,"command":"close","data":{"project":"/game","closed":false,"reason":"unsaved_unverified"},"errors":[{"code":"X","message":"Couldn't check the editor."}]}""", true)]
+    [InlineData("""{"success":false,"command":"close","data":{"project":"/game","closed":false,"reason":"unsaved_changes"},"errors":[]}""", false)]
+    [InlineData("""{"success":false,"data":null,"errors":[]}""", false)]
+    [InlineData("", false)]
+    public void IsBusy_CloseAnswer_IsRecognised(string output, bool expected)
+    {
+        Assert.Equal(expected, UnityCli.IsBusy(output));
+    }
+
+    [Fact]
+    public void ReadDialog_NothingWrong_IsNull()
+    {
+        Assert.Null(UnityCli.ReadDialog(["Assets/A.cs(1,1): warning CS0168: unused", ObsoleteWarning]));
+    }
+
+    [Fact]
+    public void ReadDialog_CompileErrors_OffersTheAgentAndNamesEachOnce()
+    {
+        var result = UnityCli.ReadDialog([CompileError, CompileError, UpdaterMark]);
+
+        Assert.Equal(EngineStatus.Question, result?.Status);
+        Assert.Equal(CompileError, result?.Details);
+        Assert.Equal(EngineChoiceKind.AskAgent, result?.Choices[0].Kind);
+        Assert.Contains(CompileError, result?.Choices[0].Value);
+    }
+
+    [Fact]
+    public void ReadDialog_OldApi_AsksBeforeAnyFileChanges()
+    {
+        var result = UnityCli.ReadDialog([ObsoleteWarning, UpdaterMark]);
+
+        Assert.Equal(EngineStatus.Question, result?.Status);
+        Assert.Equal(ObsoleteWarning, result?.Details);
+        Assert.Equal([EngineChoiceKind.AskAgent, EngineChoiceKind.Answer], result?.Choices.Select(choice => choice.Kind));
+    }
+
+    [Fact]
+    public void ReadOpenDialog_Dialog_OffersItsButtons()
+    {
+        var result = UnityCli.ReadOpenDialog("""{"id":"A1","texts":["Script Updating Consent","Update them?"],"buttons":["Yes","No"]}""");
+
+        Assert.Equal("Unity asks: Script Updating Consent", result?.Text);
+        Assert.Equal("Update them?", result?.Details);
+        Assert.Equal(["Yes", "No"], result?.Choices.Select(choice => choice.Label));
+        Assert.Equal(["A1 0", "A1 1"], result?.Choices.Select(choice => choice.Value));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("broken")]
+    [InlineData("[]")]
+    [InlineData("""{"id":"A1","texts":[],"buttons":[]}""")]
+    public void ReadOpenDialog_NotADialog_IsNull(string json)
+    {
+        Assert.Null(UnityCli.ReadOpenDialog(json));
+    }
+
+    [Theory]
+    [InlineData("""{"success":true,"data":{},"errors":[]}""", null)]
+    [InlineData("""{"success":false,"data":{},"errors":[{"code":"X","message":"It broke."}]}""", "It broke.")]
+    [InlineData("", "The unity command gave no answer.")]
+    [InlineData("[]", "The unity command gave no answer.")]
+    public void ReadError_Answer_IsItsMessage(string output, string? expected)
+    {
+        Assert.Equal(expected, UnityCli.ReadError(output));
+    }
+
+    [Theory]
+    [InlineData(Editor, "/game", true, true)]
+    [InlineData(Editor, "/ga", true, false)]
+    [InlineData(Editor, "/game-2", true, false)]
+    [InlineData(UsersEditor, "/game", true, false)]
+    [InlineData(UsersEditor, "/game", false, true)]
+    [InlineData(Worker, "/game", false, false)]
+    public void IsEditor_Process_IsRecognised(string arguments, string directory, bool isHidden, bool expected)
+    {
+        Assert.Equal(expected, UnityCli.IsEditor(arguments, directory, isHidden));
+    }
+
+    [Theory]
+    [InlineData("""{"dependencies":{"com.grovegames.canopy":"0.1.0"}}""", true)]
+    [InlineData("""{"dependencies":{}}""", false)]
+    [InlineData("broken", false)]
+    public void HasPackage_Manifest_IsRead(string manifest, bool expected)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "Packages"));
+        File.WriteAllText(Path.Combine(_root, "Packages", "manifest.json"), manifest);
+
+        Assert.Equal(expected, UnityCli.HasPackage(_root));
+    }
+
+    [Fact]
+    public void SetBackupsAside_AfterACrash_KeepsTheScenesElsewhere()
+    {
+        var backups = Directory.CreateDirectory(Path.Combine(_root, "Temp", "__Backupscenes")).FullName;
+        File.WriteAllText(Path.Combine(backups, "0.backup"), "scene");
+        var destination = Path.Combine(_root, "recovered");
+
+        UnityCli.SetBackupsAside(_root, destination);
+
+        Assert.False(Directory.Exists(backups));
+        Assert.Equal("scene", File.ReadAllText(Path.Combine(destination, "0.backup")));
+    }
+
+    [Fact]
+    public void GetInstructions_Project_NamesItsPathAndLog()
+    {
+        var instructions = new UnityCli(_root, TimeProvider.System).GetInstructions("/game");
+
+        Assert.Contains("--project-path \"/game\"", instructions);
+        Assert.Contains("engine.log", instructions);
+        Assert.DoesNotContain("PROJECT", instructions);
+        Assert.DoesNotContain("LOG", instructions);
+    }
+}

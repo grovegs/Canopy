@@ -1,0 +1,36 @@
+# Canopy
+
+A native desktop app for developing a game: the running game on the left, a chat with your AI agent on the right.
+
+- **Live game view:** the engine's picture through a shared GPU texture, with clicks going back into the game. The engine's editor stays hidden.
+- **Agent chat:** sign in to Claude and ask for changes. No logs, only the conversation and what needs your permission. More CLI agents will follow.
+- **Tabs:** each tab has its own project, agent and engine. Work on several games at once, or twice on the same one in separate git worktrees.
+- **No engine buttons:** Canopy opens and closes the engine with its tab, and the agent runs, stops and recompiles the game.
+- **Mobile:** the same interface, connected to the desktop app.
+
+Unity comes first, GroveEngine second. Built with .NET and [Avalonia](https://avaloniaui.net).
+
+> Status: early. The desktop app has a working chat with Claude and shows a running Unity game on macOS. See [docs/design.md](docs/design.md).
+
+## Run
+
+```bash
+dotnet run --project src/GroveGames.Canopy.Desktop -- /path/to/project
+```
+
+`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT.
+
+## Repository
+
+| Path                                 | What                                                |
+| ------------------------------------ | --------------------------------------------------- |
+| `docs/design.md`                     | Design document                                     |
+| `src/GroveGames.Canopy.Host`         | Agents and the game link, without any UI            |
+| `src/GroveGames.Canopy.Desktop`      | The desktop app                                     |
+| `src/GroveGames.Canopy.Unity`        | Unity package `com.grovegames.canopy`               |
+| `spikes/terminal`, `spikes/gameview` | Throwaway experiments and their results             |
+| `archive/`                           | The earlier phone PWA direction, for reference only |
+
+## License
+
+MIT © Grove Games

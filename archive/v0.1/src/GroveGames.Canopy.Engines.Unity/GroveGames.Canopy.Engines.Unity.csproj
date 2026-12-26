@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>GroveGames.Canopy.Engines.Unity</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GroveGames.Canopy\GroveGames.Canopy.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#111214">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Remote Dev</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-layout="split">
+  <header class="bar">
+    <span id="status" class="dot" title="Disconnected"></span>
+    <span class="title">Remote Dev</span>
+    <div id="actions" class="actions"></div>
+    <button id="layout" class="icon-btn" type="button" aria-label="Change layout">⇵</button>
+  </header>
+
+  <section id="game" class="game">
+    <iframe id="gameFrame" title="Game View" allow="autoplay; fullscreen; gamepad" referrerpolicy="same-origin"></iframe>
+    <button id="reloadGame" class="game-reload" type="button" aria-label="Reconnect Game View">↻</button>
+  </section>
+
+  <main id="log" class="log" aria-live="polite"></main>
+
+  <form id="composer" class="composer" autocomplete="off">
+    <textarea id="input" rows="1" placeholder="Ask Claude…" enterkeyhint="send"></textarea>
+    <button id="send" class="primary" type="submit">Send</button>
+    <button id="interrupt" class="danger" type="button" hidden>Stop</button>
+  </form>
+
+  <script src="app.js"></script>
+</body>
+</html>

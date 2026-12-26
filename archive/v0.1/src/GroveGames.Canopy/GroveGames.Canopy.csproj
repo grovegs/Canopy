@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>GroveGames.Canopy</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Host-neutral Microsoft.Extensions packages only: no ASP.NET Core, no providers.
+    On net11.0 the Configuration/DependencyInjection/Logging abstractions and Options come with
+    the shared framework (NU1510 rejects explicit references), so only the binder is listed.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="$(MicrosoftExtensionsVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GroveGames.Canopy.Tests" />
+  </ItemGroup>
+</Project>

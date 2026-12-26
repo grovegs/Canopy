@@ -1,0 +1,13 @@
+{
+  "name": "Remote Dev",
+  "short_name": "Remote Dev",
+  "start_url": "/relay/",
+  "scope": "/relay/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

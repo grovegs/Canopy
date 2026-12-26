@@ -1,0 +1,337 @@
+# Canopy — Design Document
+
+|                  |                                                   |
+| ---------------- | ------------------------------------------------- |
+| **Product**      | Canopy, by Grove Games                            |
+| **Repository**   | `grovegs/Canopy`                                  |
+| **Status**       | Draft v0.2. N0, N1 (Claude only), N2 and N2b done |
+| **Author**       | Onur Tanrıkulu                                    |
+| **Last updated** | 2026-12-26                                        |
+| **Replaces**     | [v0.1, the phone PWA](archive/design-v0.1-pwa.md) |
+
+> A native desktop app for developing a game: the running game on the left, a chat with an AI agent on the right. The agent is a CLI the user already has, such as Claude. The mobile app is the same interface, connected to the desktop.
+
+Text marked **(proposed)** is a suggestion that has not been decided or tested.
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+
+1. **One window, with tabs.** Each tab is a project with its own agent, engine and live game, side by side with the chat. Tabs work in parallel, also on the same project. The engine's own editor stays out of sight.
+2. **A chat, not a terminal.** The user signs in to a CLI agent and talks to it. Canopy shows the conversation and what needs an answer, never logs.
+3. **A live game view.** 60 FPS, under 100 ms from tap to response, and at most 2 ms added to the engine's frame.
+4. **Mobile is a remote view of the desktop.** It connects to Canopy, never to the engine.
+5. **Any engine.** Canopy shows whatever connects and speaks its frame protocol. Unity first, GroveEngine (.NET) second.
+6. **Secure by default.** No remote access without authentication: whoever controls the agent controls the machine.
+
+### Non-goals
+
+- **Controlling the game.** No Play, Stop or Recompile buttons. Canopy opens a tab's engine and closes it with the tab. The agent does everything in between, through the engine's own CLI.
+- IDE features: code editor, file tree, inspector.
+- A general remote desktop.
+- Multi-user collaboration.
+- Loading third-party plugins at runtime.
+- A paid UI framework. Only the free, MIT-licensed Avalonia packages.
+
+---
+
+## 2. User experience
+
+```
+┌ Game ✕ │ Game-2 ✕ │ + ───────────────────────┐
+├───────────────────────────┬──────────────────┐
+│                           │   make the jump  │
+│       LIVE GAME VIEW      │      20% higher  │
+│   clicks go to the game   │ Done, try it.    │
+│                           │ [ message…     ] │
+└───────────────────────────┴──────────────────┘
+```
+
+**Tabs.** A new tab asks for a project. Once the agent is signed in, the engine opens out of sight. Closing the tab or quitting Canopy asks once whether to go on, and this is the only point to turn back. After that the engine always closes, and the tab only asks about what stands in the way, such as unsaved changes. Quitting keeps the tabs for next time. A restored tab starts only when it is first looked at, so five tabs do not start five engines. A tab shows the icon of its game and the topic of its conversation: the first line the user wrote, or the name they gave it with a double-click. Before that it shows the name of the project. A game without an icon gets a drawing of its engine. The tooltip has the project, the engine, the branch and the folder. A dot on a tab shows that its agent works, an orange one that it waits for an answer.
+
+**History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
+
+Mobile shows the same two panes, one at a time or stacked.
+
+**Acceptance scenario:** open Canopy, ask the agent for a gameplay change and to run the game, and try the change in the game view, without seeing the Unity Editor. Then do the same from a phone.
+
+---
+
+## 3. Architecture
+
+```
+┌──────────────── Canopy.Desktop (one process) ─────────────────┐
+│  App (Avalonia UI)                                            │
+│    GameView ◄── shared GPU texture        ChatPane            │
+│        │ pointer                              ▲ │ events      │
+│  ──────┼──────────────────────────────────────┼─┼──────────── │
+│  Host  ▼                                      │ ▼             │
+│    game link        session, auth, publisher    agent session │
+└────────┬────────────────────┬────────────────────────┬────────┘
+         │ local socket       │ WebSocket              │ JSON lines
+         │ + GPU texture      │ (chat, input,          ▼
+         ▼                    ▼  JPEG / H.264)      claude, codex,
+   Unity Editor (hidden)   Canopy.iOS / .Android    any CLI
+   + Canopy.Unity
+```
+
+- The **Host** is a library inside the desktop app, not a separate executable.
+- The desktop shows the game through a **shared texture**. Pixels never pass through the CPU or a video codec.
+- Mobile receives **encoded video** from the Host, because a GPU texture can't leave the machine.
+- The agent is a **process that speaks JSON lines**. Host turns them into a few `AgentEvent`s, and desktop and mobile show the same events.
+
+---
+
+## 4. Projects
+
+```
+src/
+├── GroveGames.Canopy.Host       net11.0       agents, game link, publishing, auth
+├── GroveGames.Canopy.Desktop    net11.0       Avalonia UI and the app itself
+└── GroveGames.Canopy.Unity      UPM package   frame sharing, input
+tests/                                         one test project per source project
+sandbox/                                       UnityApplication and DotnetBenchmark, when needed
+spikes/, archive/                              never referenced from src/
+```
+
+A project exists only when something forces a boundary. One more group is planned, and is split off when its reason arrives:
+
+| Project                               | Reason                                                                | When |
+| ------------------------------------- | --------------------------------------------------------------------- | ---- |
+| `GroveGames.Canopy.App`, iOS, Android | Mobile needs the UI without Host, whose agent process can't run there | N4   |
+
+There is no Protocol project. A Unity package cannot reference a `net11.0` project, and what the two sides share is one 24-byte struct, so each side declares it. A test on the Host side checks the size.
+
+The same holds for abstractions: an interface needs a second implementation, or a test that can't use the real thing. `IAgent` has both: ACP agents are next, and tests can't sign in to a real one. `IEngine` has both too: GroveEngine is next, and tests can't open a real Editor.
+
+Dependency rules:
+
+- **Host never references Avalonia.** The separate project enforces it.
+- Each project sets its own target framework. `Directory.Build.props` holds only what all of them share.
+
+---
+
+## 5. Engines
+
+Canopy knows an engine in two places:
+
+- **`IEngine`** in Host recognises a project folder, opens the engine, tells when it is gone, closes it, and gives the agent its instructions. `UnityCli` is the first.
+- **An engine package** in the project connects to Canopy when a game starts running and speaks the protocol of §6.
+
+Everything else, tabs, worktrees, history and the game view, knows no engine by name. Canopy opens and closes an engine itself instead of asking the agent, because that must also work when the agent is busy, signed out or gone, and costs no tokens.
+
+**Whose engine it is.** Canopy closes only engines it opened. It recognises them by the `-canopyHidden` argument in the list of running programs, so it also finds one that an earlier Canopy left behind. An Editor the user opened is used as it is and never closed.
+
+**Crashes.** When an engine is gone without Canopy closing it, Canopy opens it again. After three exits within a minute of opening it stops and offers "Try again".
+
+**Questions.** An engine never shows a dialog in Canopy. Whatever it needs to ask comes back from `OpenAsync`, `WaitAsync` (while it is open) or `CloseAsync` as an `EngineResult` with a question, details and choices, and the tab shows it the same way for every engine. The first choice is the recommended one. A choice does one of two things:
+
+| Choice     | What happens                                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Answer`   | The choice's value, which only the engine understands, goes back to it: with the same call again, or with `AnswerAsync` while it is open |
+| `AskAgent` | The value goes to the agent as a message, and the engine opens when the agent is done                                                    |
+
+A question can follow another one. While one waits, the tab has the orange dot. An engine asks before anything that changes or discards the user's files. No choice leaves an engine running when it should close: Canopy opened it, so Canopy closes it.
+
+**Icons.** `FindGameIcon` returns the image the user chose for the game. For Unity that is the default icon in `ProjectSettings.asset`, else one of a platform, found by its GUID among the PNG and JPEG files in `Assets`.
+
+**Instructions.** The agent gets them with `--append-system-prompt` for each session, from `Engines/Unity/instructions.md`. Nothing is copied into the project.
+
+### Two tabs on one project
+
+An engine cannot open a folder twice, and two agents would overwrite each other. So the second tab gets a git worktree that Canopy manages, for every engine alike:
+
+- It lives in `~/.canopy/worktrees/<project>-<n>`, on the branch `canopy/<project>-<n>`, from the last commit.
+- When its tab closes, Canopy removes it only if it has no changes, no new files and no commits that exist nowhere else. Ignored files, such as `Library`, go with it. Otherwise it stays, with its branch, in the list of recent projects.
+- Merging is up to the user or the agent.
+- Without git there is no second tab. Packages referenced by a relative path outside the repository, submodules and ignored settings files are missing in the copy.
+
+### What is on disk
+
+In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
+
+### 5.1 Running Unity out of sight
+
+Tested on Unity 6000.3.26f1 and 6000.7.0f1. The package hides the Editor when it is started with `-canopyHidden`:
+
+| Way to start                                       | Result                                                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `unity open --batchmode`                           | No window, but no camera renders and there is no end of frame, so there is **no real game picture**. Good for testing the plugin |
+| Normal Editor with its windows hidden (**chosen**) | The Game view renders normally, including overlay UI. Play mode starts in about 6 s; the splash shows for about 0.2 s            |
+
+The hidden Editor needs:
+
+- Windows kept open but fully transparent and click-through, and no Dock icon (accessory policy).
+- An App Nap exemption (`NSActivityLatencyCritical`), or macOS throttles an app nobody sees.
+- **A clean exit:** leave Play mode, then quit.
+- **No dialogs**, because nobody could see them. What matters becomes a question in the tab (§5):
+
+| Dialog                             | What Canopy does (tested on 6000.7.0f1)                                                                                                                                                                                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scene backups found, after a crash | Moves `Temp/__Backupscenes` to `recovered/` before opening. Nothing is lost, and Unity does not ask                                                                                                                                                                                     |
+| Unity Bug Reporter                 | Sets `UNITY_DONOTSTARTBUGREPORTER=1`, which is not documented                                                                                                                                                                                                                           |
+| Enter Safe Mode?                   | **Question:** let the agent fix the errors, or try again. No option skips the dialog (`-ignoreCompilerErrors` has no effect) and Safe Mode takes no commands, so Canopy reads the errors from the log and ends the waiting Editor                                                       |
+| API update                         | **Question:** let the agent update the scripts, or open without updating. Recognised by `[API Updater] Updated Files:` in the log. Unity has changed nothing at that point, and does not ask again until scripts change                                                                 |
+| Project made with another version  | No dialog: the `unity` command refuses when that version is not installed, and the tab shows its message. Canopy never opens a project with another version by itself                                                                                                                   |
+| Unsaved changes, when closing      | **Question:** save and close, or close without saving. Canopy asks the Editor itself, because `unity close --if-saved` only looks at scenes and not at a prefab that is being edited. `unity close` never saves, so Canopy does; a scene without a name becomes `Assets/Untitled.unity` |
+| Unity does not close               | **Question:** try again, or force it to close                                                                                                                                                                                                                                           |
+
+**Dialogs while the Editor is open.** Unity also asks later, for example when the agent writes a script with an old API. The Editor then stands still, and the `unity` command reports the dialog but cannot answer it. So the package's native plugin looks for an alert twice a second. It writes the texts and buttons to `dialog.json` in the project's `~/.canopy` folder, the tab shows them, and the plugin presses the button named in `dialog-answer`. This works on macOS alerts of any Editor version, without Unity's own `EditorDialogEvents` (6000.7 and later). Closing the tab asks the same question first, because the Editor cannot close before it is answered. Not covered: dialogs Unity draws itself, file pickers, and dialogs before the package is loaded other than the ones above (Q2).
+
+macOS itself asks once whether Canopy may use the folder a project is in. Until the user answers, the engine does not start.
+
+Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready` and `unity close --if-saved`. The agent uses `unity recompile` and `unity command editor.playmode start` and `stop`. They need `com.unity.pipeline`, which the Canopy package depends on.
+
+---
+
+## 6. Game view on the desktop
+
+### macOS
+
+1. At end of frame, `ScreenCapture.CaptureScreenshotIntoRenderTexture` captures the Game view, including overlay UI.
+2. A native plugin submits Unity's command buffer, then copies the capture into one of three IOSurfaces on the same queue. Encoding into Unity's own buffer crashes the Editor when an encoder is open.
+3. When the GPU is done, the plugin sends "frame ready" over a Unix socket.
+4. The app shows the surface with Avalonia's `CompositionDrawingSurface` and returns the slot. If no slot is free, the frame is skipped and Unity never waits.
+
+The surfaces cross the process boundary as **Mach ports**. `kIOSurfaceIsGlobal` lookup by id fails on macOS 15 and would have let any local process read the game.
+
+Details that matter to anyone writing an engine package:
+
+- **Socket:** each tab listens on `~/.canopy/projects/<key>/game.sock`, in a directory only the user can open, and takes surfaces on the Mach service `gs.grove.canopy.surfaces.<key>`. The game connects, and may come before or after Canopy. A tab serves one game at a time.
+- **Handshake:** Canopy first drops surfaces left by an earlier game, then sends `Welcome`. Only then may the game send its surfaces.
+- **Messages:** 24 bytes each, in both directions: a kind, three `uint` and two `float`. A new size means three new surfaces.
+- **Hidden tabs:** Canopy keeps the frames it gets, so the game runs out of free surfaces and stops copying. It keeps running.
+- **Input:** pointer positions are 0 to 1 from the top left. Keys are USB HID usages, which describe the physical key and belong to no engine.
+
+In Unity, input goes into a virtual Input System mouse and keyboard before the input update, so the same frame sees it. Positions are mapped with the captured frame's size, not `Screen.width`, which is wrong at that point in the Editor. While Canopy is connected, the package turns vertical sync off and limits the game to 60 FPS unless it sets its own limit. The Game view ignores vertical sync and would otherwise render hundreds of frames a second.
+
+Not covered: the old Input Manager, games that read only touches, and typing into text fields.
+
+### Windows (not tested)
+
+The same design with a D3D11 shared handle and a keyed mutex, which Avalonia also imports.
+
+---
+
+## 7. Agent chat
+
+`IAgent` checks the sign-in, signs in and starts a session. `IAgentSession` takes messages and answers, and gives a bounded stream of `AgentEvent`s: text, the current activity, a permission request, the end of a turn.
+
+**What the user sees:** their messages, the agent's replies, one line for what it is doing now, and a card when it needs permission. Tool output, costs and session details stay hidden. A permission card shows everything it approves: the whole command, or the file with its new content.
+
+### Claude
+
+Canopy starts the `claude` program the user installed, unmodified. Verified on 2.1.358 by driving the real CLI against a local mock API:
+
+- `auth status` prints JSON with `loggedIn`. A broken installation prints plain text, and counts as not installed.
+- `auth login --claudeai` or `--console` works without a terminal. The CLI opens the browser and keeps the credentials, so **Canopy never sees them**.
+- `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` is the chat. `--permission-prompt-tool stdio`, which `--help` does not explain, sends each permission request as a `can_use_tool` control request and waits for the answer.
+- `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
+- A signed-out session answers with `error: authentication_failed`, which leads back to the sign-in screen.
+- `AskUserQuestion` is turned off, so the agent asks in plain text.
+- The user's own permission settings apply. Canopy never skips permissions.
+
+An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
+
+**Terms:** Anthropic lets an end user sign in to the unmodified CLI with their own account, but does not let third-party products offer claude.ai login without approval. Its pages do not say which one an app like Canopy is, so this needs an answer before Canopy is given to others (Q9).
+
+### Other agents (N1b)
+
+The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest with one client: JSON-RPC over stdio, with sign-in methods, streamed text and permission requests. Gemini CLI, Copilot CLI and OpenCode speak it themselves; Codex needs an adapter. Not built yet, because none is installed here to check against.
+
+---
+
+## 8. Mobile
+
+- Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
+- Video: **JPEG first**, because it is simple and needs no codec work. Then **H.264** with the platform encoder and decoder.
+- A slow client gets fewer frames. It never slows the desktop or the engine.
+- Chat events are never dropped. A client that falls behind is disconnected and catches up on reconnect, so the Host will keep the conversation.
+
+---
+
+## 9. Security
+
+- The Host listens on nothing until the user turns on remote access.
+- Every remote connection is authenticated before any message is handled. There is no anonymous mode, not even on the local network.
+- **(proposed)** Pairing with a QR code shown on the desktop: it carries the address, the Host's certificate fingerprint and a one-time code. Each device then has its own key, which the desktop can revoke.
+- **(proposed)** From outside the home network, a VPN such as Tailscale or a tunnel carries the same authenticated connection.
+- The local engine socket is readable by the current user only.
+
+---
+
+## 10. Spike results
+
+Apple M2 Pro, macOS 15.4, Avalonia 12.2.2, .NET 11.
+
+| Spike                                                   | Criterion                                              | Result                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| [1. Terminal](../spikes/terminal/README.md)             | Colors, shortcuts, paste, Turkish, resize, long output | Pass                                                               |
+| [2. Game view](../spikes/gameview/README.md), 1920×1080 | 60 FPS                                                 | Pass: 60.0 FPS                                                     |
+|                                                         | Tap to response under 100 ms                           | Pass: median 18–20 ms, worst 30 ms, plus up to one display refresh |
+|                                                         | At most 2 ms per Unity frame                           | Pass: +0.08 ms on average                                          |
+|                                                         | With the terminal flooding                             | 60.2 FPS                                                           |
+
+N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
+
+| Measured                                      | Result                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| Frames received and shown                     | 59.6 FPS, longest gap 20 ms                                             |
+| Pointer press to the frame that shows it      | Median 12.7 ms, worst 28 ms, plus up to one display refresh             |
+| Cost per Unity frame, uncapped (one run)      | 1.465 ms to 1.484 ms on average; about a quarter of the frames are sent |
+| Color of a (255, 100, 40) swatch              | (255, 99, 38)                                                           |
+| Five size changes, late start, stop and close | Pass                                                                    |
+
+The app allocates about 4 KB for each shown frame, most likely in Avalonia's composition update. `GameLink` itself allocates nothing when sending.
+
+---
+
+## 11. Milestones (proposed)
+
+| #   | Milestone      | Done when                                                                                                                                                                                           |
+| --- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N0  | Restructure    | **Done.** Host and Desktop build and test green, in the style of `CLAUDE.md`                                                                                                                        |
+| N1  | Agent chat     | **Done for Claude.** Sign-in, chat, permissions and stop work with the real CLI against a mock API. A real account is not tried yet                                                                 |
+| N1b | More agents    | An ACP client works with at least one other CLI, chosen on the start screen                                                                                                                         |
+| N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input      |
+| N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart |
+| N3  | Remote         | Authenticated WebSocket; a second desktop app acts as the remote client; JPEG video                                                                                                                 |
+| N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                        |
+| N5  | H.264, Windows | Hardware video on mobile; D3D11 game view                                                                                                                                                           |
+| N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                   |
+
+---
+
+## 12. Decisions
+
+| Decision           | Chosen                                                                   | Instead of                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Product            | Native .NET desktop app, mobile as remote                                | Phone PWA (v0.1)                                                                                                               |
+| UI                 | Avalonia 12, free packages                                               | MAUI, a web view                                                                                                               |
+| Agent              | A chat over the CLI's JSON protocol, behind `IAgent`                     | A terminal (built, then replaced on 2026-12-26): shows logs and needs terminal habits. It is in `archive/terminal`             |
+| Engine dialogs     | One question type for every engine, shown in the tab                     | A flag or screen per dialog: the UI would have to know Unity. Accepting for the user: rewrites their files                     |
+| Engine control     | Canopy opens and closes the engine with the tab; the agent does the rest | Leaving it all to the agent: closing must work without one. Play and Recompile buttons: a second way to do what the agent does |
+| Same project twice | A git worktree managed by Canopy                                         | Two engines on one folder: not possible. A plain copy: no way back into the project                                            |
+| Game per tab       | One socket per project folder                                            | One socket and a router: more code and a new message                                                                           |
+| Host               | Library inside the desktop app                                           | Separate relay executable                                                                                                      |
+| Desktop picture    | Shared GPU texture                                                       | Unity Render Streaming: encodes video to show it on the same machine, and needs a Node sidecar                                 |
+| Surface transfer   | Mach ports                                                               | Global IOSurface ids: fail on macOS 15, and any process could read them                                                        |
+| Editor             | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                           |
+| Messages           | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Look again for remote messages (N3)            |
+| Projects           | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                             |
+
+---
+
+## 13. Open questions
+
+| #   | Question                                                                                                                                                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                  |
+| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total.                                                                                                                                                                                          |
+| Q5  | Should the game view follow the pane's size, or keep a chosen device resolution?                                                                                                                                                                                                                       |
+| Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
+| Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                               |
+| Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                     |
+| Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                             |
