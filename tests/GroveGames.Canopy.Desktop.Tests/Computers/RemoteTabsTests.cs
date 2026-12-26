@@ -378,16 +378,33 @@ public sealed class RemoteTabsTests
         window.UpdateLayout();
     }
 
+    private static Button FindMenuItem(Window window, string label)
+    {
+        var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
+
+        // It shows how things are when it opens.
+        menu.Close();
+        menu.Flyout!.ShowAt(menu);
+        return ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Single(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label));
+    }
+
+    private static void ClickMenuItem(Window window, string label)
+    {
+        FindMenuItem(window, label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
     private static bool HasSize(Window window, string size)
     {
-        return window.GetLogicalDescendants().OfType<Button>().Any(button => button.IsShown() && AutomationProperties.GetName(button) == "Settings" && ToolTip.GetTip(button) is string tip && tip.EndsWith(size, StringComparison.Ordinal));
+        var isChosen = FindMenuItem(window, "Game size").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size);
+        window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown()).Close();
+        return isChosen;
     }
 
     private static GameSizeMenu OpenSizes(Window window)
     {
-        var button = window.GetLogicalDescendants().OfType<Button>().Single(button => button.IsShown() && AutomationProperties.GetName(button) == "Settings");
-        button.Flyout!.ShowAt(button);
-        return (GameSizeMenu)((Flyout)button.Flyout).Content!;
+        ClickMenuItem(window, "Game size");
+        var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
+        return ((Control)((Flyout)menu.Flyout!).Content!).GetLogicalDescendants().OfType<GameSizeMenu>().Single();
     }
 
     private static TextBlock? FindSize(GameSizeMenu menu, string label)
@@ -459,15 +476,15 @@ public sealed class RemoteTabsTests
             Assert.Equal("p1 Deny", agent.Session.Calls[^1]);
 
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            await WaitForAsync(() => FindButton(notebook, "New chat") is { IsEnabled: true });
+            await WaitForAsync(() => FindMenuItem(notebook, "New chat").IsEnabled);
             Send(mac, "and lower");
             await WaitForAsync(() => IsShown(notebook, "and lower"));
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            await WaitForAsync(() => FindButton(notebook, "New chat") is { IsEnabled: true });
+            await WaitForAsync(() => FindMenuItem(notebook, "New chat").IsEnabled);
 
-            Click(notebook, "New chat");
-            await WaitForAsync(() => !IsShown(mac, "jump higher") && !IsShown(notebook, "and lower") && FindButton(notebook, "History") is not null);
-            Click(notebook, "History");
+            ClickMenuItem(notebook, "New chat");
+            await WaitForAsync(() => !IsShown(mac, "jump higher") && !IsShown(notebook, "and lower") && FindMenuItem(notebook, "History").IsEnabled);
+            ClickMenuItem(notebook, "History");
             await WaitForAsync(() => IsShown(notebook, "jump higher"));
             ClickItem(notebook.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown()), "jump higher");
             await WaitForAsync(() => IsShown(mac, "It jumps higher. ğ") && IsShown(notebook, "and lower"));
@@ -652,6 +669,24 @@ public sealed class RemoteTabsTests
             await WaitForAsync(() => IsShown(notebook, "could not be sent"));
             Assert.Empty(notebook.GetLogicalDescendants().OfType<AttachedFile>());
             Directory.Delete(folder, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Menu_RenameAndClose_ReachTheTab()
+    {
+        return RunAsync(async (mac, _, _, _) =>
+        {
+            await WaitForAsync(() => FindTab(mac) is not null);
+            ClickMenuItem(mac, "Rename");
+            var editor = FindTab(mac)!.GetLogicalDescendants().OfType<TextBox>().Single();
+            Assert.True(editor.IsVisible);
+            editor.Text = "Goblins";
+            editor.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+            await WaitForAsync(() => FindTab(mac)!.View.Workspace.State.Title == "Goblins");
+
+            ClickMenuItem(mac, "Close tab");
+            await WaitForAsync(() => IsShown(mac, "Close Goblins?"));
         });
     }
 }

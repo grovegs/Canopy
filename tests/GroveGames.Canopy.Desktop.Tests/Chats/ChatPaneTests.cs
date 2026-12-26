@@ -150,6 +150,21 @@ public sealed class ChatPaneTests
         FindButton(window, label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     }
 
+    private static Button FindMenuItem(Window window, string label)
+    {
+        var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
+
+        // It shows how things are when it opens.
+        menu.Close();
+        menu.Flyout!.ShowAt(menu);
+        return ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Single(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label));
+    }
+
+    private static void ClickMenuItem(Window window, string label)
+    {
+        FindMenuItem(window, label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
     private static async Task DropAsync(Window window, string path)
     {
         var item = new DataTransferItem();
@@ -312,7 +327,7 @@ public sealed class ChatPaneTests
 
             await RunAsync(new TestAgent(AgentStatus.Ready), data, (window, agent) =>
             {
-                Click(window, "New chat");
+                ClickMenuItem(window, "New chat");
                 Assert.DoesNotContain("jump higher", VisibleText(window));
 
                 Send(window, "fresh");
@@ -322,7 +337,7 @@ public sealed class ChatPaneTests
 
             await RunAsync(new TestAgent(AgentStatus.Ready), data, (window, agent) =>
             {
-                Click(window, "History");
+                ClickMenuItem(window, "History");
                 window.GetLogicalDescendants().OfType<Button>()
                     .Single(b => b.IsShown() && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "jump higher"))
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -339,17 +354,18 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
-    public Task Header_EmptyThenWorking_OffersOnlyWhatMakesSense()
+    public Task Menu_EmptyThenWorking_OffersOnlyWhatMakesSense()
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
         {
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsShown() && (Equals(b.Content, "New chat") || Equals(b.Content, "History")));
+            Assert.False(FindMenuItem(window, "New chat").IsEnabled);
+            Assert.False(FindMenuItem(window, "History").IsEnabled);
 
             Send(window, "go");
-            Assert.False(FindButton(window, "New chat").IsEnabled);
+            Assert.False(FindMenuItem(window, "New chat").IsEnabled);
 
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            await WaitForAsync(() => FindButton(window, "New chat").IsEnabled);
+            await WaitForAsync(() => FindMenuItem(window, "New chat").IsEnabled);
         });
     }
 
