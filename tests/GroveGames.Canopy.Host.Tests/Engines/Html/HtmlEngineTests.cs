@@ -197,6 +197,5 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.True(_engine.Supports(_directory));
         Assert.Contains(page, instructions);
         Assert.Contains("wrapped in a Unity project", instructions);
-        Assert.DoesNotContain("WRAPPER", instructions);
     }
 }

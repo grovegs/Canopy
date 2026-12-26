@@ -40,11 +40,10 @@ public sealed class HtmlEngine : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         using var reader = new StreamReader(typeof(HtmlEngine).Assembly.GetManifestResourceStream("GroveGames.Canopy.Host.Engines.Html.instructions.md")!);
-        return reader.ReadToEnd()
+        var instructions = reader.ReadToEnd()
             .Replace("PAGE", HtmlFiles.FindPage(directory), StringComparison.Ordinal)
-            .Replace("LOG", new Project(directory, _dataDirectory).EngineLogPath, StringComparison.Ordinal)
-            .Replace("WRAPPER", File.Exists(Path.Combine(directory, "index.html")) ? string.Empty : WrapperNote, StringComparison.Ordinal)
-            .TrimEnd();
+            .Replace("LOG", new Project(directory, _dataDirectory).EngineLogPath, StringComparison.Ordinal);
+        return File.Exists(Path.Combine(directory, "index.html")) ? instructions : instructions + WrapperNote;
     }
 
     public string? FindGameIcon(string directory)
