@@ -19,6 +19,18 @@ internal sealed class LinkGameStream : IGameStream, IDisposable, IThreadPoolWork
     private int _isEncoding;
 
     public bool IsRunning => _isRunning;
+    // Empty while no game runs.
+    public GameSize Size
+    {
+        get
+        {
+            lock (_surfacesLock)
+            {
+                return _surfaces is { } surfaces ? new GameSize(surfaces.Width, surfaces.Height) : default;
+            }
+        }
+    }
+
     public bool HasFrame => _frames.HasFrame;
 
     public event Action? RunningChanged;

@@ -494,6 +494,33 @@ public sealed class RemoteTabsTests
     }
 
     [Fact]
+    public Task Size_Chosen_LeavesNoSpaceBetweenTheGameAndTheChat()
+    {
+        return RunAsync(async (mac, notebook, _, _) =>
+        {
+            await SelectTabAsync(notebook);
+            var menu = OpenSizes(mac);
+            ClickItem(menu, "1080 × 1920");
+
+            foreach (var window in (Window[])[mac, notebook])
+            {
+                await WaitForAsync(() => FindButton(window, "1080 × 1920 ▾") is not null);
+                window.UpdateLayout();
+                var game = window.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+                var chat = window.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown());
+                Assert.InRange(game.Bounds.Width - (game.Bounds.Height * 1080 / 1920), -1, 1);
+                Assert.InRange(chat.TranslatePoint(default, window)!.Value.X - game.TranslatePoint(new Point(game.Bounds.Width, 0), window)!.Value.X, 0, 6);
+            }
+
+            // A wide game takes what the chat can spare.
+            ClickItem(OpenSizes(mac), "1920 × 1080");
+            await WaitForAsync(() => FindButton(mac, "1920 × 1080 ▾") is not null);
+            mac.UpdateLayout();
+            Assert.Equal(320, mac.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown()).Bounds.Width, 1.0);
+        });
+    }
+
+    [Fact]
     public Task Tabs_ClosedAndOpenedFromTheOtherComputer_FollowOnBothSides()
     {
         return RunAsync(async (mac, notebook, _, engine) =>

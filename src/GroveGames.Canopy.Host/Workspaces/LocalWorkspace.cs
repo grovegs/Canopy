@@ -27,6 +27,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly LinkGameStream? _linkStream;
     private WorkspaceState? _state;
     private WorkspaceNotice _notice;
+    private GameSize _lastPicture;
     private CancellationTokenSource? _engineSource;
     private Task _engineTask;
     private string _branch;
@@ -53,6 +54,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.HasSaved,
         _chat.Activity,
         _sizes.GetChosen(_project.Key),
+        GetPicture(),
         _chat.Notice,
         _notice,
         _chat.Permission);
@@ -238,6 +240,19 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     IGameStream? IWorkspace.OpenGame()
     {
         return OpenGame();
+    }
+
+    // The last picture stays the answer after the game stops, so the window does not jump between two runs.
+    private GameSize GetPicture()
+    {
+        if (OperatingSystem.IsMacOS() && _linkStream is { Size: { IsEmpty: false } size })
+        {
+            _lastPicture = size;
+            return size;
+        }
+
+        var chosen = _sizes.GetChosen(_project.Key);
+        return chosen.IsEmpty ? _lastPicture : chosen;
     }
 
     private byte[]? ReadIcon()

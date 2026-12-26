@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using GroveGames.Canopy.Desktop.Chats;
 using GroveGames.Canopy.Desktop.Games;
 using GroveGames.Canopy.Host.Games;
@@ -9,12 +10,16 @@ namespace GroveGames.Canopy.Desktop.Workspaces;
 // Shows one tab: its game on the left and its chat on the right.
 public sealed partial class WorkspaceView : UserControl
 {
+    private const double MinGameWidth = 240;
+    private const double MinChatWidth = 320;
+
     private readonly IWorkspace _workspace;
     private readonly IWorkspaces _workspaces;
     private readonly IGameView? _game;
     private readonly GameSizeMenu _sizes;
     private readonly Flyout _sizeFlyout;
     private WorkspaceNotice? _notice;
+    private bool _isFitted;
 
     public IWorkspace Workspace => _workspace;
 
@@ -62,6 +67,41 @@ public sealed partial class WorkspaceView : UserControl
         _game?.SetPaused(true);
     }
 
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        PlaceChat(availableSize);
+        return base.MeasureOverride(availableSize);
+    }
+
+    // The chat starts where the picture ends. A game that follows the window leaves the choice to the user.
+    private void PlaceChat(Size available)
+    {
+        var picture = _workspace.State.Picture;
+        var columns = Columns.ColumnDefinitions;
+
+        if (picture.IsEmpty || !double.IsFinite(available.Width) || !double.IsFinite(available.Height))
+        {
+            if (_isFitted)
+            {
+                _isFitted = false;
+                Splitter.IsEnabled = true;
+                columns[0].Width = new GridLength(3, GridUnitType.Star);
+                columns[2].Width = new GridLength(2, GridUnitType.Star);
+            }
+
+            return;
+        }
+
+        SizeButton.Measure(Size.Infinity);
+        var height = Math.Max(0, available.Height - SizeButton.DesiredSize.Height);
+        var width = Math.Round(height * picture.Width / picture.Height);
+        var most = Math.Max(MinGameWidth, available.Width - Splitter.Width - MinChatWidth);
+        _isFitted = true;
+        Splitter.IsEnabled = false;
+        columns[0].Width = new GridLength(Math.Clamp(width, MinGameWidth, most));
+        columns[2].Width = new GridLength(1, GridUnitType.Star);
+    }
+
     private T AddGame<T>(T game) where T : Control, IGameView
     {
         game.RunningChanged += ShowPanel;
@@ -95,6 +135,7 @@ public sealed partial class WorkspaceView : UserControl
     private void ShowState()
     {
         ShowPanel();
+        InvalidateMeasure();
         SizeButton.Content = $"{GameSizeMenu.Describe(_workspace.State.Size)} ▾";
         var notice = _workspace.State.Engine;
 
