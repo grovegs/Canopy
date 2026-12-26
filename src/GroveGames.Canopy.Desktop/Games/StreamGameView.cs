@@ -143,6 +143,8 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             return;
         }
 
+        // Another device may have given the game a size that does not fit here.
+        var picture = _shown is { } shown ? GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height) : new Rect(Bounds.Size);
         var point = e.GetPosition(this);
         var gameButton = button switch
         {
@@ -150,7 +152,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             MouseButton.Middle => GamePointerButton.Middle,
             _ => GamePointerButton.Left,
         };
-        _stream.SendPointer(phase, gameButton, point.X / Bounds.Width, point.Y / Bounds.Height);
+        _stream.SendPointer(phase, gameButton, (point.X - picture.X) / picture.Width, (point.Y - picture.Y) / picture.Height);
     }
 
     // Frames that come while one is being decoded or shown wait in the stream, where only the newest stays.

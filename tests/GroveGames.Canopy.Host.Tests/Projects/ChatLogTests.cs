@@ -80,7 +80,7 @@ public sealed class ChatLogTests : IDisposable
         Assert.Empty(log.Title);
         var saved = Assert.Single(log.ListSaved());
         Assert.Equal("Jump", saved.Title);
-        log.Open(saved);
+        log.Open(saved.Id);
         log.Load();
         Assert.Equal("Jump", log.Title);
         log.Append(new ChatEntry(ChatEntryKind.Title, string.Empty));
@@ -111,7 +111,8 @@ public sealed class ChatLogTests : IDisposable
         log.Append(new ChatEntry(ChatEntryKind.User, "add a menu"));
         log.SetSession("s2");
 
-        log.Open(Assert.Single(log.ListSaved()));
+        log.Open("../chat");
+        log.Open(Assert.Single(log.ListSaved()).Id);
 
         Assert.Equal("jump higher\nplease", Assert.Single(log.Load()).Text);
         Assert.Equal("s1", log.SessionId);

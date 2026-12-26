@@ -21,9 +21,7 @@ internal sealed class GameView : Control, IGameView
     private readonly GameLink _link;
     private readonly HashSet<ushort> _pressedKeys;
     private readonly Action _show;
-    private readonly Lock _heldLock;
-    private readonly List<int> _held;
-    private bool _isPaused;
+    private volatile bool _isPaused;
     private MetalSharedEvent? _acquired;
     private MetalSharedEvent? _released;
     private ICompositionGpuInterop? _interop;
@@ -51,8 +49,7 @@ internal sealed class GameView : Control, IGameView
         _link = link;
         _pressedKeys = [];
         _show = Show;
-        _heldLock = new Lock();
-        _held = new List<int>(GameLink.SlotCount);
+        _isPaused = true;
         _images = [];
         _pendingSlot = NoSlot;
         ClipToBounds = true;
@@ -62,24 +59,12 @@ internal sealed class GameView : Control, IGameView
         link.Disconnected += OnDisconnected;
     }
 
-    // A game that gets no surface back has none to draw into, so it stops copying frames nobody sees.
     public void SetPaused(bool isPaused)
     {
-        lock (_heldLock)
+        if (_isPaused != isPaused)
         {
             _isPaused = isPaused;
-
-            if (isPaused)
-            {
-                return;
-            }
-
-            foreach (var slot in _held)
-            {
-                _link.Release(slot);
-            }
-
-            _held.Clear();
+            _link.SetWatched(!isPaused);
         }
     }
 
@@ -265,16 +250,12 @@ internal sealed class GameView : Control, IGameView
     private void ForgetFrames()
     {
         Interlocked.Exchange(ref _pendingSlot, NoSlot);
-
-        lock (_heldLock)
-        {
-            _held.Clear();
-        }
     }
 
     private void OnSurfacesReceived(GameSurfaces surfaces)
     {
         ForgetFrames();
+        _link.RetainSurfaces(surfaces);
         Dispatcher.UIThread.Post(async () => await ReplaceSurfacesAsync(surfaces));
     }
 
@@ -287,15 +268,12 @@ internal sealed class GameView : Control, IGameView
     // Only the newest frame matters, so one the UI thread has not taken yet goes back unseen.
     private void OnFrameReady(int slot)
     {
-        lock (_heldLock)
+        if (_isPaused)
         {
-            if (_isPaused)
-            {
-                _held.Add(slot);
-                return;
-            }
+            return;
         }
 
+        _link.Retain(slot);
         var stale = Interlocked.Exchange(ref _pendingSlot, slot);
 
         if (stale != NoSlot)

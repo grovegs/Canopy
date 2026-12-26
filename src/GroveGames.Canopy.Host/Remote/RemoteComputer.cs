@@ -12,6 +12,7 @@ public sealed class RemoteComputer : IAsyncDisposable
     private readonly RemotePeersFile _file;
     private readonly TimeProvider _timeProvider;
     private readonly CancellationTokenSource _disposeSource;
+    private readonly RemoteWorkspaces _workspaces;
     private volatile RemotePeer _peer;
     private volatile RemoteComputerStatus _status;
     private Task _task;
@@ -20,11 +21,12 @@ public sealed class RemoteComputer : IAsyncDisposable
     public string Fingerprint => _peer.Fingerprint;
     public string Name => _peer.Name;
     public RemoteComputerStatus Status => _status;
+    public RemoteWorkspaces Workspaces => _workspaces;
 
     // Comes from any thread.
     public event Action? Changed;
 
-    internal RemoteComputer(RemotePeer peer, RemoteClient client, RemotePeersFile file, TimeProvider timeProvider)
+    internal RemoteComputer(RemotePeer peer, RemoteClient client, RemotePeersFile file, SynchronizationContext context, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(peer);
         ArgumentNullException.ThrowIfNull(client);
@@ -36,6 +38,7 @@ public sealed class RemoteComputer : IAsyncDisposable
         _file = file;
         _timeProvider = timeProvider;
         _disposeSource = new CancellationTokenSource();
+        _workspaces = new RemoteWorkspaces(context);
         _status = RemoteComputerStatus.Connecting;
         _task = Task.CompletedTask;
     }
@@ -91,7 +94,8 @@ public sealed class RemoteComputer : IAsyncDisposable
 
                 delay = s_firstDelay;
                 SetStatus(RemoteComputerStatus.Connected);
-                await ReadAsync(connection, cancellationToken).ConfigureAwait(false);
+                await _workspaces.RunAsync(connection, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 connection = null;
                 SetStatus(RemoteComputerStatus.Connecting);
             }
@@ -100,18 +104,6 @@ public sealed class RemoteComputer : IAsyncDisposable
         {
             // Canopy is closing, or the user removed the computer.
         }
-    }
-
-    private static async Task ReadAsync(RemoteConnection connection, CancellationToken cancellationToken)
-    {
-        await using (connection)
-        {
-            while (!(await connection.ReceiveAsync(cancellationToken).ConfigureAwait(false)).IsEmpty)
-            {
-            }
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private void Remember(string name, ImmutableArray<string> addresses)

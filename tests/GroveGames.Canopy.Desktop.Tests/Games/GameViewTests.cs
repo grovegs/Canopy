@@ -34,6 +34,10 @@ public sealed class GameViewTests
             return timeout > TimeSpan.Zero;
         }
 
+        public void Retain(nint handle)
+        {
+        }
+
         public void Release(nint handle)
         {
             Interlocked.Increment(ref _released);
@@ -103,6 +107,7 @@ public sealed class GameViewTests
             var port = new TestSurfacePort();
             var link = new GameLink(path, port);
             var view = new GameView(link);
+            view.SetPaused(false);
             link.Start();
             var window = new Window { Width = 800, Height = 600, Content = view };
             window.Show();
@@ -128,7 +133,7 @@ public sealed class GameViewTests
 
             game.Close();
 
-            await WaitForAsync(() => !view.IsRunning && port.Released == 3);
+            await WaitForAsync(() => !view.IsRunning && port.Released == 6);
         });
     }
 

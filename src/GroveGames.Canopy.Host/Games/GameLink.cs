@@ -18,9 +18,14 @@ public sealed class GameLink : IDisposable
     private readonly Lock _sendLock;
     private readonly Thread _thread;
     private readonly CancellationTokenSource _disposeSource;
+    private readonly Lock _slotLock;
+    private readonly int[] _users;
+    private readonly bool[] _held;
     private Socket? _client;
+    private int _watchers;
     private volatile int _disposed;
 
+    // Whoever keeps the surfaces or a frame longer than the event retains it, and releases it later.
     public event Action<GameSurfaces>? SurfacesReceived;
     public event Action<int>? FrameReady;
     public event Action? Disconnected;
@@ -33,6 +38,9 @@ public sealed class GameLink : IDisposable
         _socketPath = socketPath;
         _surfaces = surfaces;
         _sendLock = new Lock();
+        _slotLock = new Lock();
+        _users = new int[SlotCount];
+        _held = new bool[SlotCount];
         _disposeSource = new CancellationTokenSource();
         PrivateFiles.CreateDirectory(Path.GetDirectoryName(socketPath)!);
         File.Delete(socketPath);
@@ -49,9 +57,59 @@ public sealed class GameLink : IDisposable
         _thread.Start();
     }
 
+    // A game that gets no surface back has none to draw into, so it stops copying frames nobody sees.
+    public void SetWatched(bool isWatched)
+    {
+        lock (_slotLock)
+        {
+            _watchers += isWatched ? 1 : -1;
+
+            for (var slot = 0; slot < SlotCount && _watchers > 0; slot++)
+            {
+                if (_held[slot])
+                {
+                    _held[slot] = false;
+                    SendRelease(slot);
+                }
+            }
+        }
+    }
+
+    public void Retain(int slot)
+    {
+        lock (_slotLock)
+        {
+            _users[slot]++;
+        }
+    }
+
     public void Release(int slot)
     {
-        Send(new GameMessage(GameMessageKind.Release, (uint)slot, 0, 0, 0, 0));
+        lock (_slotLock)
+        {
+            // A frame of surfaces that are gone means nothing to the new ones.
+            if (_users[slot] == 0 || --_users[slot] > 0)
+            {
+                return;
+            }
+
+            if (_watchers > 0)
+            {
+                SendRelease(slot);
+            }
+            else
+            {
+                _held[slot] = true;
+            }
+        }
+    }
+
+    public void RetainSurfaces(GameSurfaces surfaces)
+    {
+        foreach (var handle in surfaces.Handles)
+        {
+            _surfaces.Retain(handle);
+        }
     }
 
     public void ReleaseSurfaces(GameSurfaces surfaces)
@@ -142,6 +200,8 @@ public sealed class GameLink : IDisposable
 
             CloseClient();
 
+            ForgetFrames();
+
             if (_disposed == 0)
             {
                 Disconnected?.Invoke();
@@ -171,7 +231,10 @@ public sealed class GameLink : IDisposable
 
             if (message.Kind == GameMessageKind.Frame && message.A < SlotCount)
             {
-                FrameReady?.Invoke((int)message.A);
+                var slot = (int)message.A;
+                Retain(slot);
+                FrameReady?.Invoke(slot);
+                Release(slot);
             }
             else if (message.Kind == GameMessageKind.Surfaces && message.A is > 0 and <= MaxSize && message.B is > 0 and <= MaxSize)
             {
@@ -188,15 +251,23 @@ public sealed class GameLink : IDisposable
         }
 
         var surfaces = new GameSurfaces(width, height, handles);
+        ForgetFrames();
+        SurfacesReceived?.Invoke(surfaces);
+        ReleaseSurfaces(surfaces);
+    }
 
-        if (SurfacesReceived is { } received)
+    private void ForgetFrames()
+    {
+        lock (_slotLock)
         {
-            received(surfaces);
+            Array.Clear(_users);
+            Array.Clear(_held);
         }
-        else
-        {
-            ReleaseSurfaces(surfaces);
-        }
+    }
+
+    private void SendRelease(int slot)
+    {
+        Send(new GameMessage(GameMessageKind.Release, (uint)slot, 0, 0, 0, 0));
     }
 
     private void Send(in GameMessage message)

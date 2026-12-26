@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
@@ -11,6 +12,7 @@ public sealed partial class ComputersMenu : UserControl
 {
     // Nothing means this computer.
     public event Action<RemoteComputer?>? ComputerChosen;
+    public event Action<RemoteComputer>? RemoveChosen;
     public event Action? ConnectChosen;
     public event Action? AccessChosen;
 
@@ -26,7 +28,7 @@ public sealed partial class ComputersMenu : UserControl
 
         foreach (var computer in computers)
         {
-            AddItem(computer.Name, Describe(computer.Status), computer == selected, () => ComputerChosen?.Invoke(computer));
+            AddItem(computer.Name, Describe(computer), computer == selected, () => ComputerChosen?.Invoke(computer), () => RemoveChosen?.Invoke(computer));
         }
 
         Items.Children.Add(new Separator());
@@ -34,18 +36,26 @@ public sealed partial class ComputersMenu : UserControl
         AddItem($"Allow access to {ThisComputer.LabelInText}…", isAccessOn ? "on" : "off", false, () => AccessChosen?.Invoke());
     }
 
-    internal static string Describe(RemoteComputerStatus status)
+    private static string Describe(RemoteComputer computer)
     {
-        return status switch
+        return computer.Status switch
         {
-            RemoteComputerStatus.Connected => "connected",
+            RemoteComputerStatus.Connected when computer.Workspaces.IsLoaded => DescribeTabs(computer.Workspaces.All),
+            RemoteComputerStatus.Connected => "connecting…",
             RemoteComputerStatus.Connecting => "connecting…",
             RemoteComputerStatus.Removed => "needs a new link",
             _ => "offline",
         };
     }
 
-    private void AddItem(string label, string state, bool isSelected, Action action)
+    private static string DescribeTabs(IReadOnlyList<IWorkspace> tabs)
+    {
+        var waiting = tabs.Count(static tab => tab.State.NeedsAnswer);
+        var count = tabs.Count == 1 ? "1 tab" : $"{tabs.Count} tabs";
+        return waiting == 0 ? count : $"{count}, {waiting} {(waiting == 1 ? "needs" : "need")} an answer";
+    }
+
+    private void AddItem(string label, string state, bool isSelected, Action action, Action? remove = null)
     {
         var mark = new TextBlock { Text = isSelected ? "✓" : string.Empty, Width = 20 };
         var name = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -57,6 +67,18 @@ public sealed partial class ComputersMenu : UserControl
         var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         button.Classes.Add("menu");
         button.Click += (_, _) => action();
-        Items.Children.Add(button);
+
+        if (remove is null)
+        {
+            Items.Children.Add(button);
+            return;
+        }
+
+        var removeButton = new Button { Content = "✕", FontSize = 10, VerticalAlignment = VerticalAlignment.Center };
+        removeButton.Classes.Add("quiet");
+        ToolTip.SetTip(removeButton, $"Remove {label}");
+        removeButton.Click += (_, _) => remove();
+        Grid.SetColumn(removeButton, 1);
+        Items.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { button, removeButton } });
     }
 }

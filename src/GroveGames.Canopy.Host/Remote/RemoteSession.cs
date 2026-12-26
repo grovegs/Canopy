@@ -1,0 +1,328 @@
+﻿using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Threading.Channels;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Workspaces;
+
+namespace GroveGames.Canopy.Host.Remote;
+
+// Shows the tabs of this computer on one device and does what the device asks for.
+// Nothing waits in a queue for a slow device: it gets the newest state when it is ready for more.
+public sealed class RemoteSession
+{
+    private readonly RemoteConnection _connection;
+    private readonly LocalWorkspaces _workspaces;
+    private readonly SynchronizationContext _context;
+    private readonly Channel<bool> _signal;
+    private readonly ConcurrentDictionary<ulong, SharedTab> _tabs;
+    private readonly List<byte[]> _replies;
+    private readonly Action _changed;
+    private readonly Action _frameReady;
+    private volatile bool _hasNews;
+    private bool _areTabsNew;
+    private bool _isOver;
+    private byte[] _frame;
+
+    private RemoteSession(RemoteConnection connection, LocalWorkspaces workspaces, SynchronizationContext context)
+    {
+        _connection = connection;
+        _workspaces = workspaces;
+        _context = context;
+        _signal = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
+        _tabs = new ConcurrentDictionary<ulong, SharedTab>();
+        _replies = [];
+        _changed = OnChanged;
+        _frameReady = OnFrameReady;
+        _areTabsNew = true;
+        _frame = [];
+    }
+
+    // The context is the one the workspaces belong to. Returns when the device has left.
+    public static async Task RunAsync(RemoteConnection connection, LocalWorkspaces workspaces, SynchronizationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var session = new RemoteSession(connection, workspaces, context);
+        await context.InvokeAsync(session.Open).ConfigureAwait(false);
+        var sending = session.SendAsync();
+
+        try
+        {
+            await session.ReadAsync().ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            // It speaks another protocol, so there is nothing to talk about.
+        }
+        finally
+        {
+            session._signal.Writer.TryComplete();
+            await connection.DisposeAsync().ConfigureAwait(false);
+            await context.InvokeAsync(session.Close).ConfigureAwait(false);
+        }
+
+        await sending.ConfigureAwait(false);
+    }
+
+    private bool Open()
+    {
+        _workspaces.Changed += OnTabsChanged;
+        OnTabsChanged();
+        return true;
+    }
+
+    private bool Close()
+    {
+        _isOver = true;
+        _workspaces.Changed -= OnTabsChanged;
+
+        foreach (var tab in _tabs.Values)
+        {
+            tab.Dispose();
+        }
+
+        _tabs.Clear();
+        return true;
+    }
+
+    private async Task SendAsync()
+    {
+        var header = new byte[RemoteMessage.FrameHeaderSize];
+
+        try
+        {
+            while (await _signal.Reader.WaitToReadAsync().ConfigureAwait(false))
+            {
+                _signal.Reader.TryRead(out _);
+
+                if (_hasNews)
+                {
+                    _hasNews = false;
+
+                    foreach (var message in await _context.InvokeAsync(Collect).ConfigureAwait(false))
+                    {
+                        await _connection.SendAsync(message, CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+
+                foreach (var (id, tab) in _tabs)
+                {
+                    if (tab.TryTakeFrame(ref _frame, out var length))
+                    {
+                        RemoteMessage.WriteFrameHeader(header, id);
+                        await _connection.SendAsync(header, _frame.AsMemory(0, length), CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+            // The device left. The reader notices it too.
+        }
+    }
+
+    private List<byte[]> Collect()
+    {
+        var messages = new List<byte[]>();
+
+        if (_areTabsNew)
+        {
+            _areTabsNew = false;
+            var tabs = new RemoteTabs([.. _workspaces.All.Select(static workspace => workspace.Info)], _workspaces.Recent);
+            messages.Add(RemoteMessage.Create(RemoteMessageKind.Tabs, tabs, RemoteJsonContext.Default.RemoteTabs));
+        }
+
+        foreach (var tab in _tabs.Values)
+        {
+            tab.Collect(messages);
+        }
+
+        // After the tabs, because a reply can name a new one.
+        messages.AddRange(_replies);
+        _replies.Clear();
+        return messages;
+    }
+
+    private async Task ReadAsync()
+    {
+        while (true)
+        {
+            var message = await _connection.ReceiveAsync(CancellationToken.None).ConfigureAwait(false);
+
+            if (message.IsEmpty)
+            {
+                return;
+            }
+
+            switch ((RemoteMessageKind)message.Span[0])
+            {
+                case RemoteMessageKind.Input:
+                    Play(message.Span);
+                    break;
+                case RemoteMessageKind.Command:
+                    var command = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteCommand);
+
+                    // The next one waits until this one has begun, so a device cannot flood the UI thread.
+                    await _context.InvokeAsync(() => HandleAsync(command)).ConfigureAwait(false);
+                    break;
+                default:
+                    return;
+            }
+        }
+    }
+
+    private void Play(ReadOnlySpan<byte> message)
+    {
+        if (!RemoteInput.TryRead(message, out var input) || !_tabs.TryGetValue(input.Tab, out var tab) || tab.Game is not { } game)
+        {
+            return;
+        }
+
+        switch (input.Kind)
+        {
+            case RemoteInputKind.Watch:
+                game.SetPaused(false);
+                break;
+            case RemoteInputKind.Leave:
+                game.SetPaused(true);
+                break;
+            case RemoteInputKind.Received:
+                tab.OnFrameReceived();
+                break;
+            case RemoteInputKind.Resize:
+                game.SetView((int)input.X, (int)input.Y, input.Scale);
+                break;
+            case RemoteInputKind.Pointer:
+                game.SendPointer(input.Phase, input.Button, input.X, input.Y);
+                break;
+            case RemoteInputKind.Scroll:
+                game.SendScroll(input.X, input.Y);
+                break;
+            case RemoteInputKind.Key:
+                game.SendKey(input.Usage, input.Text, input.IsPressed);
+                break;
+            case RemoteInputKind.Reset:
+                game.ResetInput();
+                break;
+        }
+    }
+
+    private async Task HandleAsync(RemoteCommand command)
+    {
+        RemoteReply reply;
+
+        try
+        {
+            reply = await DoAsync(command);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            reply = CreateReply(command, false);
+        }
+
+        if (command.Request != 0 && !_isOver)
+        {
+            _replies.Add(RemoteMessage.Create(RemoteMessageKind.Reply, reply, RemoteJsonContext.Default.RemoteReply));
+            OnChanged();
+        }
+    }
+
+    private async Task<RemoteReply> DoAsync(RemoteCommand command)
+    {
+        // A device opens only what was open here before, and not any folder it names.
+        if (command.Kind is RemoteCommandKind.Open or RemoteCommandKind.OpenCopy)
+        {
+            if (!_workspaces.Recent.Any(project => project.Directory == command.Text))
+            {
+                return CreateReply(command, false);
+            }
+
+            var result = command.Kind == RemoteCommandKind.Open ? await _workspaces.OpenAsync(command.Text) : await _workspaces.OpenCopyAsync(command.Text);
+            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null);
+        }
+
+        if (!_tabs.TryGetValue(command.Tab, out var tab))
+        {
+            return CreateReply(command, false);
+        }
+
+        var workspace = tab.Workspace;
+
+        switch (command.Kind)
+        {
+            case RemoteCommandKind.Start:
+                workspace.Start();
+                break;
+            case RemoteCommandKind.Ask:
+                return CreateReply(command, await workspace.AskAsync(command.Text));
+            case RemoteCommandKind.Interrupt:
+                workspace.Interrupt();
+                break;
+            case RemoteCommandKind.Run:
+                workspace.Run(command.Number);
+                break;
+            case RemoteCommandKind.Answer when Enum.IsDefined((AgentPermissionAnswer)command.Number):
+                workspace.Answer(command.Text, (AgentPermissionAnswer)command.Number);
+                break;
+            case RemoteCommandKind.Rename:
+                workspace.Rename(command.Text);
+                break;
+            case RemoteCommandKind.StartNew:
+                workspace.StartNew();
+                break;
+            case RemoteCommandKind.OpenSaved:
+                workspace.OpenSaved(command.Text);
+                break;
+            case RemoteCommandKind.GetSaved:
+                return new RemoteReply(command.Request, true, default, 0, await workspace.GetSavedAsync(), null);
+            case RemoteCommandKind.ReadIcon:
+                return new RemoteReply(command.Request, true, default, 0, [], await workspace.ReadIconAsync());
+            case RemoteCommandKind.Close:
+                return CreateReply(command, await _workspaces.CloseAsync(workspace));
+        }
+
+        return CreateReply(command, true);
+    }
+
+    private static RemoteReply CreateReply(RemoteCommand command, bool isDone)
+    {
+        return new RemoteReply(command.Request, isDone, default, 0, [], null);
+    }
+
+    private void OnTabsChanged()
+    {
+        _areTabsNew = true;
+
+        foreach (var (id, tab) in _tabs)
+        {
+            if (!_workspaces.All.Contains(tab.Workspace))
+            {
+                _tabs.TryRemove(id, out _);
+                tab.Dispose();
+            }
+        }
+
+        foreach (var workspace in _workspaces.All)
+        {
+            if (!_tabs.ContainsKey(workspace.Info.Id))
+            {
+                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _changed, _frameReady));
+            }
+        }
+
+        OnChanged();
+    }
+
+    private void OnChanged()
+    {
+        _hasNews = true;
+        _signal.Writer.TryWrite(true);
+    }
+
+    private void OnFrameReady()
+    {
+        _signal.Writer.TryWrite(true);
+    }
+}

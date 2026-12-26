@@ -2,7 +2,7 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The receiver owns the handles and releases them with SurfacePort.Release.
+// The handles are valid during the event that brings them, and longer for whoever retains them.
 public readonly struct GameSurfaces
 {
     private readonly int _width;
