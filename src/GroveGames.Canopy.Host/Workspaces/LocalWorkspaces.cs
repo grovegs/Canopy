@@ -175,7 +175,10 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private LocalWorkspace Add(Project project)
     {
         var engine = _engines.FirstOrDefault(engine => engine.Supports(project.Directory));
-        var workspace = new LocalWorkspace(project, _agent, engine, _createLink(project), _sizes, _timeProvider);
+
+        // A window with a link would wait for a game to connect to it.
+        var link = engine?.GetStream(project.Directory) is null ? _createLink(project) : null;
+        var workspace = new LocalWorkspace(project, _agent, engine, link, _sizes, _timeProvider);
         workspace.CloseRequested += OnCloseAnswered;
         _all.Add(workspace);
         _recent.Remove(project.Directory);

@@ -277,7 +277,7 @@ public sealed class RemoteTabsTests
 
     private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
     {
-        var window = new MainWindow(agent, [engine], _ => null, data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
+        var window = new MainWindow(agent, [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
         window.Show();
         return window;
     }
@@ -437,7 +437,7 @@ public sealed class RemoteTabsTests
     [Fact]
     public Task Game_OnTheOtherComputer_IsShownAndPlayed()
     {
-        return RunAsync(async (_, notebook, _, engine) =>
+        return RunAsync(async (mac, notebook, _, engine) =>
         {
             using var bitmap = new SKBitmap(100, 100);
             bitmap.Erase(SKColors.Red);
@@ -451,6 +451,9 @@ public sealed class RemoteTabsTests
                 engine.Game.Show(frame);
                 await WaitForAsync(() => view.ShownFrames >= i, () => $"frame {i}, shown {view.ShownFrames}, paused {engine.Game.IsPaused}");
             }
+
+            var here = mac.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
+            await WaitForAsync(() => here.IsRunning && here.ShownFrames > 0);
 
             notebook.UpdateLayout();
             var center = view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height / 2), notebook)!.Value;
