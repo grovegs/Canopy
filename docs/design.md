@@ -393,4 +393,5 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
 - Nothing is signed by a known publisher yet (Q11), so macOS and Windows warn when a downloaded Canopy is opened for the first time.
 - The Windows installer only proves that the app runs. The game view comes with N5, and finding the CLIs and Unity there is not tested.
-- macOS is built on Grove Games' own Mac, because GitHub's cost ten times a Linux one. Move it to GitHub's before the repository becomes public: anyone's pull request would run on that Mac.
+- Everything runs on Grove Games' own Mac except the Windows installer. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows is built for pull requests and releases, not again on `main`.
+- Move all of it to GitHub's machines before the repository becomes public. They are free then, and anyone's pull request would run on that Mac.

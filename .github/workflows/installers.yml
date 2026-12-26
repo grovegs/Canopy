@@ -62,6 +62,8 @@ jobs:
 
   windows:
     name: Windows
+    # Each minute counts as two of GitHub's, and the pull request has already built what is on main.
+    if: github.event_name != 'push'
     runs-on: windows-latest
     timeout-minutes: 30
 

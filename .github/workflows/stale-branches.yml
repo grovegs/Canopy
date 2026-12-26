@@ -22,4 +22,5 @@ jobs:
       contents: write
       pull-requests: read
     with:
+      runs-on: self-hosted
       dry-run: ${{ inputs.dry-run == true }}
