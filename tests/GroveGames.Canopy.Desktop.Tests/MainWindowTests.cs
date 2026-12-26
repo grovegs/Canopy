@@ -183,7 +183,7 @@ public sealed class MainWindowTests
 
     private static void ConfirmIfAsked(Window window, string label)
     {
-        if (window.GetLogicalDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, label)))
+        if (window.GetLogicalDescendants().OfType<Button>().Any(b => b.IsShown() && Equals(b.Content, label)))
         {
             Click(window, label);
         }
@@ -196,18 +196,18 @@ public sealed class MainWindowTests
 
     private static bool IsShown(ILogical window, string text)
     {
-        return window.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
+        return window.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.IsShown() && t.Text?.Contains(text) == true);
     }
 
     private static void Click(ILogical parent, string label)
     {
-        parent.GetLogicalDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Equals(b.Content, label)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        parent.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && Equals(b.Content, label)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     }
 
     private static void Choose(Window window, string directory)
     {
         window.GetLogicalDescendants().OfType<Button>()
-            .Single(b => b.IsEffectivelyVisible && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.EndsWith(directory) == true && t.FontSize == 11))
+            .Single(b => b.IsShown() && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.EndsWith(directory) == true && t.FontSize == 11))
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     }
 
@@ -414,6 +414,21 @@ public sealed class MainWindowTests
             Choose(window, "One");
             Click(window, "Go to its tab");
             Assert.Equal(["One"], Tabs(window));
+            Assert.False(IsShown(window, "already open"));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Open_GoToItsTabBeforeTheFirstLayout_HidesTheQuestion()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            Click(window, "+");
+            Choose(window, "One");
+            Click(window, "Go to its tab");
+
             Assert.False(IsShown(window, "already open"));
             await CloseAsync(window);
         });

@@ -119,14 +119,14 @@ public sealed class ChatPaneTests
     private static List<string> VisibleText(Window window)
     {
         return window.GetLogicalDescendants().OfType<TextBlock>()
-            .Where(t => t.IsEffectivelyVisible)
+            .Where(t => t.IsShown())
             .Select(t => t.Inlines is { Count: > 0 } ? t.Inlines.Text ?? string.Empty : t.Text ?? string.Empty)
             .ToList();
     }
 
     private static Button FindButton(Window window, string label)
     {
-        return window.GetLogicalDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Equals(b.Content, label));
+        return window.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && Equals(b.Content, label));
     }
 
     private static void Click(Window window, string label)
@@ -206,7 +206,7 @@ public sealed class ChatPaneTests
 
             Click(window, "Don't allow");
             await WaitForAsync(() => VisibleText(window).Contains("Edit a.cs?"));
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, "Always allow"));
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsShown() && Equals(b.Content, "Always allow"));
             Click(window, "Allow");
 
             Assert.Equal(["send go", "p1 Deny", "p2 Allow"], agent.Session.Calls);
@@ -294,7 +294,7 @@ public sealed class ChatPaneTests
             {
                 Click(window, "History");
                 window.GetLogicalDescendants().OfType<Button>()
-                    .Single(b => b.IsEffectivelyVisible && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "jump higher"))
+                    .Single(b => b.IsShown() && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "jump higher"))
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Assert.Contains("It does.", VisibleText(window));
                 Assert.DoesNotContain("fresh", VisibleText(window));
@@ -313,7 +313,7 @@ public sealed class ChatPaneTests
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
         {
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (Equals(b.Content, "New chat") || Equals(b.Content, "History")));
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsShown() && (Equals(b.Content, "New chat") || Equals(b.Content, "History")));
 
             Send(window, "go");
             Assert.False(FindButton(window, "New chat").IsEnabled);

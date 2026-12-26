@@ -18,7 +18,7 @@ Unity comes first, GroveEngine second. Built with .NET and [Avalonia](https://av
 dotnet run --project src/GroveGames.Canopy.Desktop -- /path/to/project
 ```
 
-`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT.
+`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT. The Release workflow builds the installers: a `.dmg` for macOS and a setup program for Windows, where Canopy has no game view yet.
 
 ## Repository
 

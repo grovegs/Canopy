@@ -11,10 +11,13 @@ dotnet build
 dotnet format
 dotnet test
 src/GroveGames.Canopy.Desktop/MacOS/bundle.sh   # Native AOT build of Canopy.app
+VERSION=1.2.3 src/GroveGames.Canopy.Desktop/MacOS/dmg.sh installers   # macOS installer
 npx prettier --write "**/*.{json,md}"
 ```
 
 `main` takes squash pull requests only, and the `Checks Passed` check must be green. Pull request titles follow Conventional Commits.
+
+Canopy is an application, not a package, so it has its own checks and release (`docs/design.md` §14). Pull requests build the real installers with Native AOT. Releases are started by hand from the Release workflow.
 
 ## Working on milestones
 
