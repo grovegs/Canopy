@@ -16,6 +16,7 @@ public sealed class ClaudeAgent : IAgent
     private readonly string? _configuredCommand;
     private string? _command;
     private string? _path;
+    private ImmutableArray<ClaudeModel> _models;
 
     public string Name => "Claude";
     public string InstallHint => "npm install -g @anthropic-ai/claude-code";
@@ -24,6 +25,7 @@ public sealed class ClaudeAgent : IAgent
     public ClaudeAgent(string? command)
     {
         _configuredCommand = command;
+        _models = [];
         _signInMethods =
         [
             new AgentSignInMethod(SubscriptionMethod, "Sign in with Claude"),
@@ -61,6 +63,27 @@ public sealed class ClaudeAgent : IAgent
         return result.ExitCode == 0;
     }
 
+    // Asking for the models sends nothing to the model, and the CLI leaves when it has answered.
+    public async Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+    {
+        if (_models.IsEmpty)
+        {
+            string[] arguments = ["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"];
+
+            try
+            {
+                var result = await CommandRunner.RunAsync(CreateStartInfo(arguments), ClaudeRequest.Initialize, cancellationToken).ConfigureAwait(false);
+                _models = ClaudeOptions.ReadModels(result.Output);
+            }
+            catch (Exception exception) when (exception is Win32Exception or IOException)
+            {
+                // The chat works without a choice.
+            }
+        }
+
+        return ClaudeOptions.Create(_models, chosen);
+    }
+
     public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -87,6 +110,7 @@ public sealed class ClaudeAgent : IAgent
             arguments.AddRange(["--resume", sessionId]);
         }
 
+        ClaudeOptions.AddArguments(arguments, options.Settings);
         var startInfo = CreateStartInfo([.. arguments]);
         startInfo.WorkingDirectory = options.WorkingDirectory;
         return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo));

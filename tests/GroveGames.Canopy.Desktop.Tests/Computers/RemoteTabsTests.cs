@@ -5,10 +5,12 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.Desktop.Chats;
 using GroveGames.Canopy.Desktop.Computers;
@@ -44,9 +46,9 @@ public sealed class RemoteTabsTests
             _events.Writer.TryWrite(agentEvent);
         }
 
-        public Task SendAsync(string text, CancellationToken cancellationToken)
+        public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
         {
-            _calls.Add("send " + text);
+            _calls.Add(string.Join(" + ", ["send " + text, .. files]));
             return Task.CompletedTask;
         }
 
@@ -91,6 +93,12 @@ public sealed class RemoteTabsTests
         public Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
         {
             return Task.FromResult(true);
+        }
+
+        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        {
+            var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
+            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
@@ -334,7 +342,7 @@ public sealed class RemoteTabsTests
 
     private static Button? FindButton(ILogical parent, string label)
     {
-        return parent.GetLogicalDescendants().OfType<Button>().SingleOrDefault(b => b.IsShown() && Equals(b.Content, label));
+        return parent.GetLogicalDescendants().OfType<Button>().SingleOrDefault(b => b.IsShown() && (Equals(b.Content, label) || AutomationProperties.GetName(b) == label));
     }
 
     private static void Click(ILogical parent, string label)
@@ -379,6 +387,20 @@ public sealed class RemoteTabsTests
     private static TextBlock? FindSize(GameSizeMenu menu, string label)
     {
         return menu.GetLogicalDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Text == label);
+    }
+
+    private static async Task DropAsync(Window window, string path)
+    {
+        var item = new DataTransferItem();
+        item.SetFile(await window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)) ?? throw new FileNotFoundException(path));
+        var data = new DataTransfer();
+        data.Add(item);
+        window.UpdateLayout();
+        var pane = window.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown());
+        var point = pane.TranslatePoint(new Point(pane.Bounds.Width / 2, pane.Bounds.Height / 2), window)!.Value;
+        window.DragDrop(point, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
+        window.DragDrop(point, RawDragEventType.DragOver, data, DragDropEffects.Copy);
+        window.DragDrop(point, RawDragEventType.Drop, data, DragDropEffects.Copy);
     }
 
     private static void Send(Window window, string text)
@@ -577,6 +599,48 @@ public sealed class RemoteTabsTests
             access.IsChecked = true;
             await WaitForAsync(() => IsShown(notebook, "done"));
             Assert.True(IsShown(notebook, "first"));
+        });
+    }
+
+    [Fact]
+    public Task Files_FromAnotherComputer_ArriveWhereTheAgentCanReadThem()
+    {
+        return RunAsync(async (mac, notebook, agent, _) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindButton(notebook, "Send") is not null);
+            var folder = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            var path = Path.Combine(folder, "my hero.png");
+            var content = new byte[5 * 1024 * 1024 + 1];
+            new Random(1).NextBytes(content);
+            await File.WriteAllBytesAsync(path, content);
+
+            await DropAsync(notebook, path);
+            await WaitForAsync(() => notebook.GetLogicalDescendants().OfType<AttachedFile>().SingleOrDefault()?.Path is not null);
+            Send(notebook, "use this");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+
+            var received = agent.Session.Calls[0]["send use this + ".Length..];
+            Assert.NotEqual(path, received);
+            Assert.Equal("my hero.png", Path.GetFileName(received));
+            Assert.Equal(content, await File.ReadAllBytesAsync(received));
+            await WaitForAsync(() => IsShown(mac, "Files: my hero.png"));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => !FindTab(notebook)!.View.Workspace.State.IsWorking);
+
+            await using (var big = File.Create(Path.Combine(folder, "too big.bin")))
+            {
+                big.SetLength(100 * 1024 * 1024 + 1);
+            }
+
+            // A file that did not come from the device is not the device's to name.
+            Assert.False(await FindTab(notebook)!.View.Workspace.AskAsync("read this", [path]));
+            Assert.False(await FindTab(notebook)!.View.Workspace.AskAsync("read this", [Path.Combine(Path.GetDirectoryName(received)!, "..", "..", "chat.jsonl")]));
+
+            await DropAsync(notebook, Path.Combine(folder, "too big.bin"));
+            await WaitForAsync(() => IsShown(notebook, "could not be sent"));
+            Assert.Empty(notebook.GetLogicalDescendants().OfType<AttachedFile>());
+            Directory.Delete(folder, recursive: true);
         });
     }
 }

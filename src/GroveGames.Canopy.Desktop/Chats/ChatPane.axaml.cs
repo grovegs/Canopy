@@ -1,9 +1,12 @@
-﻿using System.Globalization;
+﻿using System.Collections.Immutable;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
@@ -14,12 +17,15 @@ namespace GroveGames.Canopy.Desktop.Chats;
 public sealed partial class ChatPane : UserControl
 {
     private const int NothingNew = int.MaxValue;
+    private const double MinInputHeight = 120;
+    private const double MaxInputShare = 0.4;
 
     private readonly IWorkspace _workspace;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private int _firstNew;
     private bool _isSending;
+    private bool _isPastingText;
 
     public ChatPane(IWorkspace workspace)
     {
@@ -31,7 +37,15 @@ public sealed partial class ChatPane : UserControl
 
         Header.Text = $"{workspace.Info.AgentName}  ·  {workspace.Info.Name}";
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
+        Input.PastingFromClipboard += OnPasting;
+        AddFileButton.Click += OnAddFileClick;
+        DragDrop.SetAllowDrop(this, true);
+        DragDrop.AddDragOverHandler(this, OnDragOver);
+        DragDrop.AddDropHandler(this, OnDrop);
+        OptionsHost.Child = new AgentOptionsButton(workspace);
         SendButton.Click += OnSendClick;
+        StopButton.Click += (_, _) => _workspace.Interrupt();
+        TakeBackButton.Click += OnTakeBackClick;
         HistoryButton.Click += OnHistoryClick;
         NewChatButton.Click += OnNewChatClick;
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
@@ -41,6 +55,13 @@ public sealed partial class ChatPane : UserControl
         workspace.MessagesChanged += OnMessagesChanged;
         ShowMessages(0);
         ShowState();
+    }
+
+    // A long message can be read while it is written, and the conversation stays in sight.
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
     private void ShowState()
@@ -55,7 +76,9 @@ public sealed partial class ChatPane : UserControl
         NewChatButton.IsEnabled = !state.IsWorking;
         HistoryButton.IsVisible = state.HasSaved;
         HistoryButton.IsEnabled = !state.IsWorking;
-        SendButton.Content = state.IsWorking ? "Stop" : "Send";
+        StopButton.IsVisible = state.IsWorking;
+        WaitingRow.IsVisible = state.Waiting is not null;
+        WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
         if (!wasShown && ChatView.IsVisible)
         {
@@ -227,9 +250,11 @@ public sealed partial class ChatPane : UserControl
 
     private async Task SendAsync()
     {
-        var text = Input.Text?.Trim();
+        var text = Input.Text?.Trim() ?? string.Empty;
+        var files = Files.Children.OfType<AttachedFile>().ToArray();
 
-        if (string.IsNullOrEmpty(text) || _isSending || _workspace.State.IsWorking)
+        // A file that is still on its way would be missing.
+        if ((text.Length == 0 && files.Length == 0) || Array.Exists(files, static file => file.Path is null) || _isSending)
         {
             return;
         }
@@ -237,14 +262,78 @@ public sealed partial class ChatPane : UserControl
         Input.Text = string.Empty;
         ShowSaved(false);
         _isSending = true;
-        var isSent = await _workspace.AskAsync(text);
+        var isSent = await _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)]);
         _isSending = false;
 
-        // Another device was faster, or the connection is gone.
+        if (isSent)
+        {
+            foreach (var file in files)
+            {
+                RemoveFile(file);
+            }
+        }
+
+        // The connection is gone, for example.
         if (!isSent && string.IsNullOrEmpty(Input.Text))
         {
             Input.Text = text;
         }
+    }
+
+    private async Task AddFileAsync(string path)
+    {
+        FileError.IsVisible = false;
+        var file = ShowFile(path);
+        var added = await _workspace.AddFileAsync(path, file.Removed);
+
+        if (file.Removed.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (added is null)
+        {
+            RemoveFile(file);
+            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+            FileError.Text = _workspace is LocalWorkspace ? $"{name} could not be added." : $"{name} could not be sent. It has to be a file of up to 100 MB.";
+            FileError.IsVisible = true;
+            return;
+        }
+
+        file.SetPath(added);
+    }
+
+    private AttachedFile ShowFile(string path)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        var file = new AttachedFile(name.Length > 0 ? name : path);
+        file.RemoveRequested += RemoveFile;
+        Files.Children.Add(file);
+        Files.IsVisible = true;
+        return file;
+    }
+
+    private void RemoveFile(AttachedFile file)
+    {
+        file.Cancel();
+        Files.Children.Remove(file);
+        Files.IsVisible = Files.Children.Count > 0;
+    }
+
+    private bool AddFiles(IEnumerable<IStorageItem>? items)
+    {
+        var isAny = false;
+
+        foreach (var item in items ?? [])
+        {
+            if (item.TryGetLocalPath() is { } path)
+            {
+                isAny = true;
+                _ = AddFileAsync(path);
+            }
+        }
+
+        return isAny;
     }
 
     private void Answer(AgentPermissionAnswer answer)
@@ -252,6 +341,49 @@ public sealed partial class ChatPane : UserControl
         if (_permission is { } permission)
         {
             _workspace.Answer(permission.Id, answer);
+        }
+    }
+
+    private async void OnAddFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } window)
+        {
+            AddFiles(await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true }));
+            Input.Focus();
+        }
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = ChatView.IsVisible && e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+
+        if (ChatView.IsVisible && AddFiles(e.DataTransfer.TryGetFiles()))
+        {
+            Input.Focus();
+        }
+    }
+
+    // What the clipboard holds is known only later, so text is pasted in a second round.
+    private async void OnPasting(object? sender, RoutedEventArgs e)
+    {
+        if (_isPastingText || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        if (!AddFiles(await clipboard.TryGetFilesAsync()))
+        {
+            _isPastingText = true;
+            Input.Paste();
+            _isPastingText = false;
         }
     }
 
@@ -266,13 +398,25 @@ public sealed partial class ChatPane : UserControl
 
     private async void OnSendClick(object? sender, RoutedEventArgs e)
     {
-        if (_workspace.State.IsWorking)
+        await SendAsync();
+    }
+
+    private async void OnTakeBackClick(object? sender, RoutedEventArgs e)
+    {
+        if (_workspace.State.Waiting is not { } waiting || !await _workspace.TakeBackAsync())
         {
-            _workspace.Interrupt();
             return;
         }
 
-        await SendAsync();
+        Input.Text = string.IsNullOrEmpty(Input.Text) ? waiting.Text : $"{waiting.Text}\n\n{Input.Text}";
+
+        foreach (var path in waiting.Files)
+        {
+            ShowFile(path).SetPath(path);
+        }
+
+        Input.CaretIndex = Input.Text.Length;
+        Input.Focus();
     }
 
     private void OnNewChatClick(object? sender, RoutedEventArgs e)

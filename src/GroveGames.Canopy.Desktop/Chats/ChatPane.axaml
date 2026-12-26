@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Chats.ChatPane">
-  <Panel>
+  <Panel Background="Transparent">
     <StackPanel x:Name="StartView" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
       <SelectableTextBlock x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
@@ -36,11 +36,29 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <Border Grid.Row="4" Classes="card" Margin="12,0,12,12" Padding="6">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox x:Name="Input" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180" PlaceholderText="Describe a change to your game" />
-          <Button x:Name="SendButton" Grid.Column="1" Classes="accent" Content="Send" VerticalAlignment="Bottom" />
-        </Grid>
+      <Border Grid.Row="4" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">
+        <StackPanel>
+          <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
+          <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto" Margin="8,0,0,4" IsVisible="False">
+            <TextBlock Classes="secondary" Text="Next:" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock x:Name="WaitingText" Grid.Column="1" VerticalAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="TakeBackButton" Grid.Column="2" Classes="quiet" Content="Edit" ToolTip.Tip="Take this message back. It is sent when the agent is done." />
+          </Grid>
+          <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
+          <TextBox x:Name="Input" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Describe a change to your game" />
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
+            <Button x:Name="AddFileButton" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
+              <Path Data="M7,1 V13 M1,7 H13" />
+            </Button>
+            <Decorator x:Name="OptionsHost" Grid.Column="1" HorizontalAlignment="Left" />
+            <Button x:Name="StopButton" Grid.Column="2" Classes="round" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
+              <Rectangle Width="11" Height="11" RadiusX="2.5" RadiusY="2.5" Fill="{Binding $parent[Button].Foreground}" />
+            </Button>
+            <Button x:Name="SendButton" Grid.Column="3" Classes="round accent" AutomationProperties.Name="Send" ToolTip.Tip="Send">
+              <Path Data="M6,13 V1 M1,6 L6,1 L11,6" />
+            </Button>
+          </Grid>
+        </StackPanel>
       </Border>
       <Border x:Name="HistoryView" Grid.Row="1" Grid.RowSpan="4" Background="{StaticResource SurfaceBrush}" IsVisible="False">
         <ScrollViewer>

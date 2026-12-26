@@ -13,6 +13,7 @@ internal sealed class RemoteReply
     private readonly ulong _tab;
     private readonly ImmutableArray<SavedChat> _saved;
     private readonly byte[]? _icon;
+    private readonly string? _path;
 
     public int Request => _request;
     public bool IsDone => _isDone;
@@ -20,9 +21,10 @@ internal sealed class RemoteReply
     public ulong Tab => _tab;
     public ImmutableArray<SavedChat> Saved => _saved;
     public byte[]? Icon => _icon;
+    public string? Path => _path;
 
     [JsonConstructor]
-    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon)
+    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon, string? path)
     {
         _request = request;
         _isDone = isDone;
@@ -30,5 +32,6 @@ internal sealed class RemoteReply
         _tab = tab;
         _saved = saved.IsDefault ? [] : saved;
         _icon = icon;
+        _path = path;
     }
 }

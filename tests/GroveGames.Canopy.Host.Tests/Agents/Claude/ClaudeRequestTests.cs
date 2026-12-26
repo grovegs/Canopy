@@ -21,12 +21,23 @@ public sealed class ClaudeRequestTests
     {
         var output = new ArrayBufferWriter<byte>();
 
-        ClaudeRequest.WritePrompt(output, "zıpla\n\"şimdi\"");
+        ClaudeRequest.WritePrompt(output, "zıpla\n\"şimdi\"", []);
 
         var line = Encoding.UTF8.GetString(output.WrittenSpan);
         Assert.Equal(line.Length - 1, line.IndexOf('\n'));
         using var json = JsonDocument.Parse(line);
         Assert.Equal("zıpla\n\"şimdi\"", json.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void WritePrompt_Files_AreMentionedSoTheAgentReadsThemRightAway()
+    {
+        var output = new ArrayBufferWriter<byte>();
+
+        ClaudeRequest.WritePrompt(output, "use these", ["/art/my hero.png", "/art/a\"b.png"]);
+
+        using var json = JsonDocument.Parse(output.WrittenMemory);
+        Assert.Equal("use these\n\n@\"/art/my hero.png\"\n/art/a\"b.png", json.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());
     }
 
     [Fact]

@@ -1,9 +1,13 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Threading.Channels;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.Desktop.Chats;
 using GroveGames.Canopy.Host.Agents;
@@ -33,9 +37,9 @@ public sealed class ChatPaneTests
             _events.Writer.TryWrite(agentEvent);
         }
 
-        public Task SendAsync(string text, CancellationToken cancellationToken)
+        public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
         {
-            _calls.Add("send " + text);
+            _calls.Add(string.Join(" + ", ["send " + text, .. files]));
             return Task.CompletedTask;
         }
 
@@ -63,6 +67,7 @@ public sealed class ChatPaneTests
     {
         private readonly TestSession _session;
         private readonly List<string?> _resumed;
+        private readonly List<string> _settings;
         private AgentStatus _status;
 
         public string Name => "Test";
@@ -70,11 +75,13 @@ public sealed class ChatPaneTests
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
         public TestSession Session => _session;
         public List<string?> Resumed => _resumed;
+        public List<string> Settings => _settings;
 
         public TestAgent(AgentStatus status)
         {
             _session = new TestSession();
             _resumed = [];
+            _settings = [];
             _status = status;
         }
 
@@ -89,9 +96,16 @@ public sealed class ChatPaneTests
             return Task.FromResult(true);
         }
 
+        public Task<ImmutableArray<AgentOption>> GetOptionsAsync(ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        {
+            var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
+            return Task.FromResult<ImmutableArray<AgentOption>>([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])]);
+        }
+
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
         {
             _resumed.Add(options.SessionId);
+            _settings.Add(string.Join(" ", options.Settings.Select(static setting => $"{setting.Id}={setting.Value}")));
             return Task.FromResult<IAgentSession>(_session);
         }
     }
@@ -127,12 +141,26 @@ public sealed class ChatPaneTests
 
     private static Button FindButton(Window window, string label)
     {
-        return window.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && Equals(b.Content, label));
+        return window.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && (Equals(b.Content, label) || AutomationProperties.GetName(b) == label));
     }
 
     private static void Click(Window window, string label)
     {
         FindButton(window, label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static async Task DropAsync(Window window, string path)
+    {
+        var item = new DataTransferItem();
+        item.SetFile(await window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)) ?? throw new FileNotFoundException(path));
+        var data = new DataTransfer();
+        data.Add(item);
+        window.UpdateLayout();
+        var pane = window.GetLogicalDescendants().OfType<ChatPane>().Single(pane => pane.IsShown());
+        var point = pane.TranslatePoint(new Point(pane.Bounds.Width / 2, pane.Bounds.Height / 2), window)!.Value;
+        window.DragDrop(point, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
+        window.DragDrop(point, RawDragEventType.DragOver, data, DragDropEffects.Copy);
+        window.DragDrop(point, RawDragEventType.Drop, data, DragDropEffects.Copy);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -223,7 +251,7 @@ public sealed class ChatPaneTests
             Click(window, "Stop");
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
 
-            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => Equals(b.Content, "Send")));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
             Assert.Equal(["send go", "interrupt"], agent.Session.Calls);
         });
     }
@@ -268,7 +296,7 @@ public sealed class ChatPaneTests
                 agent.Session.Raise(AgentEvent.TextReceived("It **does**."));
                 agent.Session.Raise(AgentEvent.MessageCompleted());
                 agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-                await WaitForAsync(() => VisibleText(window).Contains("It does.") && window.GetLogicalDescendants().OfType<Button>().Any(b => Equals(b.Content, "Send")));
+                await WaitForAsync(() => VisibleText(window).Contains("It does.") && window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
             });
 
             await RunAsync(new TestAgent(AgentStatus.Ready), data, (window, agent) =>
@@ -342,6 +370,145 @@ public sealed class ChatPaneTests
             });
 
             Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Files_DroppedAndRemoved_GoWithTheNextMessageOnly()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            var folder = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            var hero = Path.Combine(folder, "hero.png");
+            var enemy = Path.Combine(folder, "enemy.png");
+            await File.WriteAllTextAsync(hero, "hero");
+            await File.WriteAllTextAsync(enemy, "enemy");
+            await WaitForAsync(() => VisibleText(window).Exists(static text => text.StartsWith("Test", StringComparison.Ordinal)));
+
+            await DropAsync(window, hero);
+            await DropAsync(window, enemy);
+            await WaitForAsync(() => VisibleText(window).Contains("enemy.png"));
+            window.GetLogicalDescendants().OfType<AttachedFile>().Last().GetLogicalDescendants().OfType<Button>().Single().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.GetLogicalDescendants().OfType<TextBox>().Single().Text = "use this";
+            Click(window, "Send");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Assert.Equal($"send use this + {hero}", agent.Session.Calls[0]);
+            Assert.Contains("use this\n\nFiles: hero.png", VisibleText(window));
+            Assert.Empty(window.GetLogicalDescendants().OfType<AttachedFile>());
+            Directory.Delete(folder, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Paste_Text_StillGoesIntoTheMessage()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, _) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            await window.Clipboard!.SetTextAsync("first\nsecond");
+
+            input.Paste();
+
+            await WaitForAsync(() => input.Text?.Contains("second") == true);
+            Assert.Equal("first\nsecond", input.Text!.ReplaceLineEndings("\n"));
+        });
+    }
+
+    [Fact]
+    public Task Input_LongText_GrowsButLeavesTheConversationInSight()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, _) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+
+            input.Text = string.Join('\n', Enumerable.Repeat("one more line", 100));
+            window.UpdateLayout();
+
+            Assert.Equal(280, input.Bounds.Height, 1.0);
+        });
+    }
+
+    [Fact]
+    public Task Send_WhileTheAgentWorks_WaitsAndGoesOutAfterwards()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Text = "first";
+            Click(window, "Send");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+
+            input.Text = "second";
+            Click(window, "Send");
+            input.Text = "third";
+            Click(window, "Send");
+            await WaitForAsync(() => VisibleText(window).Contains("second third"));
+            Assert.Single(agent.Session.Calls);
+            agent.Session.Raise(AgentEvent.TextReceived("Done with one."));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 2);
+            Assert.Equal("send second\n\nthird", agent.Session.Calls[1]);
+            var shown = VisibleText(window);
+            Assert.True(shown.IndexOf("Done with one.") < shown.IndexOf("second\n\nthird"));
+            Assert.DoesNotContain("Next:", shown);
+        });
+    }
+
+    [Fact]
+    public Task TakeBack_WaitingMessage_GoesBackIntoTheInput()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Text = "first";
+            Click(window, "Send");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            input.Text = "second";
+            Click(window, "Send");
+            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+
+            Click(window, "Edit");
+            await WaitForAsync(() => input.Text == "second");
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
+
+            Assert.Single(agent.Session.Calls);
+            Assert.DoesNotContain("Next:", VisibleText(window));
+        });
+    }
+
+    [Fact]
+    public Task Model_Chosen_ContinuesTheConversationWithIt()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => VisibleText(window).Contains("Big 1"));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Text = "first";
+            Click(window, "Send");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            agent.Session.Raise(AgentEvent.SessionStarted("s1"));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
+
+            var button = window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single();
+            button.Flyout!.ShowAt(button);
+            ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
+                .Single(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(static text => text.Text == "Small 1"))
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await WaitForAsync(() => VisibleText(window).Contains("Small 1"));
+            input.Text = "second";
+            Click(window, "Send");
+
+            await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
+            Assert.Equal([null, "s1"], agent.Resumed);
+            Assert.Equal(["", "model=small"], agent.Settings);
         });
     }
 }

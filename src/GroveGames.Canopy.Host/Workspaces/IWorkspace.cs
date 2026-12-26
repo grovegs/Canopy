@@ -27,8 +27,17 @@ public interface IWorkspace
     // Signs in and opens the engine. Does nothing the second time.
     void Start();
 
-    // Returns false when the agent is busy or not signed in, and the message was not sent.
-    Task<bool> AskAsync(string text);
+    // While the agent works, the message waits and goes out when it is done. Returns false when it cannot be taken.
+    // The files are what AddFileAsync returned.
+    Task<bool> AskAsync(string text, ImmutableArray<string> files = default);
+
+    // Makes a file of this device one the agent can read, and returns its path there. Null when that failed.
+    Task<string?> AddFileAsync(string path, CancellationToken cancellationToken);
+    // Takes the waiting message back. Returns false when it is already on its way.
+    Task<bool> TakeBackAsync();
+
+    // Chooses a value for one of the options of the agent. It counts from the next message on.
+    void Choose(string optionId, string value);
     void Interrupt();
     void Run(int actionId);
     void Answer(string permissionId, AgentPermissionAnswer answer);

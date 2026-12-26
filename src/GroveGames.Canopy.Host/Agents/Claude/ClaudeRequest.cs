@@ -1,11 +1,15 @@
 ﻿using System.Buffers;
+using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Claude;
 
 internal static class ClaudeRequest
 {
-    public static void WritePrompt(IBufferWriter<byte> output, string text)
+    public const string Initialize = """{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize"}}""" + "\n";
+
+    public static void WritePrompt(IBufferWriter<byte> output, string text, ImmutableArray<string> files)
     {
         using (var json = new Utf8JsonWriter(output))
         {
@@ -16,7 +20,7 @@ internal static class ClaudeRequest
             json.WriteStartArray("content"u8);
             json.WriteStartObject();
             json.WriteString("type"u8, "text"u8);
-            json.WriteString("text"u8, text);
+            json.WriteString("text"u8, AddFiles(text, files));
             json.WriteEndObject();
             json.WriteEndArray();
             json.WriteEndObject();
@@ -77,5 +81,24 @@ internal static class ClaudeRequest
         }
 
         output.Write("\n"u8);
+    }
+
+    // The CLI reads what is mentioned like this right away, images too. A path alone makes it ask first.
+    private static string AddFiles(string text, ImmutableArray<string> files)
+    {
+        if (files.IsDefaultOrEmpty)
+        {
+            return text;
+        }
+
+        var result = new StringBuilder(text).Append('\n');
+
+        foreach (var file in files)
+        {
+            // A quote would end the mention, so the agent has to ask for such a file.
+            result.Append(file.Contains('"') ? $"\n{file}" : $"\n@\"{file}\"");
+        }
+
+        return result.ToString();
     }
 }

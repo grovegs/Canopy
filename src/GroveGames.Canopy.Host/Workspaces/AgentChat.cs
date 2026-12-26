@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Collections.Immutable;
+using System.Text;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Projects;
 
@@ -20,7 +21,13 @@ internal sealed class AgentChat : IAsyncDisposable
     private readonly CancellationTokenSource _disposeSource;
     private IAgentSession? _session;
     private WorkspaceNotice? _notice;
+    private WaitingMessage? _waiting;
+    private ImmutableArray<AgentSetting> _settings;
+    private ImmutableArray<AgentSetting> _sessionSettings;
+    private ImmutableArray<AgentOption> _options;
+    private Task _optionsTask;
     private string _lastPrompt;
+    private ImmutableArray<string> _lastFiles;
     private string _activity;
     private bool _isReplyShown;
     private bool _isReplyLonger;
@@ -35,6 +42,8 @@ internal sealed class AgentChat : IAsyncDisposable
     public WorkspaceNotice? Notice => _notice;
     public WorkspacePermission? Permission => _permissions.TryPeek(out var permission) ? permission : null;
     public ChatLog Log => _log;
+    public WaitingMessage? Waiting => _waiting;
+    public ImmutableArray<AgentOption> Options => _options;
 
     // A long reply arrives in many small pieces. Its text is put together only when somebody looks.
     public IReadOnlyList<ChatMessage> Messages
@@ -74,6 +83,11 @@ internal sealed class AgentChat : IAsyncDisposable
         _reply = new StringBuilder();
         _disposeSource = new CancellationTokenSource();
         _lastPrompt = string.Empty;
+        _lastFiles = [];
+        _settings = AgentSettingsFile.Load(project.AgentSettingsPath);
+        _sessionSettings = [];
+        _options = [];
+        _optionsTask = Task.CompletedTask;
         _activity = Thinking;
         _notice = new WorkspaceNotice(agent.Name, string.Empty, []);
     }
@@ -89,6 +103,7 @@ internal sealed class AgentChat : IAsyncDisposable
             if (status == AgentStatus.Ready)
             {
                 OpenChat();
+                _optionsTask = LoadOptionsAsync();
                 Ready?.Invoke();
             }
             else
@@ -102,17 +117,52 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    public async Task<bool> AskAsync(string text)
+    public async Task<bool> AskAsync(string text, ImmutableArray<string> files, bool canWait)
     {
-        if (string.IsNullOrWhiteSpace(text) || _isWorking || _isSwitching || _disposed || _notice is not null)
+        if ((string.IsNullOrWhiteSpace(text) && files.IsEmpty) || _isSwitching || _disposed || _notice is not null || (_isWorking && !canWait))
         {
             return false;
         }
 
-        AddMessage(ChatMessageKind.User, text);
-        _log.Append(new ChatEntry(ChatEntryKind.User, text));
-        await SendAsync(text);
+        // What still waits from before goes first.
+        var next = _waiting?.Add(text, files) ?? new WaitingMessage(text, files);
+
+        if (_isWorking)
+        {
+            _waiting = next;
+            Changed?.Invoke();
+            return true;
+        }
+
+        await SendAsync(next);
         return true;
+    }
+
+    public bool TakeBack()
+    {
+        if (_waiting is null)
+        {
+            return false;
+        }
+
+        _waiting = null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void Choose(string optionId, string value)
+    {
+        ArgumentNullException.ThrowIfNull(optionId);
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed || !_options.Any(option => option.Id == optionId && option.Choices.Any(choice => choice.Value == value)))
+        {
+            return;
+        }
+
+        _settings = [.. _settings.Where(setting => setting.Id != optionId), new AgentSetting(optionId, value)];
+        AgentSettingsFile.Save(_project.AgentSettingsPath, _settings);
+        _optionsTask = LoadOptionsAsync();
     }
 
     public async void Interrupt()
@@ -165,6 +215,7 @@ internal sealed class AgentChat : IAsyncDisposable
             return;
         }
 
+        _waiting = null;
         change();
         OpenChat();
     }
@@ -257,21 +308,60 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    private async Task SendAsync(string text)
+    private async Task LoadOptionsAsync()
+    {
+        try
+        {
+            _options = await _agent.GetOptionsAsync(_settings, _disposeSource.Token);
+            Changed?.Invoke();
+        }
+        catch (OperationCanceledException)
+        {
+            // The tab is closing.
+        }
+    }
+
+    // What was chosen before and the agent still offers.
+    private ImmutableArray<AgentSetting> GetSettings()
+    {
+        return [.. _options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
+    }
+
+    private Task SendAsync(WaitingMessage message)
+    {
+        _waiting = null;
+        var description = message.Describe();
+        AddMessage(ChatMessageKind.User, description);
+        _log.Append(new ChatEntry(ChatEntryKind.User, description));
+        return SendAsync(message.Text, message.Files);
+    }
+
+    private async Task SendAsync(string text, ImmutableArray<string> files)
     {
         _lastPrompt = text;
+        _lastFiles = files;
         _activity = Thinking;
         SetWorking(true);
 
         try
         {
+            await _optionsTask;
+            var settings = GetSettings();
+
+            // Every agent can continue a conversation with other settings, but not all can change them on the way.
+            if (_session is not null && !settings.AsSpan().SequenceEqual(_sessionSettings.AsSpan()))
+            {
+                await CloseSessionAsync();
+            }
+
             if (_session is null)
             {
-                _session = await _agent.StartAsync(new AgentSessionOptions(_project.Directory, _instructions, _log.SessionId), _disposeSource.Token);
+                _sessionSettings = settings;
+                _session = await _agent.StartAsync(new AgentSessionOptions(_project.Directory, _instructions, _log.SessionId, settings), _disposeSource.Token);
                 _ = ReadEventsAsync(_session);
             }
 
-            await _session.SendAsync(text, _disposeSource.Token);
+            await _session.SendAsync(text, files, _disposeSource.Token);
         }
         catch (OperationCanceledException)
         {
@@ -346,6 +436,12 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.TurnCompleted:
                 EndTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
+
+                if (_waiting is { } waiting && !_isWorking && _notice is null)
+                {
+                    _ = SendAsync(waiting);
+                }
+
                 break;
             case AgentEventKind.SignInRequired:
                 _ = CloseSessionAsync();
@@ -390,7 +486,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _log.SetSession(null);
         await CloseSessionAsync();
         AddMessage(ChatMessageKind.Notice, $"{_agent.Name} no longer remembers the messages above and starts fresh.");
-        await SendAsync(_lastPrompt);
+        await SendAsync(_lastPrompt, _lastFiles);
     }
 
     private void ShowReply()

@@ -1,4 +1,5 @@
 ﻿using System.Buffers;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Threading.Channels;
@@ -43,11 +44,11 @@ internal sealed class ClaudeSession : IAgentSession
         _readTask = ReadAsync(_disposeSource.Token);
     }
 
-    public Task SendAsync(string text, CancellationToken cancellationToken)
+    public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentNullException.ThrowIfNull(text);
 
-        return WriteAsync(output => ClaudeRequest.WritePrompt(output, text), cancellationToken);
+        return WriteAsync(output => ClaudeRequest.WritePrompt(output, text, files), cancellationToken);
     }
 
     public Task InterruptAsync(CancellationToken cancellationToken)

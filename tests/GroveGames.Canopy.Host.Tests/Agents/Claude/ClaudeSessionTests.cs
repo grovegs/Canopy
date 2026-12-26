@@ -59,6 +59,6 @@ public sealed class ClaudeSessionTests
 
         await session.DisposeAsync().AsTask().WaitAsync(s_timeout, TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => session.SendAsync("hi", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => session.SendAsync("hi", [], TestContext.Current.CancellationToken));
     }
 }

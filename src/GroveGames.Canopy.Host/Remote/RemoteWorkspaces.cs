@@ -1,5 +1,7 @@
-﻿using System.Collections.Concurrent;
+﻿using System.Buffers;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
 using GroveGames.Canopy.Host.Games;
@@ -12,6 +14,9 @@ public sealed class RemoteWorkspaces : IWorkspaces
 {
     private const int MaxOutgoing = 256;
 
+    // Small enough that input for the game never waits long behind a file.
+    private const int FilePartSize = 64 * 1024;
+
     private readonly SynchronizationContext _context;
     private readonly List<RemoteWorkspace> _all;
     private readonly ConcurrentDictionary<ulong, RemoteWorkspace> _byId;
@@ -21,6 +26,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
     private volatile Channel<RemoteOutgoing>? _outgoing;
     private volatile RemoteConnection? _connection;
     private int _lastRequest;
+    private int _lastFile;
     private bool _isLoaded;
 
     public IReadOnlyList<IWorkspace> All => _all;
@@ -107,11 +113,11 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
     internal void Send(RemoteCommandKind kind, ulong tab, string text, int number)
     {
-        Send(new RemoteCommand(kind, tab, 0, text, number));
+        Send(new RemoteCommand(kind, tab, 0, text, number, []));
     }
 
     // Returns null when the connection is or gets lost.
-    internal Task<RemoteReply?> RequestAsync(RemoteCommandKind kind, ulong tab, string text)
+    internal Task<RemoteReply?> RequestAsync(RemoteCommandKind kind, ulong tab, string text, int number = 0, ImmutableArray<string> files = default)
     {
         if (!_isLoaded)
         {
@@ -120,8 +126,52 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
         var source = new TaskCompletionSource<RemoteReply?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _requests.Add(++_lastRequest, source);
-        Send(new RemoteCommand(kind, tab, _lastRequest, text, 0));
+        Send(new RemoteCommand(kind, tab, _lastRequest, text, number, files));
         return source.Task;
+    }
+
+    // Returns the path on the other computer, or null when the file did not get there.
+    internal async Task<string?> SendFileAsync(ulong tab, string path, CancellationToken cancellationToken)
+    {
+        var id = ++_lastFile;
+        var buffer = ArrayPool<byte>.Shared.Rent(RemoteMessage.FileHeaderSize + FilePartSize);
+
+        try
+        {
+            await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 0, useAsync: true);
+
+            if (file.Length > ReceivedFile.MaxLength || await RequestAsync(RemoteCommandKind.BeginFile, tab, Path.GetFileName(path), id) is not { IsDone: true } || _connection is not { } connection)
+            {
+                return null;
+            }
+
+            RemoteMessage.WriteFileHeader(buffer, id);
+            var length = 0L;
+
+            while (await file.ReadAsync(buffer.AsMemory(RemoteMessage.FileHeaderSize, FilePartSize), cancellationToken) is > 0 and var read)
+            {
+                await connection.SendAsync(buffer.AsMemory(0, RemoteMessage.FileHeaderSize + read), cancellationToken);
+                length += read;
+            }
+
+            var reply = await RequestAsync(RemoteCommandKind.EndFile, tab, length.ToString(CultureInfo.InvariantCulture), id);
+            return reply?.Path;
+        }
+        catch (OperationCanceledException)
+        {
+            Send(RemoteCommandKind.DropFile, tab, string.Empty, id);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            // The file cannot be read, or the connection is gone.
+            Send(RemoteCommandKind.DropFile, tab, string.Empty, id);
+            return null;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     internal void Send(RemoteInput input)

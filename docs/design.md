@@ -53,6 +53,12 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
 
+**Message box.** The text has the whole width and grows to 40% of the chat's height, so a long message can be read while it is written. Below it are a button for files, what is chosen about the agent, "Stop" while the agent works, and "Send". Enter sends, Shift+Enter starts a new line.
+
+- **While the agent works** the user can go on writing. A message then waits above the box as "Next" and goes out when the agent is done. "Edit" takes it back. More messages join the one that waits. Canopy keeps it, not the agent, so this works with every CLI and shows on every device.
+- **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
+- **Model and effort** are whatever the agent offers. The choice belongs to the project and counts from the next message.
+
 **Size of the game.** A button next to the name of the project, above the chat, chooses the size of its game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
 
 **Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
@@ -179,7 +185,7 @@ An engine cannot open a folder twice, and two agents would overwrite each other.
 
 ### What is on disk
 
-In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
+In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `agent.json` (what is chosen about the agent of a project), `files` (what other devices sent for the agent), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
 
 ### 5.1 Running Unity out of sight
 
@@ -265,6 +271,10 @@ The same design with a D3D11 shared handle and a keyed mutex, which Avalonia als
 
 **What the user sees:** their messages, the agent's replies, one line for what it is doing now, and a card when it needs permission. Tool output, costs and session details stay hidden. A permission card shows everything it approves: the whole command, or the file with its new content.
 
+**Options.** `GetOptionsAsync` gives what the user can choose about an agent as a list of options with choices. It has the shape of the config options in the Agent Client Protocol, and the UI shows it without knowing what a model is. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that.
+
+**Files.** `SendAsync` takes the message and the paths of its files, and each agent names them in its own way. A device can only name files it has sent. They are copied to `~/.canopy/projects/<key>/files`, each in a folder of its own with a cleaned name, and stay there.
+
 ### Claude
 
 Canopy starts the `claude` program the user installed, unmodified. Verified on 2.1.358 by driving the real CLI against a local mock API:
@@ -275,6 +285,8 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
 - A signed-out session answers with `error: authentication_failed`, which leads back to the sign-in screen.
 - `AskUserQuestion` is turned off, so the agent asks in plain text.
+- An `initialize` control request answers with the models and their effort levels, without a message to the model. `--resume` accepts another `--model` and `--effort`.
+- `@"/path/with spaces.png"` in a message makes the CLI read the file right away, images too. A path alone outside the project makes it ask for permission first.
 - The user's own permission settings apply. Canopy never skips permissions.
 
 An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
@@ -284,6 +296,8 @@ An app opened from Finder has a bare `PATH`, so Canopy asks the user's login she
 ### Other agents (N1b)
 
 The [Agent Client Protocol](https://agentclientprotocol.com) covers the rest with one client: JSON-RPC over stdio, with sign-in methods, streamed text and permission requests. Gemini CLI, Copilot CLI and OpenCode speak it themselves; Codex needs an adapter. Not built yet, because none is installed here to check against.
+
+A chat belongs to one agent, because only that agent remembers it. So the agent is chosen when a chat starts: a new project opens without a chat and asks for the agent, and "New chat" leads to the same place. With only one agent installed there is nothing to ask, and the chat opens right away, as it does today.
 
 ---
 
