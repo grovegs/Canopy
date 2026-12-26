@@ -10,7 +10,10 @@
 
     <Grid x:Name="ChatView" RowDefinitions="Auto,*,Auto,Auto,Auto" IsVisible="False">
       <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,12,12,8">
-        <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <DockPanel HorizontalAlignment="Left">
+          <Decorator x:Name="SizeHost" DockPanel.Dock="Right" Margin="4,0,0,0" />
+          <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
         <Button x:Name="HistoryButton" Grid.Column="1" Classes="quiet" Content="History" ToolTip.Tip="Go back to an earlier chat of this project." />
         <Button x:Name="NewChatButton" Grid.Column="2" Classes="quiet" Content="New chat" ToolTip.Tip="Start fresh. The agent forgets this conversation, your project stays as it is." />
       </Grid>

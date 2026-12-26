@@ -12,13 +12,9 @@ public sealed partial class WorkspaceView : UserControl
     private readonly IWorkspace _workspace;
     private readonly PaneLayout _layout;
     private readonly IGameView? _game;
-    private readonly GameSizeButton _sizeButton;
     private WorkspaceNotice? _notice;
 
     public IWorkspace Workspace => _workspace;
-
-    // The window puts it into its title bar, so the game keeps the whole height.
-    internal Control SizeButton => _sizeButton;
 
     internal WorkspaceView(IWorkspace workspace, IWorkspaces workspaces, PaneLayout layout)
     {
@@ -28,9 +24,12 @@ public sealed partial class WorkspaceView : UserControl
 
         _workspace = workspace;
         _layout = layout;
-        _sizeButton = new GameSizeButton(workspace, workspaces);
         InitializeComponent();
-        ChatHost.Child = new ChatPane(workspace);
+        var chat = new ChatPane(workspace);
+
+        // Next to the name of the project it belongs to, where it takes no room from the game.
+        chat.SizeHost.Child = new GameSizeButton(workspace, workspaces);
+        ChatHost.Child = chat;
 
         if (workspace is LocalWorkspace { Link: { } link } local && OperatingSystem.IsMacOS() && local.OpenLinkPlayer() is { } player)
         {

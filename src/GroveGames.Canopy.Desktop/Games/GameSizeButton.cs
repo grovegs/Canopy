@@ -22,7 +22,7 @@ internal sealed class GameSizeButton : Button
         _workspace = workspace;
         _workspaces = workspaces;
         _menu = new GameSizeMenu();
-        _flyout = new Flyout { Content = _menu, Placement = PlacementMode.BottomEdgeAlignedRight };
+        _flyout = new Flyout { Content = _menu, Placement = PlacementMode.BottomEdgeAlignedLeft };
         Flyout = _flyout;
         IsVisible = workspace.Info.EngineName.Length > 0;
         Classes.Add("quiet");
