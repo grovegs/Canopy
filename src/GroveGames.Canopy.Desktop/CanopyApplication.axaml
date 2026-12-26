@@ -4,16 +4,30 @@
              Name="Canopy"
              RequestedThemeVariant="Dark">
   <Application.Resources>
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#16181D" />
-    <SolidColorBrush x:Key="RaisedBrush" Color="#20232A" />
-    <SolidColorBrush x:Key="CodeBrush" Color="#101216" />
-    <SolidColorBrush x:Key="GameSurfaceBrush" Color="#0C0D10" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#2A2D35" />
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8A8F9C" />
+    <FontFamily x:Key="ContentControlThemeFontFamily">avares://Canopy/Assets/Fonts#Rubik</FontFamily>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#101412" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#1A231D" />
+    <SolidColorBrush x:Key="CodeBrush" Color="#0A0D0B" />
+    <SolidColorBrush x:Key="GameSurfaceBrush" Color="#0A0D0B" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#252C28" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A3AEA7" />
+    <SolidColorBrush x:Key="SelectedBrush" Color="#3300873C" />
     <SolidColorBrush x:Key="NoticeBrush" Color="#E5A25B" />
+    <SolidColorBrush x:Key="ButtonBackground" Color="#252C28" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#36403A" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1A231D" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#36403A" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#6F7A73" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#006E31" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#006E31" />
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#00873C" RegionColor="#101412" BaseHigh="#F1F5F2" ChromeMediumLow="#1A231D" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <Style Selector="TextBlock.secondary">
       <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
     </Style>
@@ -32,7 +46,7 @@
         <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
       </Style>
       <Style Selector="^.selected">
-        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+        <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
       </Style>
     </Style>
     <Style Selector="Border.tab Path">
@@ -49,7 +63,7 @@
       <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Border.user">
-      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="14,10" />
       <Setter Property="Margin" Value="48,0,0,0" />
@@ -60,6 +74,9 @@
     </Style>
     <Style Selector="Button">
       <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.accent">
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.quiet">
       <Setter Property="Background" Value="Transparent" />

@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="GroveGames.Canopy.Desktop.Tests" />
   </ItemGroup>
 </Project>
