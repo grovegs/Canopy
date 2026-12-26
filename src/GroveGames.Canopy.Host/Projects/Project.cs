@@ -60,7 +60,8 @@ public sealed partial class Project
 
         if (OperatingSystem.IsWindows())
         {
-            return path;
+            var folder = new DirectoryInfo(path);
+            return folder.Exists ? folder.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path : path;
         }
 
         var resolved = realpath(path, 0);

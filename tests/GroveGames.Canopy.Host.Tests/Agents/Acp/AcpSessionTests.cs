@@ -7,6 +7,9 @@ namespace GroveGames.Canopy.Host.Tests.Agents.Acp;
 
 public sealed class AcpSessionTests : IDisposable
 {
+    // Git brings one to Windows.
+    private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
+
     // Writes the next part of a recording for every line it gets, and keeps what it got.
     private const string Replay = """
         while read -r line; do
@@ -38,7 +41,7 @@ public sealed class AcpSessionTests : IDisposable
     {
         var path = Path.Combine(_root, "recording.jsonl");
         File.WriteAllText(path, recording);
-        var startInfo = new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'\n{Replay}"]);
+        var startInfo = new ProcessStartInfo(s_shell, ["-c", $"exec 3< '{path}'\n{Replay}"]);
         startInfo.Environment["GOT"] = _received;
         return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
     }
@@ -192,7 +195,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task Events_ProcessEnds_ReportsTheErrorItPrinted()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo("/bin/sh", ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
 
         var stopped = await ReadUntilAsync(session, AgentEventKind.Stopped);
 
@@ -203,7 +206,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task InterruptAsync_AgentThatNeverAnswers_StopsIt()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo("/bin/sh", ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
 
         await session.InterruptAsync(TestContext.Current.CancellationToken);
 

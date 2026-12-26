@@ -100,6 +100,7 @@ public sealed class GameLinkTests
     [UnsupportedOSPlatform("windows")]
     public void Constructor_NewDirectory_IsPrivateToTheUser()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no file modes. The user's folder is private there.");
         var path = CreatePath();
         var link = new GameLink(path, new TestSurfacePort());
 
