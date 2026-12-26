@@ -9,13 +9,14 @@
     </StackPanel>
 
     <Grid x:Name="ChatView" RowDefinitions="Auto,*,Auto,Auto,Auto" IsVisible="False">
-      <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,12,12,8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="20,12,12,8">
         <DockPanel HorizontalAlignment="Left">
-          <Decorator x:Name="SizeHost" DockPanel.Dock="Right" Margin="4,0,0,0" />
+          <Path x:Name="AgentIcon" Width="16" Height="16" Margin="0,0,8,0" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
           <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <Button x:Name="HistoryButton" Grid.Column="1" Classes="quiet" Content="History" ToolTip.Tip="Go back to an earlier chat of this project." />
         <Button x:Name="NewChatButton" Grid.Column="2" Classes="quiet" Content="New chat" ToolTip.Tip="Start fresh. The agent forgets this conversation, your project stays as it is." />
+        <Decorator x:Name="SettingsHost" Grid.Column="3" />
       </Grid>
       <ScrollViewer x:Name="Scroller" Grid.Row="1">
         <StackPanel x:Name="Messages" Margin="20,8,20,16" Spacing="16" />

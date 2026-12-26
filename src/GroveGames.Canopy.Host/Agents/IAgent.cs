@@ -5,6 +5,9 @@ namespace GroveGames.Canopy.Host.Agents;
 public interface IAgent
 {
     string Name { get; }
+
+    // The path of a drawing of 16 by 16.
+    string Icon { get; }
     string InstallHint { get; }
     ImmutableArray<AgentSignInMethod> SignInMethods { get; }
     Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken);

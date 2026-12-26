@@ -71,6 +71,7 @@ public sealed class ChatPaneTests
         private AgentStatus _status;
 
         public string Name => "Test";
+        public string Icon => "M1,8 H15";
         public string InstallHint => "install test";
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
         public TestSession Session => _session;
@@ -198,7 +199,7 @@ public sealed class ChatPaneTests
         {
             Click(window, "Sign in here");
 
-            await WaitForAsync(() => VisibleText(window).Contains("Test  ·  game"));
+            await WaitForAsync(() => VisibleText(window).Contains("game"));
         });
     }
 
@@ -383,7 +384,7 @@ public sealed class ChatPaneTests
             var enemy = Path.Combine(folder, "enemy.png");
             await File.WriteAllTextAsync(hero, "hero");
             await File.WriteAllTextAsync(enemy, "enemy");
-            await WaitForAsync(() => VisibleText(window).Exists(static text => text.StartsWith("Test", StringComparison.Ordinal)));
+            await WaitForAsync(() => VisibleText(window).Contains("game"));
 
             await DropAsync(window, hero);
             await DropAsync(window, enemy);

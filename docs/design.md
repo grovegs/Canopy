@@ -57,9 +57,14 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 - **While the agent works** the user can go on writing. A message then waits above the box as "Next" and goes out when the agent is done. "Edit" takes it back. More messages join the one that waits. Canopy keeps it, not the agent, so this works with every CLI and shows on every device.
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
+- **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one.
+- **Files of the project:** an at sign lists files whose path has the typed text. It is a way to name a file, not to browse.
+- **Plan first** is one of the modes. The agent then changes nothing until the user agrees to its plan, and goes on by itself after that.
 - **Model and effort** are whatever the agent offers. The choice belongs to the project and counts from the next message.
 
-**Size of the game.** A button next to the name of the project, above the chat, chooses the size of its game: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
+**Above the chat** are the icon of the agent and the name of the project on the left, and on the right the buttons for the chat and "⋯" for the settings of the project. What a setting stands at shows in the menu and in the tooltip, not in the row.
+
+**Size of the game** is such a setting: "Automatic", or one from a list such as 1080 × 1920. The user adds sizes to the list and removes them, and it is the same in every project, also from another computer. Which size is chosen belongs to the project. With "Automatic" the game follows the window. A size that does not fit the window is shown smaller, never cut. The size changes only the game: the chat stays on the right, and the border between them moves only when the user drags it. It is remembered, and is the same in every tab.
 
 **Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
 
@@ -271,7 +276,9 @@ The same design with a D3D11 shared handle and a keyed mutex, which Avalonia als
 
 **What the user sees:** their messages, the agent's replies, one line for what it is doing now, and a card when it needs permission. Tool output, costs and session details stay hidden. A permission card shows everything it approves: the whole command, or the file with its new content.
 
-**Options.** `GetOptionsAsync` gives what the user can choose about an agent as a list of options with choices. It has the shape of the config options in the Agent Client Protocol, and the UI shows it without knowing what a model is. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that.
+**Options and commands.** `GetFeaturesAsync` gives what the user can choose about an agent as a list of options with choices, and its commands. Both have the shape they have in the Agent Client Protocol, and the UI shows it without knowing what a model is. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that. An agent can also change an option itself (`SettingChanged`), and then its session goes on.
+
+A command goes to the agent as the text of the message, and `@path` too, because that is how the CLIs and the protocol do it. Canopy finds the files itself, with `git ls-files`, so ignored ones are left out.
 
 **Files.** `SendAsync` takes the message and the paths of its files, and each agent names them in its own way. A device can only name files it has sent. They are copied to `~/.canopy/projects/<key>/files`, each in a folder of its own with a cleaned name, and stay there.
 
@@ -285,9 +292,10 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
 - A signed-out session answers with `error: authentication_failed`, which leads back to the sign-in screen.
 - `AskUserQuestion` is turned off, so the agent asks in plain text.
-- An `initialize` control request answers with the models and their effort levels, without a message to the model. `--resume` accepts another `--model` and `--effort`.
+- An `initialize` control request answers with the models, their effort levels, the commands and the permission mode of the user's settings, without a message to the model. Canopy lists only the built-in commands that make sense in a chat, but others work when typed. `--resume` accepts another `--model` and `--effort`.
 - `@"/path/with spaces.png"` in a message makes the CLI read the file right away, images too. A path alone outside the project makes it ask for permission first.
-- The user's own permission settings apply. Canopy never skips permissions.
+- In plan mode the agent asks through `ExitPlanMode`, whose input has the plan. After a yes the CLI reports the mode it returns to. A resumed conversation keeps plan mode, so leaving it takes `--permission-mode manual`.
+- The user's own permission settings apply. Canopy never skips permissions, and offers to accept edits without asking only when that is what the user's settings already say.
 
 An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
 

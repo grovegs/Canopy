@@ -56,6 +56,7 @@ public sealed class MainWindowTests
     private sealed class TestAgent : IAgent
     {
         public string Name => "Test";
+        public string Icon => "M1,8 H15";
         public string InstallHint => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
 

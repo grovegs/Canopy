@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -36,7 +37,11 @@ public sealed partial class ChatPane : UserControl
         _firstNew = NothingNew;
         InitializeComponent();
 
-        Header.Text = $"{workspace.Info.AgentName}  ·  {workspace.Info.Name}";
+        Header.Text = workspace.Info.Name;
+        AgentIcon.Data = Geometry.Parse(workspace.Info.AgentIcon);
+        AgentIcon.IsVisible = workspace.Info.AgentIcon.Length > 0;
+        ToolTip.SetTip(AgentIcon, workspace.Info.AgentName);
+        AutomationProperties.SetName(AgentIcon, workspace.Info.AgentName);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         AddFileButton.Click += OnAddFileClick;

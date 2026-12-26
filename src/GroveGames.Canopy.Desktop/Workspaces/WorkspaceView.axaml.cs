@@ -28,7 +28,7 @@ public sealed partial class WorkspaceView : UserControl
         var chat = new ChatPane(workspace);
 
         // Next to the name of the project it belongs to, where it takes no room from the game.
-        chat.SizeHost.Child = new GameSizeButton(workspace, workspaces);
+        chat.SettingsHost.Child = new WorkspaceSettingsButton(workspace, workspaces);
         ChatHost.Child = chat;
 
         if (workspace is LocalWorkspace { Link: { } link } local && OperatingSystem.IsMacOS() && local.OpenLinkPlayer() is { } player)

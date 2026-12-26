@@ -76,6 +76,7 @@ public sealed class RemoteTabsTests
         private TestSession _session;
 
         public string Name => "Test";
+        public string Icon => "M1,8 H15";
         public string InstallHint => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
         public TestSession Session => _session;
@@ -377,9 +378,14 @@ public sealed class RemoteTabsTests
         window.UpdateLayout();
     }
 
+    private static bool HasSize(Window window, string size)
+    {
+        return window.GetLogicalDescendants().OfType<Button>().Any(button => button.IsShown() && AutomationProperties.GetName(button) == "Settings" && ToolTip.GetTip(button) is string tip && tip.EndsWith(size, StringComparison.Ordinal));
+    }
+
     private static GameSizeMenu OpenSizes(Window window)
     {
-        var button = window.GetLogicalDescendants().OfType<Button>().Single(button => button.IsShown() && button.Content is string text && text.EndsWith(" ▾", StringComparison.Ordinal));
+        var button = window.GetLogicalDescendants().OfType<Button>().Single(button => button.IsShown() && AutomationProperties.GetName(button) == "Settings");
         button.Flyout!.ShowAt(button);
         return (GameSizeMenu)((Flyout)button.Flyout).Content!;
     }
@@ -514,15 +520,15 @@ public sealed class RemoteTabsTests
             Assert.True(engine.Size.IsEmpty);
             text.Text = "390 x 844";
             Click(menu, "Add");
-            await WaitForAsync(() => engine.Size == new GameSize(390, 844) && FindButton(notebook, "390 × 844 ▾") is not null && FindButton(mac, "390 × 844 ▾") is not null);
+            await WaitForAsync(() => engine.Size == new GameSize(390, 844) && HasSize(notebook, "390 × 844") && HasSize(mac, "390 × 844"));
 
             menu = OpenSizes(mac);
             ClickItem(menu, "1080 × 1920");
-            await WaitForAsync(() => engine.Size == new GameSize(1080, 1920) && FindButton(notebook, "1080 × 1920 ▾") is not null);
+            await WaitForAsync(() => engine.Size == new GameSize(1080, 1920) && HasSize(notebook, "1080 × 1920"));
 
             menu = OpenSizes(notebook);
             menu.GetLogicalDescendants().OfType<Button>().First(button => Equals(ToolTip.GetTip(button), "Remove 1080 × 1920")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await WaitForAsync(() => engine.Size.IsEmpty && FindButton(notebook, "Automatic ▾") is not null);
+            await WaitForAsync(() => engine.Size.IsEmpty && HasSize(notebook, "Automatic"));
             Assert.Null(FindSize(OpenSizes(mac), "1080 × 1920"));
         });
     }
@@ -544,7 +550,7 @@ public sealed class RemoteTabsTests
             foreach (var size in (string[])["1080 × 1920", "1920 × 1080", "Automatic"])
             {
                 ClickItem(OpenSizes(mac), size);
-                await WaitForAsync(() => FindButton(mac, size + " ▾") is not null);
+                await WaitForAsync(() => HasSize(mac, size));
                 mac.UpdateLayout();
                 Assert.Equal(width, game.Bounds.Width);
             }
