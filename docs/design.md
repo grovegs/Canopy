@@ -23,7 +23,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 2. **A chat, not a terminal.** The user signs in to a CLI agent and talks to it. Canopy shows the conversation and what needs an answer, never logs.
 3. **A live game view.** 60 FPS, under 100 ms from tap to response, and at most 2 ms added to the engine's frame.
 4. **Mobile is a remote view of the desktop.** It connects to Canopy, never to the engine.
-5. **Any engine.** Canopy shows whatever connects and speaks its frame protocol. Unity first, GroveEngine (.NET) second.
+5. **Any engine.** Canopy shows whatever connects and speaks its frame protocol. Unity first, then Godot and HTML games, then GroveEngine (.NET).
 6. **Secure by default.** No remote access without authentication: whoever controls the agent controls the machine.
 
 ### Non-goals
@@ -239,6 +239,21 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 
 **Size of the picture.** Canopy runs a small script through `unity command eval` that calls `PlayModeWindow.SetCustomRenderingResolution`. Checked in Unity: it takes about 1 s, also works while the game runs, and keeps changing one entry named "Canopy" instead of adding one per size. An Editor that compiles takes no commands, so Canopy tries for a minute, and again whenever Unity opens. With "Automatic" Unity gets the pixels of the view a moment after the user stops dragging. Until then the picture is scaled.
 
+### 5.3 Godot
+
+`GodotEngine` runs a folder with a `project.godot`. Checked with Godot 4.6 and 4.8 on macOS, GDScript and C#, with the Forward+ and the Compatibility renderer.
+
+- **The game, not the editor.** The agent edits scenes and scripts as text, and the game needs no editor to run. So Canopy starts Godot with the project, and an editor the user has open is not affected. Nothing is added to the project.
+- **Without a window.** `--headless` draws nothing. Since 4.5 the editor on macOS shows a game inside its own window, with `--embedded`, and Canopy uses the same: the game draws, but has no window and no icon in the Dock. It takes Canopy for the debugger, over a Unix socket only the user can open (`--remote-debug unix://`, no port).
+- **Picture and input.** Canopy starts the game with a script of its own, `runner.gd`, that loads the main scene. It reads the picture back from the GPU without waiting, encodes JPEGs on other threads, and stops while six of them wait for Canopy. Autoloads work as usual. The main loop is the script, so a project with a main loop of its own does not work.
+- **Order of input.** Godot's debugger reads messages from inside a script every 2048 lines. A message can then be handled in the middle of the one before, which turns the order around. So every message has a number, and the runner applies them in order once a frame.
+- **Changes.** One second after the last changed file Canopy runs `--import`, about 2 s, and starts the game again. The old one stays on screen until then. What Godot writes itself does not count as a change.
+- **C#.** Needs the .NET edition. Canopy runs `dotnet build` first. Godot's own `--build-solutions` hides the errors, and any start of its editor silently moves an old `.csproj` to a newer .NET, so nothing is imported before the build works.
+- **When it ends.** The game's own "Quit", or a crash, is a question with "Run again", and with "Ask to fix it" for a crash. A file that changes also starts it again.
+- **When Canopy is gone.** Canopy sends a sign of life every second, and the game ends after 10 seconds without one.
+- **Saves.** `user://` is the one the user's own runs of the game use.
+- **Limits.** Only macOS for now: Windows and Linux have no `--embedded`, and a window placed off the screen is not tried. The first run after an import draws slowly while shaders compile. An SVG icon, which new projects have, shows as Godot's.
+
 ---
 
 ## 6. Game view on the desktop
@@ -412,6 +427,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                                            |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                                       |
 | N2c | HTML games     | **Done** on macOS. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                                 |
+| N2d | Godot          | **Done** on macOS, with small test projects. GDScript and C# games run without a window, take pointer and keyboard, run again after a change, and ask when they stop. A real game is not tried yet                                        |
 | N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off               |
 | N3b | Shared tabs    | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video |
 | N3c | From outside   | The same through the tunnel, turned on together with access to this computer                                                                                                                                                              |
@@ -457,6 +473,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                      |
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
 | Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
+| Q13 | How does Godot run without a window on Windows and Linux? `--position` off the screen on Windows and a virtual display on Linux are candidates.                                                                                                                                                         |
 | Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                 |
 
 ---

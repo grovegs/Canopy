@@ -539,6 +539,24 @@ public sealed class MainWindowTests
     }
 
     [Fact]
+    public Task Question_AskAgentWhileTheEngineIsOpen_AnswersWhenTheAgentIsDone()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            engine.Change(Ask("null in Player", EngineChoiceKind.AskAgent, "Ask to fix it", "Fix Player"));
+            await WaitForAsync(() => IsShown(window, "null in Player"));
+
+            Click(window, "Ask to fix it");
+
+            await WaitForAsync(() => engine.Calls.Count == 2);
+            Assert.Equal(["open One", "answer"], engine.Calls.Select(call => call.TrimEnd()));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
     public Task Question_Answered_ReachesTheEngineOnce()
     {
         return RunAsync(async (root, engine) =>

@@ -9,9 +9,9 @@ A native desktop app for developing a game: the running game on the left, a chat
 - **Other computers:** open the tabs of your Mac on another computer, with its games and conversations. Off until you turn it on.
 - **Mobile:** the same interface, connected to the desktop app. Not built yet.
 
-Unity and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
+Unity, Godot and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
 
-> Status: early. The desktop app has a working chat with Claude and shows a running Unity or HTML game on macOS. See [docs/design.md](docs/design.md).
+> Status: early. The desktop app has a working chat with Claude and shows a running Unity, Godot or HTML game on macOS. See [docs/design.md](docs/design.md).
 
 ## Run
 

@@ -19,7 +19,7 @@ internal sealed class HtmlPage : IGameStream
 
     private readonly string _root;
     private readonly string _profile;
-    private readonly HtmlLog _log;
+    private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _lock;
     private readonly HashSet<ushort> _pressedKeys;
@@ -67,7 +67,7 @@ internal sealed class HtmlPage : IGameStream
 
         _root = Path.GetDirectoryName(Path.GetFullPath(page))!;
         _profile = project.BrowserPath;
-        _log = new HtmlLog(project.EngineLogPath);
+        _log = new GameLog(project.EngineLogPath);
         _timeProvider = timeProvider;
         _lock = new Lock();
         _pressedKeys = [];

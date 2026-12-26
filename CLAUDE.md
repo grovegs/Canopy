@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-GroveGames.Canopy is a native desktop app for developing a game: the running game on the left, a chat with a CLI agent on the right (Claude, or Codex, Gemini and Grok over ACP). The mobile app is the same interface, connected to the desktop app. Unity is the first engine, GroveEngine the second.
+GroveGames.Canopy is a native desktop app for developing a game: the running game on the left, a chat with a CLI agent on the right (Claude, or Codex, Gemini and Grok over ACP). The mobile app is the same interface, connected to the desktop app. Unity, Godot and HTML games work, GroveEngine is next.
 
 **Read `docs/design.md` before any change.** It is the source of truth for architecture, naming, protocol and milestones. If an implementation needs to deviate from it, update the design doc in the same change and say why.
 
