@@ -1,12 +1,16 @@
 ﻿using System.Collections.Immutable;
+using System.Net;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.Desktop;
 
@@ -24,14 +28,23 @@ public sealed partial class MainWindow : Window
     private readonly StartPane _start;
     private readonly List<WorkspaceTab> _tabs;
     private readonly List<string> _recent;
+    private readonly RemoteAccess _access;
+    private readonly RemoteComputers _computers;
+    private readonly ComputersMenu _menu;
+    private readonly AccessPage _accessPage;
+    private readonly ConnectPage _connectPage;
+    private readonly ComputerPage _computerPage;
     private WorkspaceTab? _selected;
+    private RemoteComputer? _computer;
+    private Control? _page;
+    private TaskCompletionSource<bool>? _allowing;
     private Task _closeTask;
     private Action? _confirmed;
     private bool _isWaitingToClose;
     private bool _isQuitting;
     private bool _isClosing;
 
-    public MainWindow(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider, string? directory)
+    public MainWindow(IAgent agent, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, TimeProvider timeProvider, string? directory)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(createLink);
@@ -48,19 +61,42 @@ public sealed partial class MainWindow : Window
         _start = new StartPane();
         _tabs = [];
         _closeTask = Task.CompletedTask;
+        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, timeProvider);
+        _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
+        _menu = new ComputersMenu();
+        _accessPage = new AccessPage(_access) { IsVisible = false };
+        _connectPage = new ConnectPage(_computers) { IsVisible = false };
+        _computerPage = new ComputerPage { IsVisible = false };
         InitializeComponent();
-        Pages.Children.Add(_start);
+        Pages.Children.AddRange([_start, _accessPage, _connectPage, _computerPage]);
+        MenuHost.Child = _menu;
         _start.ProjectChosen += Open;
         _start.CopyRequested += OpenCopy;
         _start.SwitchRequested += project => Select(Find(project));
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         NewTabButton.Click += (_, _) => Select(null);
+        ComputerButton.Click += (_, _) => ShowMenu(!MenuPanel.IsVisible);
+        MenuPanel.PointerPressed += OnMenuPanelPressed;
+        _menu.ComputerChosen += ShowComputer;
+        _menu.AccessChosen += () => ShowPage(_accessPage);
+        _menu.ConnectChosen += () => ShowPage(_connectPage);
+        _accessPage.Closed += LeavePage;
+        _connectPage.Closed += LeavePage;
+        _connectPage.Connected += ShowComputer;
+        _computerPage.RemoveRequested += RemoveComputer;
+        AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
+        RefuseButton.Click += (_, _) => _allowing?.TrySetResult(false);
+        _access.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
+        _computers.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
         var saved = _file.Load();
         _recent = [.. saved.Recent];
         Restore(saved, directory);
+        _computers.Start();
+        _ = RestoreAccessAsync();
+        ShowRemote();
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -111,6 +147,8 @@ public sealed partial class MainWindow : Window
         }
 
         _isClosing = true;
+        _connectPage.Stop();
+        await Task.WhenAll(_access.DisposeAsync().AsTask(), _computers.DisposeAsync().AsTask());
         await Task.WhenAll(_tabs.Select(tab => tab.View.DisposeAsync().AsTask()));
         Close();
     }
@@ -215,6 +253,9 @@ public sealed partial class MainWindow : Window
     private void Select(WorkspaceTab? selected)
     {
         _selected = selected;
+        _computer = null;
+        HidePages();
+        ShowRemote();
 
         foreach (var tab in _tabs)
         {
@@ -299,6 +340,156 @@ public sealed partial class MainWindow : Window
         await _worktrees.RemoveIfUnchangedAsync(tab.View.Project.Directory, CancellationToken.None);
     }
 
+    private void ShowMenu(bool isShown)
+    {
+        MenuPanel.IsVisible = isShown;
+
+        if (isShown)
+        {
+            _menu.Show(_computers.All, _computer, _access.IsOn);
+        }
+    }
+
+    private void ShowComputer(RemoteComputer? computer)
+    {
+        if (computer is null)
+        {
+            LeavePage();
+            return;
+        }
+
+        _computer = computer;
+        ShowPage(_computerPage);
+        Title = $"{computer.Name} — Canopy";
+    }
+
+    // Covers the tab, which keeps running. The user comes back to it.
+    private void ShowPage(Control page)
+    {
+        if (page != _computerPage)
+        {
+            _computer = null;
+        }
+
+        HidePages();
+        _start.IsVisible = false;
+
+        foreach (var tab in _tabs)
+        {
+            tab.SetSelected(false);
+            tab.View.Hide();
+        }
+
+        _page = page;
+        page.IsVisible = true;
+
+        if (page == _accessPage)
+        {
+            _accessPage.Open();
+        }
+        else if (page == _connectPage)
+        {
+            _connectPage.Open();
+        }
+
+        ShowRemote();
+    }
+
+    private void LeavePage()
+    {
+        Select(_selected);
+    }
+
+    private void HidePages()
+    {
+        ShowMenu(false);
+
+        if (_page == _connectPage)
+        {
+            _connectPage.Stop();
+        }
+
+        if (_page is { } page)
+        {
+            page.IsVisible = false;
+            _page = null;
+        }
+    }
+
+    private void ShowRemote()
+    {
+        var isHere = _computer is null;
+        ComputerText.Text = isHere ? ThisComputer.Label : _computer!.Name;
+        AccessDot.IsVisible = _access.IsOn;
+        TabsScroller.IsVisible = isHere;
+        NewTabButton.IsVisible = isHere;
+
+        if (MenuPanel.IsVisible)
+        {
+            ShowMenu(true);
+        }
+
+        if (_page == _accessPage)
+        {
+            _accessPage.Refresh();
+        }
+
+        if (_computer is not null)
+        {
+            _computerPage.Show(_computer);
+        }
+    }
+
+    private async void RemoveComputer(RemoteComputer computer)
+    {
+        LeavePage();
+        await _computers.RemoveAsync(computer);
+    }
+
+    private async Task RestoreAccessAsync()
+    {
+        try
+        {
+            await _access.RestoreAsync(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The menu shows that it is off, and turning it on says why.
+        }
+    }
+
+    // Comes from any thread. Only a click allows, because Enter could be meant for the chat.
+    private Task<bool> AllowDeviceAsync(string name, CancellationToken cancellationToken)
+    {
+        return Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            if (_allowing is not null)
+            {
+                return false;
+            }
+
+            var allowing = new TaskCompletionSource<bool>();
+            _allowing = allowing;
+            using var registration = cancellationToken.Register(() => allowing.TrySetResult(false));
+            AllowText.Text = $"Allow “{name}”?";
+            AllowDetails.Text = $"It opened your link and wants to use {ThisComputer.LabelInText}. It can then do everything your agents can do here.";
+            AllowPanel.IsVisible = true;
+            RefuseButton.Focus();
+            var isAllowed = await allowing.Task;
+            AllowPanel.IsVisible = false;
+            _allowing = null;
+            return isAllowed;
+        });
+    }
+
+    private void OnMenuPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == MenuPanel)
+        {
+            ShowMenu(false);
+        }
+    }
+
     private void Save()
     {
         _file.Save(new OpenTabs([.. _tabs.Select(tab => tab.View.Project.Directory)], [.. _recent], _selected is null ? 0 : _tabs.IndexOf(_selected)));
@@ -306,7 +497,14 @@ public sealed partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (ConfirmPanel.IsVisible || e.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+        if (e.Key == Key.Escape && MenuPanel.IsVisible)
+        {
+            ShowMenu(false);
+            e.Handled = true;
+            return;
+        }
+
+        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || _computer is not null || e.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
         {
             return;
         }

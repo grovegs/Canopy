@@ -1,10 +1,13 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Net;
 using System.Threading.Channels;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
+using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
@@ -167,7 +170,7 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory)
     {
-        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), TimeProvider.System, directory);
+        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), TimeProvider.System, directory);
         window.Show();
         return window;
     }
@@ -187,6 +190,40 @@ public sealed class MainWindowTests
         {
             Click(window, label);
         }
+    }
+
+    private static void ChooseInMenu(Window window, string label)
+    {
+        if (!window.GetLogicalDescendants().OfType<ComputersMenu>().Single().IsShown())
+        {
+            ClickItem(window, "▾");
+        }
+
+        ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
+    }
+
+    private static void ClickItem(ILogical parent, string label)
+    {
+        parent.GetLogicalDescendants().OfType<Button>()
+            .Single(b => b.IsShown() && b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == label))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static async Task<string> CopyLinkAsync(Window window)
+    {
+        ChooseInMenu(window, $"Allow access to {ThisComputer.LabelInText}…");
+        window.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
+        await WaitForAsync(() => IsShown(window, "It works once"));
+        Click(window, "Copy link for a new device");
+        await WaitForAsync(() => IsShown(window, "Copied."));
+        return await window.Clipboard!.TryGetTextAsync() ?? string.Empty;
+    }
+
+    private static void Connect(Window window, string link)
+    {
+        ChooseInMenu(window, "Connect to another computer…");
+        window.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        Click(window, "Connect");
     }
 
     private static List<string> Tabs(Window window)
@@ -513,6 +550,78 @@ public sealed class MainWindowTests
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
             Assert.Equal(["open One", "answer 7 1"], engine.Calls);
             await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Computers_PairedByLink_AreSwitchedInTheMenu()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var mac = Open(root, engine, null);
+            var notebook = Open(Path.Combine(root, "notebook"), new TestEngine(), Path.Combine(root, "One"));
+            var link = await CopyLinkAsync(mac);
+
+            Connect(notebook, link);
+            await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name}”?"));
+            Click(mac, "Allow");
+            await WaitForAsync(() => IsShown(notebook, "Connected."));
+            Assert.False(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            await WaitForAsync(() => IsShown(mac, "Connected now"));
+
+            ChooseInMenu(notebook, ThisComputer.Label);
+            Assert.True(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            Assert.False(IsShown(notebook, "Connected."));
+            ChooseInMenu(notebook, ThisComputer.Name);
+
+            Click(mac, "Remove");
+            await WaitForAsync(() => IsShown(notebook, "This computer was removed there."));
+            Click(notebook, "Remove this computer");
+            Assert.True(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+
+            await CloseAsync(notebook);
+            await CloseAsync(mac);
+        });
+    }
+
+    [Fact]
+    public Task Connect_NotAllowed_SaysSo()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var mac = Open(root, engine, null);
+            var notebook = Open(Path.Combine(root, "notebook"), new TestEngine(), null);
+
+            Connect(notebook, "https://example.com");
+            Assert.True(IsShown(notebook, "This is not a Canopy link."));
+            Connect(notebook, await CopyLinkAsync(mac));
+            await WaitForAsync(() => IsShown(mac, "Allow “"));
+            Click(mac, "Don't allow");
+
+            await WaitForAsync(() => IsShown(notebook, "The other computer did not allow it."));
+            Assert.False(IsShown(mac, "Devices"));
+            await CloseAsync(notebook);
+            await CloseAsync(mac);
+        });
+    }
+
+    [Fact]
+    public Task Connect_Cancelled_TakesTheQuestionAway()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var mac = Open(root, engine, null);
+            var notebook = Open(Path.Combine(root, "notebook"), new TestEngine(), null);
+            Connect(notebook, await CopyLinkAsync(mac));
+            await WaitForAsync(() => IsShown(mac, "Allow “"));
+
+            Click(notebook, "Cancel");
+
+            Assert.True(IsShown(notebook, "Open your game"));
+            await WaitForAsync(() => !IsShown(mac, "Allow “"));
+            Assert.False(IsShown(mac, "Devices"));
+            await CloseAsync(notebook);
+            await CloseAsync(mac);
         });
     }
 }
