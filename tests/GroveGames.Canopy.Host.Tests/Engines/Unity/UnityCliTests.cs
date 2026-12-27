@@ -154,6 +154,24 @@ public sealed class UnityCliTests : IDisposable
         Assert.Equal(expected, UnityCli.IsEditor(arguments, directory, isHidden));
     }
 
+    [Fact]
+    public void CountEditors_Processes_CountsEachEditorOnce()
+    {
+        string[] processes =
+        [
+            "  101 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -projectPath /game -canopyHidden",
+            "  102 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -adb2 -batchMode -name AssetImportWorker0 -projectPath /game",
+            "  103 /Users/me/My Editors/Unity.app/Contents/MacOS/Unity -projectpath /other",
+            "  104 /bin/sh -c /Applications/Unity.app/Contents/MacOS/Unity -batchMode",
+            "  105 /Applications/Unity Hub.app/Contents/MacOS/Unity Hub",
+            "  106 /Applications/Unity.app/Contents/MacOS/UnityShaderCompiler",
+            "",
+        ];
+
+        Assert.Equal(2, UnityCli.CountEditors(processes, []));
+        Assert.Equal(3, UnityCli.CountEditors(processes, ["/game", "/third"]));
+    }
+
     [Theory]
     [InlineData("""{"dependencies":{"com.grovegames.canopy":"0.1.0"}}""", true)]
     [InlineData("""{"dependencies":{}}""", false)]

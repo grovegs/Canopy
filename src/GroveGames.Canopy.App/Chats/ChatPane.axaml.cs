@@ -33,7 +33,6 @@ public sealed partial class ChatPane : UserControl
     private readonly bool _isTouch;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
-    private string _agentIcon;
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
@@ -50,11 +49,11 @@ public sealed partial class ChatPane : UserControl
 
         _workspace = workspace;
         _isTouch = isTouch;
-        _agentIcon = string.Empty;
         _firstNew = NothingNew;
         InitializeComponent();
 
         Header.Text = workspace.Info.Name;
+        ShowEngine(workspace.Info);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         Input.PropertyChanged += OnInputChanged;
@@ -114,6 +113,19 @@ public sealed partial class ChatPane : UserControl
         GameDot.Classes.Set("working", !state.IsAsking);
     }
 
+    private void ShowEngine(WorkspaceInfo info)
+    {
+        if (info.EngineIcon.Length == 0)
+        {
+            return;
+        }
+
+        EngineIcon.IsVisible = true;
+        EngineIcon.Data = Geometry.Parse(info.EngineIcon);
+        ToolTip.SetTip(EngineIcon, info.EngineName);
+        AutomationProperties.SetName(EngineIcon, info.EngineName);
+    }
+
     private void UseTouch()
     {
         LeaveButton.IsVisible = true;
@@ -161,7 +173,6 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         var wasShown = ChatView.IsVisible;
-        ShowAgent(state);
         ShowNotice(state.Agent);
         ShowPermission(state.Permission);
         Activity.Text = state.Activity;
@@ -189,21 +200,6 @@ public sealed partial class ChatPane : UserControl
         {
             Input.Focus();
         }
-    }
-
-    private void ShowAgent(WorkspaceState state)
-    {
-        AgentIcon.IsVisible = state.AgentIcon.Length > 0;
-
-        if (_agentIcon == state.AgentIcon)
-        {
-            return;
-        }
-
-        _agentIcon = state.AgentIcon;
-        AgentIcon.Data = _agentIcon.Length > 0 ? Geometry.Parse(_agentIcon) : null;
-        ToolTip.SetTip(AgentIcon, state.AgentName);
-        AutomationProperties.SetName(AgentIcon, state.AgentName);
     }
 
     private void ShowNotice(WorkspaceNotice? notice)

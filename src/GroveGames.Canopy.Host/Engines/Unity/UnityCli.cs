@@ -19,7 +19,12 @@ public sealed class UnityCli : IEngine
     private const string DialogFile = "dialog.json";
     private const string DialogAnswerFile = "dialog-answer";
     private const string UpdaterMark = "[API Updater] Updated Files:";
+    private const string OpenAnywayAnswer = "more";
+    private const string EditorProgram = "/Unity.app/Contents/MacOS/Unity";
     private const int MaxLines = 10;
+
+    // Section 2.8 of Unity's Editor terms. A plan can allow more, which nothing on this computer tells.
+    private const int MaxEditors = 3;
 
     // Without a limit a command waits forever for an Editor that hangs.
     private const string CommandTimeoutSeconds = "10";
@@ -48,6 +53,8 @@ public sealed class UnityCli : IEngine
 
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
+    private readonly List<string> _opening;
+    private readonly Lock _openingLock;
     private string? _command;
     private string? _path;
 
@@ -64,6 +71,8 @@ public sealed class UnityCli : IEngine
 
         _dataDirectory = dataDirectory;
         _timeProvider = timeProvider;
+        _opening = [];
+        _openingLock = new Lock();
     }
 
     public bool Supports(string directory)
@@ -145,56 +154,21 @@ public sealed class UnityCli : IEngine
             return EngineResult.Open();
         }
 
-        if (!isOpen)
+        if (!isOpen && !await TryTakePlaceAsync(directory, answer == OpenAnywayAnswer).ConfigureAwait(false))
         {
-            File.Delete(project.EngineLogPath);
-            File.Delete(project.ConsoleLogPath);
-            File.Delete(GetPath(directory, DialogFile));
-            File.Delete(GetPath(directory, DialogAnswerFile));
-            SetBackupsAside(directory, Path.Combine(project.RecoveredPath, _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
+            return AskToOpenMore();
         }
-
-        using var hider = isOpen ? null : StartHider();
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         try
         {
-            var arguments = $"{HiddenArgument} -logFile \"{project.EngineLogPath}\"";
-            var open = RunAsync(["open", directory, "--args", arguments, "--until-ready", "--timeout", OpenTimeoutSeconds, "--json"], stop.Token);
-            var dialog = WaitForDialogAsync(project.EngineLogPath, stop.Token);
-
-            var openDialog = WaitForOpenDialogAsync(directory, true, stop.Token);
-            var first = await Task.WhenAny(open, dialog, openDialog).ConfigureAwait(false);
-
-            if (first == openDialog && !cancellationToken.IsCancellationRequested)
-            {
-                await stop.CancelAsync().ConfigureAwait(false);
-                await IgnoreCancellationAsync(Task.WhenAll(open, dialog)).ConfigureAwait(false);
-                return EngineResult.Open();
-            }
-
-            if (first == dialog && !cancellationToken.IsCancellationRequested)
-            {
-                // Unity waits for an answer where nobody can see it, and takes no commands. The user is asked in the tab instead.
-                await stop.CancelAsync().ConfigureAwait(false);
-                await IgnoreCancellationAsync(Task.WhenAll(open, openDialog)).ConfigureAwait(false);
-                await TerminateAsync(directory).ConfigureAwait(false);
-                return await dialog.ConfigureAwait(false);
-            }
-
-            var output = await open.ConfigureAwait(false);
-            await stop.CancelAsync().ConfigureAwait(false);
-            await IgnoreCancellationAsync(Task.WhenAll(dialog, openDialog)).ConfigureAwait(false);
-            return ReadError(output) is { } error ? EngineResult.Failed(error) : EngineResult.Open();
-        }
-        catch (OperationCanceledException)
-        {
-            await TerminateAsync(directory).ConfigureAwait(false);
-            throw;
+            return await OpenAsync(project, isOpen, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            Stop(hider);
+            lock (_openingLock)
+            {
+                _opening.Remove(directory);
+            }
         }
     }
 
@@ -522,6 +496,12 @@ public sealed class UnityCli : IEngine
         return end == arguments.Length || arguments[end] == ' ';
     }
 
+    // Counts the Editors of all projects, and the ones on their way that are not running yet.
+    internal static int CountEditors(IReadOnlyList<string> processes, IReadOnlyList<string> opening)
+    {
+        return processes.Count(IsAnyEditor) + opening.Count(directory => !processes.Any(process => IsEditor(process, directory, false)));
+    }
+
     internal static bool HasPackage(string directory)
     {
         var packages = Path.Combine(directory, "Packages");
@@ -562,6 +542,17 @@ public sealed class UnityCli : IEngine
         Directory.Delete(backups, recursive: true);
     }
 
+    private static EngineResult AskToOpenMore()
+    {
+        return EngineResult.Question(
+            $"{MaxEditors} Unity Editors are already open on this computer.",
+            "Unity's terms allow no more at the same time, unless your plan does. Close the tab of another Unity game, or an Editor you opened yourself, then try again.",
+            [
+                new EngineChoice(EngineChoiceKind.Answer, "Try again", string.Empty),
+                new EngineChoice(EngineChoiceKind.Answer, "My plan allows more", OpenAnywayAnswer),
+            ]);
+    }
+
     private static EngineResult AskToSave(string unsaved)
     {
         return EngineResult.Question(
@@ -582,6 +573,21 @@ public sealed class UnityCli : IEngine
                 new EngineChoice(EngineChoiceKind.Answer, "Try again", string.Empty),
                 new EngineChoice(EngineChoiceKind.Answer, "Force it to close", DiscardAnswer),
             ]);
+    }
+
+    private static bool IsAnyEditor(string process)
+    {
+        var program = process.AsSpan().TrimStart().TrimStart("0123456789").TrimStart();
+        var end = program.IndexOf(EditorProgram, StringComparison.Ordinal);
+
+        // Another program can have the path of an Editor among its arguments.
+        if (end < 0 || program[0] != '/' || program[..end].Contains(" /", StringComparison.Ordinal) || program[..end].Contains(" -", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var arguments = program[(end + EditorProgram.Length)..];
+        return (arguments.IsEmpty || arguments[0] == ' ') && !arguments.Contains(" -adb2 ", StringComparison.Ordinal);
     }
 
     private static bool IsRelevant(string line)
@@ -609,6 +615,86 @@ public sealed class UnityCli : IEngine
         }
     }
 
+    private async Task<EngineResult> OpenAsync(Project project, bool isOpen, CancellationToken cancellationToken)
+    {
+        var directory = project.Directory;
+
+        if (!isOpen)
+        {
+            File.Delete(project.EngineLogPath);
+            File.Delete(project.ConsoleLogPath);
+            File.Delete(GetPath(directory, DialogFile));
+            File.Delete(GetPath(directory, DialogAnswerFile));
+            SetBackupsAside(directory, Path.Combine(project.RecoveredPath, _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
+        }
+
+        using var hider = isOpen ? null : StartHider();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        try
+        {
+            var arguments = $"{HiddenArgument} -logFile \"{project.EngineLogPath}\"";
+            var open = RunAsync(["open", directory, "--args", arguments, "--until-ready", "--timeout", OpenTimeoutSeconds, "--json"], stop.Token);
+            var dialog = WaitForDialogAsync(project.EngineLogPath, stop.Token);
+
+            var openDialog = WaitForOpenDialogAsync(directory, true, stop.Token);
+            var first = await Task.WhenAny(open, dialog, openDialog).ConfigureAwait(false);
+
+            if (first == openDialog && !cancellationToken.IsCancellationRequested)
+            {
+                await stop.CancelAsync().ConfigureAwait(false);
+                await IgnoreCancellationAsync(Task.WhenAll(open, dialog)).ConfigureAwait(false);
+                return EngineResult.Open();
+            }
+
+            if (first == dialog && !cancellationToken.IsCancellationRequested)
+            {
+                // Unity waits for an answer where nobody can see it, and takes no commands. The user is asked in the tab instead.
+                await stop.CancelAsync().ConfigureAwait(false);
+                await IgnoreCancellationAsync(Task.WhenAll(open, openDialog)).ConfigureAwait(false);
+                await TerminateAsync(directory).ConfigureAwait(false);
+                return await dialog.ConfigureAwait(false);
+            }
+
+            var output = await open.ConfigureAwait(false);
+            await stop.CancelAsync().ConfigureAwait(false);
+            await IgnoreCancellationAsync(Task.WhenAll(dialog, openDialog)).ConfigureAwait(false);
+            return ReadError(output) is { } error ? EngineResult.Failed(error) : EngineResult.Open();
+        }
+        catch (OperationCanceledException)
+        {
+            await TerminateAsync(directory).ConfigureAwait(false);
+            throw;
+        }
+        finally
+        {
+            Stop(hider);
+        }
+    }
+
+    // Tabs can open at the same time, and it takes a while until their Editors are among the running programs.
+    private async Task<bool> TryTakePlaceAsync(string directory, bool isForced)
+    {
+        var processes = await ReadProcessesAsync().ConfigureAwait(false);
+
+        lock (_openingLock)
+        {
+            if (!isForced && CountEditors(processes, _opening) >= MaxEditors)
+            {
+                return false;
+            }
+
+            _opening.Add(directory);
+            return true;
+        }
+    }
+
+    private static async Task<string[]> ReadProcessesAsync()
+    {
+        var result = await CommandRunner.RunAsync(new ProcessStartInfo("/bin/ps", ["-axww", "-o", "pid=,args="]), CancellationToken.None).ConfigureAwait(false);
+        return result.Output.Split('\n');
+    }
+
     // Asking the running programs also finds an Editor that an earlier Canopy left behind.
     private static async Task<int?> FindEditorAsync(string directory, bool isHidden)
     {
@@ -617,9 +703,7 @@ public sealed class UnityCli : IEngine
             return null;
         }
 
-        var result = await CommandRunner.RunAsync(new ProcessStartInfo("/bin/ps", ["-axww", "-o", "pid=,args="]), CancellationToken.None).ConfigureAwait(false);
-
-        foreach (var line in result.Output.Split('\n'))
+        foreach (var line in await ReadProcessesAsync().ConfigureAwait(false))
         {
             var process = line.AsSpan().TrimStart();
             var end = process.IndexOf(' ');

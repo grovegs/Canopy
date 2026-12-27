@@ -1,13 +1,16 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Shows what is chosen about the agent, such as its model, and opens a menu to change it.
+// Shows the agent and what is chosen about it, such as its model, and opens a menu to change it.
 internal sealed class AgentOptionsButton : Button
 {
     private const double MaxMenuHeight = 520;
@@ -16,6 +19,8 @@ internal sealed class AgentOptionsButton : Button
     private readonly StackPanel _items;
     private readonly TextBlock _text;
     private readonly Flyout _flyout;
+    private readonly Path _icon;
+    private string _iconData;
 
     protected override Type StyleKeyOverride => typeof(Button);
 
@@ -25,11 +30,14 @@ internal sealed class AgentOptionsButton : Button
 
         _workspace = workspace;
         _items = new StackPanel { Spacing = 2, Width = 240 };
+        _iconData = string.Empty;
+        _icon = new Path { Name = "AgentIcon", Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        _icon.Classes.Add("icon");
         _text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
         _flyout = new Flyout { Content = new ScrollViewer { Content = _items, MaxHeight = MaxMenuHeight }, Placement = PlacementMode.TopEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
-        Content = _text;
+        Content = new DockPanel { Children = { _icon, _text } };
         Classes.Add("pill");
         workspace.StateChanged += ShowChosen;
         ShowChosen();
@@ -38,9 +46,19 @@ internal sealed class AgentOptionsButton : Button
     // The first option is the one that matters most. A second one shows only when the user changed it.
     private void ShowChosen()
     {
-        var options = _workspace.State.Options;
-        IsVisible = !options.IsEmpty;
+        var state = _workspace.State;
+        var options = state.Options;
+        ShowIcon(state);
+        IsVisible = !options.IsEmpty || state.AgentName.Length > 0;
         _text.Inlines!.Clear();
+
+        // An agent without options still says who it is.
+        IsHitTestVisible = !options.IsEmpty;
+
+        if (options.IsEmpty)
+        {
+            _text.Inlines.Add(new Run(state.AgentName));
+        }
 
         for (var i = 0; i < options.Length; i++)
         {
@@ -57,6 +75,21 @@ internal sealed class AgentOptionsButton : Button
                 _text.Inlines.Add(run);
             }
         }
+    }
+
+    private void ShowIcon(WorkspaceState state)
+    {
+        _icon.IsVisible = state.AgentIcon.Length > 0;
+
+        if (_iconData == state.AgentIcon)
+        {
+            return;
+        }
+
+        _iconData = state.AgentIcon;
+        _icon.Data = _iconData.Length > 0 ? Geometry.Parse(_iconData) : null;
+        ToolTip.SetTip(this, state.AgentName);
+        AutomationProperties.SetName(_icon, state.AgentName);
     }
 
     private void ShowItems()

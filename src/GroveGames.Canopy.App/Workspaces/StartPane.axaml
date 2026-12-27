@@ -7,6 +7,8 @@
       <TextBlock x:Name="BodyText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="Actions" Spacing="8" Margin="0,8,0,0" />
       <TextBlock x:Name="RecentTitle" Classes="secondary" Text="Recent" Margin="0,12,0,0" />
+      <Decorator x:Name="FilterHost" />
+      <TextBlock x:Name="NothingText" Classes="secondary" Text="No game matches." IsVisible="False" />
       <StackPanel x:Name="RecentList" Spacing="2" Margin="-12,0" />
     </StackPanel>
   </ScrollViewer>

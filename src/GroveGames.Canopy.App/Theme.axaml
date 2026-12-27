@@ -166,6 +166,9 @@
     <Setter Property="CornerRadius" Value="16" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <Style Selector="Button.pill.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+  </Style>
   <Style Selector="Run.secondary">
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>

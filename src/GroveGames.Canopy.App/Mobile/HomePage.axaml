@@ -13,6 +13,7 @@
           </Grid>
         </Button>
         <TextBlock x:Name="StatusText" Classes="secondary" Margin="12,0,12,8" />
+        <Decorator x:Name="FilterHost" Margin="12,8,12,0" />
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>
