@@ -7,8 +7,6 @@ namespace GroveGames.Canopy.App.Chats;
 
 internal sealed class MarkdownView : StackPanel
 {
-    private static readonly FontFamily s_codeFont = new("Menlo, Consolas, monospace");
-
     private readonly List<MarkdownBlock> _shown;
     private readonly List<MarkdownBlock> _parsed;
 
@@ -32,6 +30,13 @@ internal sealed class MarkdownView : StackPanel
             same++;
         }
 
+        if (same == _shown.Count - 1 && same < _parsed.Count && _parsed[same].Kind == MarkdownBlockKind.Code && Children[same] is CodeView code)
+        {
+            code.SetText(_parsed[same].Text);
+            _shown[same] = _parsed[same];
+            same++;
+        }
+
         Children.RemoveRange(same, Children.Count - same);
         _shown.RemoveRange(same, _shown.Count - same);
 
@@ -40,13 +45,29 @@ internal sealed class MarkdownView : StackPanel
             _shown.Add(_parsed[i]);
             Children.Add(CreateBlock(_parsed[i]));
         }
+
+        for (var i = 0; i < Children.Count - 1; i++)
+        {
+            (Children[i] as CodeView)?.Complete();
+        }
+    }
+
+    // Nothing will be added to the text.
+    public void Complete()
+    {
+        if (Children.Count > 0)
+        {
+            (Children[^1] as CodeView)?.Complete();
+        }
     }
 
     private static Control CreateBlock(MarkdownBlock block)
     {
         if (block.Kind == MarkdownBlockKind.Code)
         {
-            return CreateCode(block.Text);
+            var code = new CodeView();
+            code.SetText(block.Text);
+            return code;
         }
 
         var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
@@ -59,17 +80,6 @@ internal sealed class MarkdownView : StackPanel
         }
 
         return text;
-    }
-
-    private static Border CreateCode(string code)
-    {
-        var text = new SelectableTextBlock { Text = code, FontFamily = s_codeFont, FontSize = 12, Margin = new Thickness(12, 10) };
-        var border = new Border
-        {
-            Child = new ScrollViewer { Content = text, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto },
-        };
-        border.Classes.Add("code");
-        return border;
     }
 
     private static void AddInlines(InlineCollection inlines, string text)
@@ -105,7 +115,7 @@ internal sealed class MarkdownView : StackPanel
 
             if (marker == "`")
             {
-                run.FontFamily = s_codeFont;
+                run.FontFamily = CodeView.CodeFont;
                 run.FontSize = 12.5;
             }
             else

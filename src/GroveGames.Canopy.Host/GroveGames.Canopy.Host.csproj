@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DotnetBenchmark" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Host.Tests" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Server" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Server.Tests" />

@@ -91,6 +91,12 @@ public sealed partial class ChatPane : UserControl
         Activity.Text = state.Activity;
         Activity.IsVisible = state.IsWorking;
         StopButton.IsVisible = state.IsWorking;
+
+        if (!state.IsWorking)
+        {
+            CompleteReply();
+        }
+
         WaitingRow.IsVisible = state.Waiting is not null;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
@@ -219,6 +225,17 @@ public sealed partial class ChatPane : UserControl
             {
                 shown.Add(CreateMessage(message));
             }
+
+            // A message after this one, or no work, means that it is finished.
+            if (i > 0)
+            {
+                (shown[i - 1] as MarkdownView)?.Complete();
+            }
+        }
+
+        if (!_workspace.State.IsWorking)
+        {
+            CompleteReply();
         }
 
         if (follow)
@@ -243,6 +260,14 @@ public sealed partial class ChatPane : UserControl
                 var view = new MarkdownView();
                 view.SetText(message.Text);
                 return view;
+        }
+    }
+
+    private void CompleteReply()
+    {
+        if (Messages.Children.Count > 0)
+        {
+            (Messages.Children[^1] as MarkdownView)?.Complete();
         }
     }
 

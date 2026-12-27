@@ -93,3 +93,6 @@ appsettings.Local.json
 
 ### Canopy ###
 installers/
+
+# BenchmarkDotNet
+BenchmarkDotNet.Artifacts/
