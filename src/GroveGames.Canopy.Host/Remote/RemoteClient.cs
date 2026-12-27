@@ -86,9 +86,9 @@ public sealed class RemoteClient
                 // Another computer has this address now.
                 status = RemoteConnectStatus.WrongComputer;
             }
-            catch (Exception exception) when (IsUnreachable(exception) && !cancellationToken.IsCancellationRequested)
+            catch (Exception exception) when (IsUnreachable(exception))
             {
-                // Another address may work.
+                // Another address may work. After a cancellation all of them end at once.
             }
         }
 
