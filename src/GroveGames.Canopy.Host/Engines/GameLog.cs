@@ -4,13 +4,13 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines;
 
-// What the game writes, for the agent, who pays for every line. A line that repeats, often once per frame, is written three times.
+// What the game writes, for the agent, who pays for every line. A line that repeats, often once per frame, is written ten times.
 // After the limit only errors go on.
 internal sealed class GameLog : IDisposable
 {
     private const int MaxLines = 500;
     private const int MaxErrors = 100;
-    private const int MaxRepeats = 3;
+    private const int MaxRepeats = 10;
 
     private readonly string _path;
     private readonly Lock _lock;
@@ -59,7 +59,13 @@ internal sealed class GameLog : IDisposable
 
             if (!isDetail)
             {
-                _isKept = (_lines < MaxLines || IsError(line)) && Count(line) <= MaxRepeats;
+                var count = _lines < MaxLines || IsError(line) ? Count(line) : int.MaxValue;
+                _isKept = count <= MaxRepeats;
+
+                if (count == MaxRepeats + 1)
+                {
+                    _writer.WriteLine($"Repeats, so it is left out from here on: {line}");
+                }
             }
 
             if (!_isKept)
@@ -67,7 +73,7 @@ internal sealed class GameLog : IDisposable
                 return;
             }
 
-            _writer.WriteLine(!isDetail && _counts[line] == MaxRepeats ? $"{line} (repeats)" : line);
+            _writer.WriteLine(line);
 
             if (++_lines == MaxLines)
             {
@@ -93,6 +99,6 @@ internal sealed class GameLog : IDisposable
     private int Count(string line)
     {
         ref var count = ref CollectionsMarshal.GetValueRefOrAddDefault(_counts, line, out _);
-        return count = Math.Min(count + 1, MaxRepeats + 1);
+        return ++count;
     }
 }

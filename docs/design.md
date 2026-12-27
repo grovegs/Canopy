@@ -208,7 +208,7 @@ In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent pro
 The agent finds out what the game does by reading a file, and pays for every line of it. So Canopy keeps that file short, the same way for every engine:
 
 - It holds only what the game writes and its errors, and starts over with every run. For Unity, the package writes `console.log`, with compile errors and the first lines of a stack.
-- A line that repeats is written three times. A game that fails in every frame would otherwise write it 60 times a second.
+- A line that repeats is written ten times. A game that fails in every frame would otherwise write it 60 times a second.
 - After 500 lines only errors go on, up to 100 more.
 
 The log of the Unity Editor stays in `engine.log`, which the agent is not told about. In one run with 700 log lines it had 543 KB, and `console.log` 8 KB. It also has the user's **Unity access token** in it, which has no place in a conversation.

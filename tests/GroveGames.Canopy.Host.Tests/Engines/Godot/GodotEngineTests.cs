@@ -31,6 +31,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
 
     private const string Script = """
         extends Node2D
+        var keys := 0
         func _ready() -> void:
             print("version 1 ", State.word)
             get_window().size_changed.connect(func() -> void: print("size ", get_window().size))
@@ -42,7 +43,8 @@ public sealed class GodotEngineTests : IAsyncLifetime
             if event is InputEventMouseButton:
                 print("button ", event.button_index, " ", event.pressed, " ", event.position.round())
             if event is InputEventKey:
-                print("key ", OS.get_keycode_string(event.physical_keycode), " ", event.pressed, " ", event.unicode)
+                keys += 1
+                print("key ", OS.get_keycode_string(event.physical_keycode), " ", event.pressed, " ", event.unicode, " as number ", keys)
                 if event.physical_keycode == KEY_X:
                     var nothing: Node = null
                     nothing.free()
@@ -211,7 +213,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
 
         await WaitForLogAsync("button 5 false");
         var log = ReadLog();
-        Assert.Equal(Enumerable.Range(0, 200).Select(i => $"key {1 + i % 9} {(i % 2 == 0 ? "true" : "false")} 0"), log.Split('\n').Where(line => line.StartsWith("key ")).Take(200));
+        Assert.Equal(Enumerable.Range(0, 200).Select(i => $"key {1 + i % 9} {(i % 2 == 0 ? "true" : "false")} 0 as number {i + 1}"), log.Split('\n').Where(line => line.StartsWith("key ")).Take(200));
         Assert.True(log.IndexOf("button 2 true (160.0, 50.0)") is > 0 and var pressed && pressed < log.IndexOf("button 2 false (160.0, 50.0)"), log);
         Assert.True(log.IndexOf("key W true 119") < log.IndexOf("key W false 0"), log);
         Assert.Contains("key Left false 0", log);

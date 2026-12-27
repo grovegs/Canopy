@@ -9,14 +9,14 @@ using UnityEngine;
 namespace GroveGames.Canopy.Unity.Editor
 {
     // The console as a short file for the agent, who pays for every line. The log of the Editor is mostly about the Editor,
-    // and has an access token in it. A message that repeats is written three times, and after the limit only errors go on.
+    // and has an access token in it. A message that repeats is written ten times, and after the limit only errors go on.
     [InitializeOnLoad]
     internal static class ConsoleLog
     {
         private const string LinesKey = "GroveGames.Canopy.ConsoleLines";
         private const int MaxLines = 500;
         private const int MaxErrors = 100;
-        private const int MaxRepeats = 3;
+        private const int MaxRepeats = 10;
         private const int MaxStackLines = 6;
 
         private static readonly object s_lock = new object();
@@ -121,16 +121,16 @@ namespace GroveGames.Canopy.Unity.Editor
 
                 s_counts.TryGetValue(text, out var count);
 
-                if (count == MaxRepeats)
+                s_counts[text] = ++count;
+
+                if (count > MaxRepeats + 1)
                 {
                     return;
                 }
 
-                s_counts[text] = ++count;
-
                 try
                 {
-                    s_writer.WriteLine(count == MaxRepeats ? text + " (repeats)" : text);
+                    s_writer.WriteLine(count > MaxRepeats ? "Repeats, so it is left out from here on: " + text : text);
 
                     // The same stack again tells nothing new.
                     if (count == 1)

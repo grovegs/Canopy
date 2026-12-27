@@ -29,7 +29,7 @@ public sealed class GameLogTests : IDisposable
     }
 
     [Fact]
-    public void Write_SameErrorEveryFrame_IsWrittenThreeTimesWithItsDetails()
+    public void Write_SameErrorEveryFrame_IsWrittenTenTimesWithItsDetails()
     {
         for (var i = 0; i < 1000; i++)
         {
@@ -39,7 +39,8 @@ public sealed class GameLogTests : IDisposable
 
         _log.Write("log: The end");
 
-        Assert.Equal(["error: No enemy", "   at enemy.js:3", "error: No enemy", "   at enemy.js:3", "error: No enemy (repeats)", "   at enemy.js:3", "log: The end"], Read());
+        string[] once = ["error: No enemy", "   at enemy.js:3"];
+        Assert.Equal([.. Enumerable.Repeat(once, 10).SelectMany(static lines => lines), "Repeats, so it is left out from here on: error: No enemy", "log: The end"], Read());
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public sealed class GameLogTests : IDisposable
     [Fact]
     public void Restart_AfterRepeats_StartsOver()
     {
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 20; i++)
         {
             _log.Write("log: Ready");
         }
