@@ -18,4 +18,4 @@ The [MIT license](LICENSE) covers the code of Canopy. It does not cover the name
 
 Not sure? Ask at [hello@grove.gs](mailto:hello@grove.gs).
 
-The names and logos of engines and agents, such as Unity, Godot, Claude, Codex, Gemini and Grok, belong to their owners. Canopy is not made or endorsed by them.
+The names and logos of engines and agents, such as Unity, Godot, Claude, Codex, Antigravity and Grok, belong to their owners. Canopy is not made or endorsed by them.
