@@ -23,7 +23,6 @@ public sealed partial class Project
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
     public string BrowserPath => Path.Combine(_dataDirectory, "browser");
-    public string AgentSettingsPath => Path.Combine(_dataDirectory, "agent.json");
     public string FilesPath => Path.Combine(_dataDirectory, "files");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");
     public string SurfaceService => "gs.grove.canopy.surfaces." + _key;
@@ -37,6 +36,13 @@ public sealed partial class Project
         _name = GetName(_directory, Resolve(Path.Combine(dataDirectory, GitWorktrees.FolderName)));
         _key = CreateKey(_directory);
         _dataDirectory = Path.Combine(dataDirectory, "projects", _key);
+    }
+
+    public string GetAgentSettingsPath(string agentId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(agentId);
+
+        return Path.Combine(_dataDirectory, "agents", agentId + ".json");
     }
 
     // An engine package computes the same key from its own project folder to find the right socket.

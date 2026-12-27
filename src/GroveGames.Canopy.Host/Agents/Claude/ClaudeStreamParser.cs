@@ -88,10 +88,10 @@ internal sealed class ClaudeStreamParser
 
     private void ParseSystem(JsonElement root, List<AgentEvent> output)
     {
-        var subtype = ClaudeToolText.GetString(root, "subtype"u8);
+        var subtype = AgentJson.GetString(root, "subtype"u8);
 
         // The first one is how the session was started.
-        if (ClaudeToolText.GetString(root, "permissionMode"u8) is { } mode && mode != _mode)
+        if (AgentJson.GetString(root, "permissionMode"u8) is { } mode && mode != _mode)
         {
             if (_mode is not null)
             {
@@ -101,12 +101,12 @@ internal sealed class ClaudeStreamParser
             _mode = mode;
         }
 
-        if (subtype == "compact_boundary" && root.TryGetProperty("compact_metadata"u8, out var metadata) && ClaudeToolText.GetString(metadata, "trigger"u8) == "manual")
+        if (subtype == "compact_boundary" && root.TryGetProperty("compact_metadata"u8, out var metadata) && AgentJson.GetString(metadata, "trigger"u8) == "manual")
         {
             output.Add(AgentEvent.Notice("Claude summarized the conversation to make room."));
         }
 
-        if (subtype == "init" && ClaudeToolText.GetString(root, "session_id"u8) is { Length: > 0 } id)
+        if (subtype == "init" && AgentJson.GetString(root, "session_id"u8) is { Length: > 0 } id)
         {
             output.Add(AgentEvent.SessionStarted(id));
         }
@@ -129,21 +129,21 @@ internal sealed class ClaudeStreamParser
             return;
         }
 
-        var reason = ClaudeToolText.GetString(root, "terminal_reason"u8);
+        var reason = AgentJson.GetString(root, "terminal_reason"u8);
         var wasInterrupted = reason is not null && reason.StartsWith("aborted", StringComparison.Ordinal);
         var isError = !wasInterrupted && root.TryGetProperty("is_error"u8, out var error) && error.ValueKind == JsonValueKind.True;
-        var text = isError ? ClaudeToolText.GetString(root, "result"u8) ?? "The agent stopped because of an error." : string.Empty;
+        var text = isError ? AgentJson.GetString(root, "result"u8) ?? "The agent stopped because of an error." : string.Empty;
         output.Add(AgentEvent.TurnCompleted(isError, text));
     }
 
     private void ParseControlRequest(JsonElement root, List<AgentEvent> output)
     {
-        var id = ClaudeToolText.GetString(root, "request_id"u8);
+        var id = AgentJson.GetString(root, "request_id"u8);
 
         if (id is null
             || !root.TryGetProperty("request"u8, out var request)
-            || ClaudeToolText.GetString(request, "subtype"u8) != "can_use_tool"
-            || ClaudeToolText.GetString(request, "tool_name"u8) is not { } tool
+            || AgentJson.GetString(request, "subtype"u8) != "can_use_tool"
+            || AgentJson.GetString(request, "tool_name"u8) is not { } tool
             || !request.TryGetProperty("input"u8, out var input))
         {
             return;
@@ -168,7 +168,7 @@ internal sealed class ClaudeStreamParser
     {
         if (root.TryGetProperty("event"u8, out var streamEvent)
             && streamEvent.TryGetProperty("delta"u8, out var delta)
-            && ClaudeToolText.GetString(delta, "text"u8) is { Length: > 0 } text)
+            && AgentJson.GetString(delta, "text"u8) is { Length: > 0 } text)
         {
             _isStreaming = true;
             output.Add(AgentEvent.TextReceived(text));
@@ -177,7 +177,7 @@ internal sealed class ClaudeStreamParser
 
     private void ParseAssistant(JsonElement root, List<AgentEvent> output)
     {
-        if (ClaudeToolText.GetString(root, "error"u8) == "authentication_failed")
+        if (AgentJson.GetString(root, "error"u8) == "authentication_failed")
         {
             output.Add(AgentEvent.SignInRequired());
             return;
@@ -192,9 +192,9 @@ internal sealed class ClaudeStreamParser
 
         foreach (var block in content.EnumerateArray())
         {
-            var type = ClaudeToolText.GetString(block, "type"u8);
+            var type = AgentJson.GetString(block, "type"u8);
 
-            if (type == "text" && ClaudeToolText.GetString(block, "text"u8) is { Length: > 0 } text)
+            if (type == "text" && AgentJson.GetString(block, "text"u8) is { Length: > 0 } text)
             {
                 // The finished block repeats what was streamed. Replies the CLI writes itself are not streamed.
                 if (!_isStreaming)
@@ -205,7 +205,7 @@ internal sealed class ClaudeStreamParser
                 _isStreaming = false;
                 output.Add(AgentEvent.MessageCompleted());
             }
-            else if (type == "tool_use" && ClaudeToolText.GetString(block, "name"u8) is { } tool && block.TryGetProperty("input"u8, out var input))
+            else if (type == "tool_use" && AgentJson.GetString(block, "name"u8) is { } tool && block.TryGetProperty("input"u8, out var input))
             {
                 output.Add(AgentEvent.ToolStarted(ClaudeToolText.DescribeActivity(tool, input)));
             }

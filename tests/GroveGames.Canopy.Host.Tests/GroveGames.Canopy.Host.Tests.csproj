@@ -27,6 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Agents\Acp\Recordings\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Agents\Claude\Recordings\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

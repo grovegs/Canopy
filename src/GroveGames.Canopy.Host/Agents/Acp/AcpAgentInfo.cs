@@ -1,0 +1,79 @@
+﻿using System.Collections.Immutable;
+
+namespace GroveGames.Canopy.Host.Agents.Acp;
+
+// What tells one agent of the Agent Client Protocol from another.
+public sealed class AcpAgentInfo
+{
+    private readonly string _id;
+    private readonly string _name;
+    private readonly string _icon;
+    private readonly string _command;
+    private readonly ImmutableArray<string> _arguments;
+    private readonly string _installHint;
+    private readonly AgentSignInMethod _signInMethod;
+    private readonly string _skipMode;
+    private readonly string _skipCommand;
+
+    public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
+        "codex",
+        "Codex",
+        "M8,1.8 L13.4,4.9 V11.1 L8,14.2 L2.6,11.1 V4.9 Z M5.4,6.2 L7.4,8 L5.4,9.8 M8.6,10 H10.8",
+        "codex-acp",
+        [],
+        "npm install -g @agentclientprotocol/codex-acp",
+        new AgentSignInMethod("chat-gpt", "Sign in with ChatGPT"),
+        "agent-full-access",
+        "logout");
+
+    public static AcpAgentInfo Gemini { get; } = new AcpAgentInfo(
+        "gemini",
+        "Gemini",
+        "M8,1.5 C8.4,5.4 10.6,7.6 14.5,8 C10.6,8.4 8.4,10.6 8,14.5 C7.6,10.6 5.4,8.4 1.5,8 C5.4,7.6 7.6,5.4 8,1.5 Z",
+        "gemini",
+        ["--acp"],
+        "npm install -g @google/gemini-cli",
+        new AgentSignInMethod("oauth-personal", "Sign in with Google"),
+        "yolo",
+        string.Empty);
+
+    public static AcpAgentInfo Grok { get; } = new AcpAgentInfo(
+        "grok",
+        "Grok",
+        "M12.2,4.2 A5.6,5.6 0 1 0 13.4,6.6 M5.6,10.4 L14.2,1.8",
+        "grok",
+        ["agent", "stdio"],
+        "npm install -g @xai-official/grok",
+        new AgentSignInMethod("grok.com", "Sign in with Grok"),
+        string.Empty,
+        "always-approve");
+
+    public string Id => _id;
+    public string Name => _name;
+    public string Icon => _icon;
+    public string Command => _command;
+    public ImmutableArray<string> Arguments => _arguments;
+    public string InstallHint => _installHint;
+    public AgentSignInMethod SignInMethod => _signInMethod;
+
+    // The mode and the command that skip permissions or sign the user out. Canopy offers neither.
+    public string SkipMode => _skipMode;
+    public string SkipCommand => _skipCommand;
+
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installHint, AgentSignInMethod signInMethod, string skipMode, string skipCommand)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentException.ThrowIfNullOrEmpty(command);
+
+        _id = id;
+        _name = name;
+        _icon = icon;
+        _command = command;
+        _arguments = arguments;
+        _installHint = installHint;
+        _signInMethod = signInMethod;
+        _skipMode = skipMode;
+        _skipCommand = skipCommand;
+    }
+}

@@ -55,12 +55,18 @@ public sealed class MainWindowTests
 
     private sealed class TestAgent : IAgent
     {
+        public string Id => "test";
         public string Name => "Test";
         public string Icon => "M1,8 H15";
         public string InstallHint => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
 
-        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+        public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
         {
             return Task.FromResult(AgentStatus.Ready);
         }
@@ -189,7 +195,7 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory)
     {
-        var window = new MainWindow(new TestAgent(), [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), TimeProvider.System, directory);
+        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), TimeProvider.System, directory);
         window.Show();
         return window;
     }

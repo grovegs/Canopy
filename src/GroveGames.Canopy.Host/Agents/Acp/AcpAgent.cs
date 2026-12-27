@@ -1,0 +1,145 @@
+﻿using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.ComponentModel;
+using System.Diagnostics;
+using GroveGames.Canopy.Host.Processes;
+
+namespace GroveGames.Canopy.Host.Agents.Acp;
+
+// A CLI that speaks the Agent Client Protocol.
+public sealed class AcpAgent : IAgent
+{
+    private readonly AcpAgentInfo _info;
+    private readonly string? _configuredCommand;
+    private readonly TimeProvider _timeProvider;
+    private readonly ConcurrentDictionary<string, AcpOffer> _offers;
+    private string? _command;
+    private string? _path;
+
+    public string Id => _info.Id;
+    public string Name => _info.Name;
+    public string Icon => _info.Icon;
+    public string InstallHint => _info.InstallHint;
+    public ImmutableArray<AgentSignInMethod> SignInMethods => [_info.SignInMethod];
+
+    public AcpAgent(AcpAgentInfo info, string? command, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _info = info;
+        _configuredCommand = command;
+        _timeProvider = timeProvider;
+        _offers = new ConcurrentDictionary<string, AcpOffer>();
+    }
+
+    public async Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
+    {
+        _path = await LoginShell.GetPathAsync(cancellationToken).ConfigureAwait(false);
+        _command = _configuredCommand ?? LoginShell.Find(_info.Command, _path);
+        return _command is not null;
+    }
+
+    // Only a new conversation shows whether the user is signed in. It also shows what the agent offers, which is kept.
+    public async Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        if (!await IsInstalledAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return AgentStatus.NotInstalled;
+        }
+
+        return await LoadOfferAsync(directory, string.Empty, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The CLI opens the browser and keeps the credentials. Canopy only waits for it to finish.
+    public async Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(methodId);
+
+        await using var connection = new AcpConnection(CreateStartInfo(null));
+        var greeting = await connection.RequestAsync("initialize", AcpRequest.WriteInitialize, cancellationToken).ConfigureAwait(false);
+
+        if (greeting.IsError)
+        {
+            return false;
+        }
+
+        var answer = await connection.RequestAsync("authenticate", writer => writer.WriteString("methodId"u8, methodId), cancellationToken).ConfigureAwait(false);
+        return !answer.IsError;
+    }
+
+    // What the other options offer depends on the model, so each model is asked about once.
+    public async Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var model = chosen.FirstOrDefault(static setting => setting.Id == AcpOptions.ModelId).Value;
+
+        if (!_offers.TryGetValue(GetKey(directory, model), out var offer))
+        {
+            await LoadOfferAsync(directory, model, cancellationToken).ConfigureAwait(false);
+
+            if (!_offers.TryGetValue(GetKey(directory, model), out offer))
+            {
+                return default;
+            }
+        }
+
+        return new AgentFeatures(AcpOptions.Apply(offer.Options, chosen), offer.Commands);
+    }
+
+    public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory)), _info, options));
+    }
+
+    private static string GetKey(string directory, string model)
+    {
+        return directory + "\n" + model;
+    }
+
+    private async Task<AgentStatus> LoadOfferAsync(string directory, string model, CancellationToken cancellationToken)
+    {
+        ImmutableArray<AgentSetting> settings = model.Length > 0 ? [new AgentSetting(AcpOptions.ModelId, model)] : [];
+
+        try
+        {
+            await using var session = new AcpSession(new AcpConnection(CreateStartInfo(directory)), _info, new AgentSessionOptions(directory, string.Empty, null, settings));
+            var offer = await session.GetOfferAsync(_timeProvider, cancellationToken).ConfigureAwait(false);
+
+            if (offer is not null)
+            {
+                _offers[GetKey(directory, model)] = offer;
+                return AgentStatus.Ready;
+            }
+
+            return session.NeedsSignIn ? AgentStatus.SignedOut : AgentStatus.NotInstalled;
+        }
+        catch (Win32Exception)
+        {
+            return AgentStatus.NotInstalled;
+        }
+    }
+
+    private ProcessStartInfo CreateStartInfo(string? directory)
+    {
+        if (_command is null)
+        {
+            throw new InvalidOperationException("The agent is not installed.");
+        }
+
+        var startInfo = new ProcessStartInfo(_command, [.. _info.Arguments]);
+        startInfo.Environment["PATH"] = _path;
+
+        if (directory is not null)
+        {
+            startInfo.WorkingDirectory = directory;
+        }
+
+        return startInfo;
+    }
+}

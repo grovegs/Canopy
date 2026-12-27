@@ -68,9 +68,12 @@ public sealed class ChatPaneTests
         private readonly TestSession _session;
         private readonly List<string?> _resumed;
         private readonly List<string> _settings;
+        private readonly string _name;
+        private readonly bool _isInstalled;
         private AgentStatus _status;
 
-        public string Name => "Test";
+        public string Id => _name.ToLowerInvariant();
+        public string Name => _name;
         public string Icon => "M1,8 H15";
         public string InstallHint => "install test";
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
@@ -78,15 +81,22 @@ public sealed class ChatPaneTests
         public List<string?> Resumed => _resumed;
         public List<string> Settings => _settings;
 
-        public TestAgent(AgentStatus status)
+        public TestAgent(AgentStatus status, string name = "Test", bool isInstalled = true)
         {
+            _name = name;
+            _isInstalled = isInstalled;
             _session = new TestSession();
             _resumed = [];
             _settings = [];
             _status = status;
         }
 
-        public Task<AgentStatus> GetStatusAsync(CancellationToken cancellationToken)
+        public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_isInstalled);
+        }
+
+        public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
         {
             return Task.FromResult(_status);
         }
@@ -122,14 +132,27 @@ public sealed class ChatPaneTests
         });
     }
 
-    private static async Task RunAsync(TestAgent agent, string data, Func<Window, TestAgent, Task> test)
+    private static Task RunAsync(TestAgent agent, string data, Func<Window, TestAgent, Task> test)
     {
-        await using var workspace = new LocalWorkspace(new Project("/game", data), agent, null, null, new GameSizes(data), TimeProvider.System);
+        return RunAsync([agent], data, window => test(window, agent));
+    }
+
+    private static async Task RunAsync(ImmutableArray<IAgent> agents, string data, Func<Window, Task> test)
+    {
+        await using var workspace = new LocalWorkspace(new Project("/game", data), agents, null, null, new GameSizes(data), TimeProvider.System);
         var window = new Window { Width = 700, Height = 700, Content = new ChatPane(workspace) };
         window.Show();
         workspace.Start();
-        await test(window, agent);
+        await test(window);
         window.Close();
+    }
+
+    // Clicks a button that has more than its text.
+    private static void ClickIcon(Window window, string text)
+    {
+        window.GetLogicalDescendants().OfType<Button>()
+            .First(button => button.IsShown() && button.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     }
 
     private static List<string> VisibleText(Window window)
@@ -346,6 +369,70 @@ public sealed class ChatPaneTests
 
                 Send(window, "more");
                 Assert.Equal(["s1"], agent.Resumed);
+                return Task.CompletedTask;
+            });
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Start_SeveralAgents_AsksOnceForEveryConversation()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            ImmutableArray<IAgent> agents = [new TestAgent(AgentStatus.Ready, "One"), new TestAgent(AgentStatus.Ready, "Two"), new TestAgent(AgentStatus.Ready, "Three", isInstalled: false)];
+
+            await RunAsync(agents, data, async window =>
+            {
+                Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                Assert.DoesNotContain("Three", VisibleText(window));
+
+                ClickIcon(window, "Two");
+                Send(window, "hello two");
+                ((TestAgent)agents[1]).Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+                await WaitForAsync(() => FindMenuItem(window, "New chat").IsEnabled);
+
+                ClickMenuItem(window, "New chat");
+                ClickIcon(window, "One");
+                Send(window, "hello one");
+                ((TestAgent)agents[0]).Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+                await WaitForAsync(() => FindMenuItem(window, "New chat").IsEnabled);
+            });
+
+            await RunAsync(agents, data, window =>
+            {
+                Assert.Contains("hello one", VisibleText(window));
+
+                ClickMenuItem(window, "New chat");
+                Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                ClickMenuItem(window, "History");
+                ClickIcon(window, "hello two");
+
+                Assert.Contains("hello two", VisibleText(window));
+                Assert.Equal("Two", AutomationProperties.GetName(window.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(static path => path.Name == "AgentIcon")));
+                return Task.CompletedTask;
+            });
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Start_NoAgentInstalled_ShowsHowToInstallTheChosenOne()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await RunAsync([new TestAgent(AgentStatus.NotInstalled, "One", isInstalled: false), new TestAgent(AgentStatus.NotInstalled, "Two", isInstalled: false)], data, window =>
+            {
+                ClickIcon(window, "Two");
+                Assert.Contains("Two isn't ready on this computer", VisibleText(window));
+
+                Click(window, "Choose another AI");
+                Assert.Contains("Which AI do you want to use?", VisibleText(window));
                 return Task.CompletedTask;
             });
 

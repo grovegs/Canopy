@@ -15,7 +15,10 @@ public sealed class WorkspaceState
     private readonly bool _isAsking;
     private readonly bool _isGameRunning;
     private readonly bool _hasSaved;
+    private readonly bool _canChooseAgent;
     private readonly string _activity;
+    private readonly string _agentName;
+    private readonly string _agentIcon;
     private readonly GameSize _size;
     private readonly WorkspaceNotice? _agent;
     private readonly WorkspaceNotice _engine;
@@ -32,12 +35,19 @@ public sealed class WorkspaceState
     public bool IsAsking => _isAsking;
     public bool IsGameRunning => _isGameRunning;
     public bool HasSaved => _hasSaved;
+
+    // A new conversation can belong to another agent.
+    public bool CanChooseAgent => _canChooseAgent;
     public string Activity => _activity;
+
+    // Both are empty until the user has chosen an agent for the conversation.
+    public string AgentName => _agentName;
+    public string AgentIcon => _agentIcon;
 
     // Empty when the game follows the window.
     public GameSize Size => _size;
 
-    // Stands in the place of the chat until the user is signed in.
+    // Stands in the place of the chat until an agent is chosen and the user is signed in.
     public WorkspaceNotice? Agent => _agent;
     public WorkspaceNotice Engine => _engine;
     public WorkspacePermission? Permission => _permission;
@@ -50,7 +60,7 @@ public sealed class WorkspaceState
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, string activity, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options)
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
@@ -59,7 +69,10 @@ public sealed class WorkspaceState
         _isAsking = isAsking;
         _isGameRunning = isGameRunning;
         _hasSaved = hasSaved;
+        _canChooseAgent = canChooseAgent;
         _activity = activity ?? string.Empty;
+        _agentName = agentName ?? string.Empty;
+        _agentIcon = agentIcon ?? string.Empty;
         _size = size;
         _agent = agent;
         _engine = engine ?? new WorkspaceNotice(string.Empty, string.Empty, []);

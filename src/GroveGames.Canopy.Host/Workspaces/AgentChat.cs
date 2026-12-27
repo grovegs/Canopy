@@ -10,7 +10,7 @@ internal sealed class AgentChat : IAsyncDisposable
 {
     private const string Thinking = "Thinking…";
 
-    private readonly IAgent _agent;
+    private readonly ImmutableArray<IAgent> _agents;
     private readonly Project _project;
     private readonly string _instructions;
     private readonly WorkspaceActions _actions;
@@ -19,6 +19,8 @@ internal sealed class AgentChat : IAsyncDisposable
     private readonly List<ChatMessage> _messages;
     private readonly StringBuilder _reply;
     private readonly CancellationTokenSource _disposeSource;
+    private IAgent? _agent;
+    private ImmutableArray<IAgent> _installed;
     private IAgentSession? _session;
     private WorkspaceNotice? _notice;
     private WaitingMessage? _waiting;
@@ -33,8 +35,12 @@ internal sealed class AgentChat : IAsyncDisposable
     private bool _isReplyLonger;
     private bool _isWorking;
     private bool _isSwitching;
+    private bool _isChoosing;
     private bool _disposed;
 
+    // Null until the user has chosen one for this conversation.
+    public IAgent? Agent => _agent;
+    public bool CanChooseAgent => _installed.Length > 1;
     public string Title => _log.Title;
     public bool HasSaved => _log.HasSaved;
     public bool IsWorking => _isWorking;
@@ -65,14 +71,14 @@ internal sealed class AgentChat : IAsyncDisposable
     public event Action? Ready;
     public event Action? TurnEnded;
 
-    public AgentChat(IAgent agent, Project project, string instructions, WorkspaceActions actions)
+    public AgentChat(ImmutableArray<IAgent> agents, Project project, string instructions, WorkspaceActions actions)
     {
-        ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(instructions);
         ArgumentNullException.ThrowIfNull(actions);
 
-        _agent = agent;
+        _agents = agents;
+        _installed = [];
         _project = project;
         _instructions = instructions;
         _actions = actions;
@@ -84,20 +90,38 @@ internal sealed class AgentChat : IAsyncDisposable
         _disposeSource = new CancellationTokenSource();
         _lastPrompt = string.Empty;
         _lastFiles = [];
-        _settings = AgentSettingsFile.Load(project.AgentSettingsPath);
+        _settings = [];
         _sessionSettings = [];
         _featuresTask = Task.CompletedTask;
         _activity = Thinking;
-        _notice = new WorkspaceNotice(agent.Name, string.Empty, []);
+        _notice = new WorkspaceNotice(project.Name, string.Empty, []);
     }
 
     public async Task StartAsync()
     {
-        ShowNotice(_agent.Name, "Checking your sign-in…");
+        _isChoosing = false;
 
         try
         {
-            var status = await _agent.GetStatusAsync(_disposeSource.Token);
+            if (_agent is null)
+            {
+                ShowNotice(_project.Name, "Looking for your AI tools…");
+            }
+
+            var found = await Task.WhenAll(_agents.Select(agent => agent.IsInstalledAsync(_disposeSource.Token)));
+            _installed = [.. _agents.Where((_, i) => found[i])];
+
+            if ((FindOwner() ?? (_installed.Length == 1 ? _installed[0] : null)) is not { } agent)
+            {
+                AskForAgent();
+                return;
+            }
+
+            _log.SetAgent(agent.Id);
+
+            SetAgent(agent);
+            ShowNotice(agent.Name, "Checking your sign-in…");
+            var status = await agent.GetStatusAsync(_project.Directory, _disposeSource.Token);
 
             if (status == AgentStatus.Ready)
             {
@@ -107,7 +131,7 @@ internal sealed class AgentChat : IAsyncDisposable
             }
             else
             {
-                ShowSignIn(status);
+                ShowSignIn(agent, status);
             }
         }
         catch (OperationCanceledException)
@@ -204,7 +228,7 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        if (_isWorking || _isSwitching || _disposed || _notice is not null)
+        if (_isWorking || _isSwitching || _disposed || (_notice is not null && !_isChoosing))
         {
             return;
         }
@@ -220,7 +244,18 @@ internal sealed class AgentChat : IAsyncDisposable
 
         _waiting = null;
         change();
-        OpenChat();
+        _log.Load();
+
+        if (_notice is null && _agent is not null && (_installed.Length == 1 || FindOwner() == _agent))
+        {
+            _log.SetAgent(_agent.Id);
+            OpenChat();
+            return;
+        }
+
+        _messages.Clear();
+        MessagesChanged?.Invoke(0);
+        await StartAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -243,33 +278,85 @@ internal sealed class AgentChat : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    private void ShowSignIn(AgentStatus status)
+    // Conversations from before there was a choice belong to the first agent.
+    private IAgent? FindOwner()
     {
-        if (status == AgentStatus.NotInstalled)
+        var id = _log.AgentId ?? (_log.Title.Length > 0 || _log.SessionId is not null ? _agents[0].Id : null);
+        return _agents.FirstOrDefault(agent => agent.Id == id);
+    }
+
+    private void SetAgent(IAgent agent)
+    {
+        if (_agent == agent)
         {
-            ShowNotice($"{_agent.Name} isn't ready on this computer", $"Install or repair it in a terminal, then check again:\n\n{_agent.InstallHint}", _actions.Add("Check again", true, () => _ = StartAsync()));
             return;
         }
 
-        var methods = new WorkspaceAction[_agent.SignInMethods.Length];
+        _agent = agent;
+        _features = default;
+        _settings = AgentSettingsFile.Load(_project.GetAgentSettingsPath(agent.Id));
+    }
+
+    private void Choose(IAgent agent)
+    {
+        _log.SetAgent(agent.Id);
+        _ = StartAsync();
+    }
+
+    private void AskForAgent()
+    {
+        _agent = null;
+        _isChoosing = true;
+        var offered = _installed.IsEmpty ? _agents : _installed;
+        var actions = offered.Select((agent, i) => _actions.Add(agent.Name, i == 0, () => Choose(agent), agent.Icon)).ToArray();
+
+        if (_installed.IsEmpty)
+        {
+            ShowNotice("Which AI do you want to use?", "None of them is on this computer yet. Choose one to see how to install it.", actions);
+            return;
+        }
+
+        ShowNotice("Which AI do you want to use?", "The conversation stays with it. You can choose another one for the next chat.", actions);
+    }
+
+    private void ChooseAnother()
+    {
+        _log.StartNew();
+        _ = StartAsync();
+    }
+
+    private void ShowSignIn(IAgent agent, AgentStatus status)
+    {
+        // A conversation cannot move to another agent, but an empty one can.
+        WorkspaceAction[] others = _agents.Length > 1 && _messages.Count == 0 && _log.Title.Length == 0 ? [_actions.Add("Choose another AI", false, ChooseAnother)] : [];
+        _isChoosing = true;
+
+        if (status == AgentStatus.NotInstalled)
+        {
+            ShowNotice($"{agent.Name} isn't ready on this computer", $"Install or repair it in a terminal, then check again:\n\n{agent.InstallHint}", [_actions.Add("Check again", true, () => _ = StartAsync()), .. others]);
+            return;
+        }
+
+        var methods = new WorkspaceAction[agent.SignInMethods.Length];
 
         for (var i = 0; i < methods.Length; i++)
         {
-            var method = _agent.SignInMethods[i];
-            methods[i] = _actions.Add(method.Label, i == 0, () => _ = SignInAsync(method.Id));
+            var method = agent.SignInMethods[i];
+            methods[i] = _actions.Add(method.Label, i == 0, () => _ = SignInAsync(agent, method.Id));
         }
 
-        ShowNotice($"Sign in to {_agent.Name}", "The browser opens on the computer with your project. Canopy never sees your password.", methods);
+        ShowNotice($"Sign in to {agent.Name}", "The browser opens on the computer with your project. Canopy never sees your password.", [.. methods, .. others]);
     }
 
-    private async Task SignInAsync(string methodId)
+    private async Task SignInAsync(IAgent agent, string methodId)
     {
+        _isChoosing = false;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_disposeSource.Token);
         ShowNotice("Finish in the browser", "This continues by itself once you have signed in.", _actions.Add("Cancel", false, cancel.Cancel));
 
         try
         {
-            await _agent.SignInAsync(methodId, cancel.Token);
+            await agent.SignInAsync(methodId, cancel.Token);
         }
         catch (OperationCanceledException)
         {
@@ -313,10 +400,20 @@ internal sealed class AgentChat : IAsyncDisposable
 
     private async Task LoadFeaturesAsync()
     {
+        if (_agent is not { } agent)
+        {
+            return;
+        }
+
         try
         {
-            _features = await _agent.GetFeaturesAsync(_project.Directory, _settings, _disposeSource.Token);
-            Changed?.Invoke();
+            var features = await agent.GetFeaturesAsync(_project.Directory, _settings, _disposeSource.Token);
+
+            if (_agent == agent)
+            {
+                _features = features;
+                Changed?.Invoke();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -327,7 +424,11 @@ internal sealed class AgentChat : IAsyncDisposable
     private void SetSetting(string optionId, string value)
     {
         _settings = Replace(_settings, optionId, value);
-        AgentSettingsFile.Save(_project.AgentSettingsPath, _settings);
+        AgentSettingsFile.Save(_project.GetAgentSettingsPath(_agent!.Id), _settings);
+
+        // Some agents take seconds to say what the choice changed.
+        _features = new AgentFeatures([.. Options.Select(option => option.Id == optionId ? new AgentOption(option.Id, option.Name, value, option.Choices) : option)], _features.Commands);
+        Changed?.Invoke();
         _featuresTask = LoadFeaturesAsync();
     }
 
@@ -372,7 +473,7 @@ internal sealed class AgentChat : IAsyncDisposable
             if (_session is null)
             {
                 _sessionSettings = settings;
-                _session = await _agent.StartAsync(new AgentSessionOptions(_project.Directory, _instructions, _log.SessionId, settings), _disposeSource.Token);
+                _session = await _agent!.StartAsync(new AgentSessionOptions(_project.Directory, _instructions, _log.SessionId, settings), _disposeSource.Token);
                 _ = ReadEventsAsync(_session);
             }
 
@@ -467,11 +568,11 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.SignInRequired:
                 _ = CloseSessionAsync();
-                ShowSignIn(AgentStatus.SignedOut);
+                ShowSignIn(_agent!, AgentStatus.SignedOut);
                 break;
             case AgentEventKind.Stopped:
                 _ = CloseSessionAsync();
-                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : $"{_agent.Name} stopped. Send a message to start again.");
+                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : $"{_agent!.Name} stopped. Send a message to start again.");
                 break;
         }
     }
@@ -507,7 +608,7 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         _log.SetSession(null);
         await CloseSessionAsync();
-        AddMessage(ChatMessageKind.Notice, $"{_agent.Name} no longer remembers the messages above and starts fresh.");
+        AddMessage(ChatMessageKind.Notice, $"{_agent!.Name} no longer remembers the messages above and starts fresh.");
         await SendAsync(_lastPrompt, _lastFiles);
     }
 

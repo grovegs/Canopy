@@ -11,12 +11,12 @@ internal sealed class WorkspaceActions
         _actions = [];
     }
 
-    public WorkspaceAction Add(string label, bool isPrimary, Action action)
+    public WorkspaceAction Add(string label, bool isPrimary, Action action, string icon = "")
     {
         ArgumentNullException.ThrowIfNull(action);
 
         _actions.Add(++_lastId, action);
-        return new WorkspaceAction(_lastId, label, isPrimary);
+        return new WorkspaceAction(_lastId, label, isPrimary, icon);
     }
 
     public void Remove(WorkspaceNotice? notice)

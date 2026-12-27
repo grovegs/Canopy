@@ -6,29 +6,22 @@ public static class LoginShell
 {
     private const string Marker = "__canopy__";
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
+    private static readonly Lock s_lock = new();
+
+    private static Task<string>? s_path;
 
     // An app opened from Finder gets a bare PATH, so tools installed with Homebrew or npm are only visible to the user's shell.
-    public static async Task<string> GetPathAsync(CancellationToken cancellationToken)
+    // Several tools are looked for at once, and they share one shell.
+    public static Task<string> GetPathAsync(CancellationToken cancellationToken)
     {
-        var fallback = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        var shell = Environment.GetEnvironmentVariable("SHELL");
-
-        if (string.IsNullOrEmpty(shell))
+        lock (s_lock)
         {
-            return fallback;
-        }
+            if (s_path is null or { IsCompleted: true })
+            {
+                s_path = ReadPathAsync();
+            }
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(s_timeout);
-
-        try
-        {
-            var result = await CommandRunner.RunAsync(new ProcessStartInfo(shell, ["-ilc", $"/usr/bin/printf '{Marker}%s{Marker}' \"$(/usr/bin/printenv PATH)\""]), timeout.Token).ConfigureAwait(false);
-            return ReadPath(result.Output) ?? fallback;
-        }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            return fallback;
+            return s_path.WaitAsync(cancellationToken);
         }
     }
 
@@ -62,5 +55,28 @@ public static class LoginShell
         start += Marker.Length;
         var end = output.IndexOf(Marker, start, StringComparison.Ordinal);
         return end > start ? output[start..end] : null;
+    }
+
+    private static async Task<string> ReadPathAsync()
+    {
+        var fallback = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        var shell = Environment.GetEnvironmentVariable("SHELL");
+
+        if (string.IsNullOrEmpty(shell))
+        {
+            return fallback;
+        }
+
+        using var timeout = new CancellationTokenSource(s_timeout);
+
+        try
+        {
+            var result = await CommandRunner.RunAsync(new ProcessStartInfo(shell, ["-ilc", $"/usr/bin/printf '{Marker}%s{Marker}' \"$(/usr/bin/printenv PATH)\""]), timeout.Token).ConfigureAwait(false);
+            return ReadPath(result.Output) ?? fallback;
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or OperationCanceledException)
+        {
+            return fallback;
+        }
     }
 }

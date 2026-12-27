@@ -1,6 +1,9 @@
-﻿using Avalonia;
+﻿using System.Collections.Immutable;
+using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Agents.Acp;
 using GroveGames.Canopy.Host.Agents.Claude;
 using GroveGames.Canopy.Host.Engines.Html;
 using GroveGames.Canopy.Host.Engines.Unity;
@@ -22,12 +25,23 @@ public sealed class CanopyApplication : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var arguments = desktop.Args ?? [];
-            var agent = new ClaudeAgent(Environment.GetEnvironmentVariable("CANOPY_CLAUDE"));
             var data = Project.DefaultDataDirectory;
-            desktop.MainWindow = new MainWindow(agent, [new HtmlEngine(data, TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
+            desktop.MainWindow = new MainWindow(CreateAgents(), [new HtmlEngine(data, TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // The variables point to a CLI that is not in the PATH.
+    private static ImmutableArray<IAgent> CreateAgents()
+    {
+        return
+        [
+            new ClaudeAgent(Environment.GetEnvironmentVariable("CANOPY_CLAUDE")),
+            new AcpAgent(AcpAgentInfo.Codex, Environment.GetEnvironmentVariable("CANOPY_CODEX"), TimeProvider.System),
+            new AcpAgent(AcpAgentInfo.Gemini, Environment.GetEnvironmentVariable("CANOPY_GEMINI"), TimeProvider.System),
+            new AcpAgent(AcpAgentInfo.Grok, Environment.GetEnvironmentVariable("CANOPY_GROK"), TimeProvider.System),
+        ];
     }
 
     // A second Canopy cannot take over the surface service of the same project, so it opens that one without a game view.
