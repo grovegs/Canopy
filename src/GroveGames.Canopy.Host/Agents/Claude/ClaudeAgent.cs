@@ -9,6 +9,10 @@ namespace GroveGames.Canopy.Host.Agents.Claude;
 
 public sealed class ClaudeAgent : IAgent
 {
+    // AskUserQuestion draws a form in the CLI. Without it the agent asks in plain text, which a chat already handles.
+    // The others have nothing in Canopy that shows or starts them, and their descriptions cost 3,800 tokens in every request.
+    private const string UnusedTools = "AskUserQuestion,ListAgents,ReportFindings,ScheduleWakeup,Workflow";
+
     private const string CommandName = "claude";
     private const string SubscriptionMethod = "claudeai";
     private const string ConsoleMethod = "console";
@@ -105,7 +109,6 @@ public sealed class ClaudeAgent : IAgent
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // AskUserQuestion draws a form in the CLI. Without it the agent asks in plain text, which a chat already handles.
         List<string> arguments =
         [
             "-p",
@@ -114,7 +117,7 @@ public sealed class ClaudeAgent : IAgent
             "--output-format", "stream-json",
             "--include-partial-messages",
             "--permission-prompt-tool", "stdio",
-            "--disallowedTools", "AskUserQuestion",
+            "--disallowedTools", UnusedTools,
         ];
 
         if (options.Instructions.Length > 0)

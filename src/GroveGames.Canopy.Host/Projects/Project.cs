@@ -21,6 +21,8 @@ public sealed partial class Project
     public string Key => _key;
     public string SocketPath => Path.Combine(_dataDirectory, "game.sock");
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
+    // What the game writes. The log of the engine itself may have more in it, such as the access token of Unity.
+    public string ConsoleLogPath => Path.Combine(_dataDirectory, "console.log");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
     public string BrowserPath => Path.Combine(_dataDirectory, "browser");
     public string GodotPath => Path.Combine(_dataDirectory, "godot");

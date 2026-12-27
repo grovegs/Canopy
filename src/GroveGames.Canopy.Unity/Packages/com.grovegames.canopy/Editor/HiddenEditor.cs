@@ -9,9 +9,11 @@ namespace GroveGames.Canopy.Unity.Editor
     {
         private const string Argument = "-canopyHidden";
 
+        public static bool IsHidden => Array.IndexOf(Environment.GetCommandLineArgs(), Argument) >= 0;
+
         static HiddenEditor()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), Argument) >= 0)
+            if (IsHidden)
             {
                 CanopySurface_HideEditor(ProjectKey.GetDirectory(ProjectKey.Get()));
             }

@@ -70,7 +70,7 @@ public sealed class UnityCli : IEngine
 
         return ReadResource("instructions.md")
             .Replace("PROJECT", directory, StringComparison.Ordinal)
-            .Replace("LOG", new Project(directory, _dataDirectory).EngineLogPath, StringComparison.Ordinal);
+            .Replace("LOG", new Project(directory, _dataDirectory).ConsoleLogPath, StringComparison.Ordinal);
     }
 
     public string? FindGameIcon(string directory)
@@ -139,6 +139,7 @@ public sealed class UnityCli : IEngine
         if (!isOpen)
         {
             File.Delete(project.EngineLogPath);
+            File.Delete(project.ConsoleLogPath);
             File.Delete(GetPath(directory, DialogFile));
             File.Delete(GetPath(directory, DialogAnswerFile));
             SetBackupsAside(directory, Path.Combine(project.RecoveredPath, _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));

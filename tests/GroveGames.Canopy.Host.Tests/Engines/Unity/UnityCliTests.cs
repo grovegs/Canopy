@@ -176,7 +176,8 @@ public sealed class UnityCliTests : IDisposable
         var instructions = new UnityCli(_root, TimeProvider.System).GetInstructions("/game");
 
         Assert.Contains("--project-path \"/game\"", instructions);
-        Assert.Contains("engine.log", instructions);
+        Assert.Contains("console.log", instructions);
+        Assert.DoesNotContain("engine.log", instructions);
         Assert.DoesNotContain("PROJECT", instructions);
         Assert.DoesNotContain("LOG", instructions);
     }
