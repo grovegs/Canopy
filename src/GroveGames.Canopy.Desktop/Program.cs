@@ -10,6 +10,7 @@ internal static class Program
         if (OperatingSystem.IsMacOS())
         {
             MacDisplay.WaitUntilOn();
+            MacText.UseTrueWeight();
         }
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

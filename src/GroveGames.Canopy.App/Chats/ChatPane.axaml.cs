@@ -121,7 +121,7 @@ public sealed partial class ChatPane : UserControl
         GameButton.Click += (_, _) => GameRequested?.Invoke();
         HeaderRow.Margin = new Thickness(12, 8);
         Header.Classes.Remove("secondary");
-        Header.FontWeight = FontWeight.SemiBold;
+        Header.FontWeight = FontWeight.Medium;
         MessageBox.CornerRadius = new CornerRadius(28);
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");

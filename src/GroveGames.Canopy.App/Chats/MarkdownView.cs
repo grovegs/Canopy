@@ -114,7 +114,7 @@ internal sealed class MarkdownView : StackPanel
             }
             else
             {
-                run.FontWeight = FontWeight.SemiBold;
+                run.FontWeight = FontWeight.Medium;
             }
 
             inlines.Add(run);

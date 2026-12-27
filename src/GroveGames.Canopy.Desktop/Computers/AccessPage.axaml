@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Computers.AccessPage">
   <StackPanel Width="440" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
-    <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
     <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" />
     <ToggleSwitch x:Name="AccessSwitch" OnContent="On" OffContent="Off" />
     <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />

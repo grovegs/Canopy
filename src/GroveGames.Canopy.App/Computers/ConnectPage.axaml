@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.App.Computers.ConnectPage">
   <StackPanel x:Name="Body" MaxWidth="440" Margin="16" Spacing="16" VerticalAlignment="Center">
-    <TextBlock Text="Connect to another computer" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock Text="Connect to another computer" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="In Canopy on the other computer, open the menu in front of the tabs, choose “Allow access” and copy a link. Then paste it here." />
     <TextBox x:Name="LinkBox" PlaceholderText="canopy://pair?…" />
     <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False" />

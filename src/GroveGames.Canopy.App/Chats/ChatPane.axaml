@@ -17,7 +17,7 @@
     </Grid>
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
-      <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+      <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
       <SelectableTextBlock x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="StartActions" Spacing="8" Margin="0,8,0,0" />
       <Decorator x:Name="StartGameHost" HorizontalAlignment="Center" />
@@ -41,7 +41,7 @@
       </StackPanel>
       <Border x:Name="PermissionCard" Grid.Row="2" Classes="card" MaxWidth="776" Margin="12,0,12,8" IsVisible="False">
         <StackPanel Spacing="10">
-          <TextBlock x:Name="PermissionTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="PermissionTitle" FontWeight="Medium" TextWrapping="Wrap" />
           <Border Classes="code">
             <ScrollViewer MaxHeight="180">
               <SelectableTextBlock x:Name="PermissionText" Margin="12,10" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
