@@ -378,25 +378,28 @@ An app opened from Finder has a bare `PATH`, so Canopy asks the user's login she
 
 ### Other agents
 
-Codex, Gemini and Grok share one client for the [Agent Client Protocol](https://agentclientprotocol.com): JSON-RPC over stdio, in `Agents/Acp/`. What tells them apart is an `AcpAgentInfo`: a name, a drawing, a command, how to install it, how to sign in and what Canopy must not offer. Another ACP agent is another one of these.
+Codex, Antigravity and Grok share one client for the [Agent Client Protocol](https://agentclientprotocol.com): JSON-RPC over stdio, in `Agents/Acp/`. What tells them apart is an `AcpAgentInfo`: a name, a drawing, a command, how to install it, how to sign in and what Canopy must not offer. Another ACP agent is another one of these.
 
-| Agent  | Command                                           | Signs in with  | Never offered                               |
-| ------ | ------------------------------------------------- | -------------- | ------------------------------------------- |
-| Codex  | `codex-acp`, an adapter that brings its own Codex | ChatGPT        | Mode `agent-full-access`, command `/logout` |
-| Gemini | `gemini --acp`                                    | Google account | Mode `yolo`                                 |
-| Grok   | `grok agent stdio`                                | Grok account   | Command `/always-approve`                   |
+| Agent       | Command                                           | Signs in with  | Never offered                               |
+| ----------- | ------------------------------------------------- | -------------- | ------------------------------------------- |
+| Codex       | `codex-acp`, an adapter that brings its own Codex | ChatGPT        | Mode `agent-full-access`, command `/logout` |
+| Antigravity | `agy acp`                                         | Google account | Nothing, it lists none                      |
+| Grok        | `grok agent stdio`                                | Grok account   | Command `/always-approve`                   |
 
-Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a local mock API: status, options, commands, a file, an edit after asking, stopping while it asks, continuing, a lost conversation. Grok 1.0.116 was checked up to choosing a model, because it always talks to its own server. **Not checked: signing in, and a real model behind any of them.**
+Antigravity is the one from Google. Gemini CLI was here first, but since June 2026 it only takes company licenses and paid API keys.
+
+Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 against a local mock API: status, options, commands, a file, an edit after asking, stopping while it asks, continuing, a lost conversation. Grok 1.0.116 was checked up to choosing a model, because it always talks to its own server. **Not checked: signing in, and a real model behind any of them.**
 
 - **Signed in or not** shows only when a conversation starts: `session/new` then fails with `-32000`. The same try tells what the agent offers, so it is made once per folder and model, and closed again.
-- **Options** come as `configOptions` from newer agents and as `models` and `modes` from Gemini. Both become the same list.
+- **A lost conversation** is an error of its own, but Antigravity says only on `session/load` that it is gone, and on `session/resume` that it could not read it. So Canopy loads when resuming fails for a reason it does not know.
+- **Options** come as `configOptions` from newer agents and as `models` and `modes` from older ones, such as Gemini CLI. Both become the same list.
 - **What Canopy tells the agent about the engine** goes into `systemPrompt` where the agent takes it (Codex), and before the first message elsewhere. It waits when that message is a command.
-- **Continuing** uses `session/resume`, or `session/load`, which repeats everything and is ignored. A lost conversation is error `-32002` in Codex and only words in Gemini.
+- **Continuing** uses `session/resume`, or `session/load`, which repeats everything and is ignored. A lost conversation is error `-32002`.
 - **A permission** can come without the change it is about: Codex shows it once, before it asks. Canopy remembers it, so the user sees what they allow.
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 
-**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another AI" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
+**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another agent" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
 
 ---
 
@@ -509,7 +512,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | --- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | N0  | Restructure    | **Done.** Host and Desktop build and test green, in the style of `CLAUDE.md`                                                                                                                                                              |
 | N1  | Agent chat     | **Done for Claude.** Sign-in, chat, permissions and stop work with the real CLI against a mock API. A real account is not tried yet                                                                                                       |
-| N1b | More agents    | **Done** against a mock API: Codex and Gemini work through one ACP client, and the agent is chosen when a chat starts. Grok is there, but not tried further than its options. No real account was used                                    |
+| N1b | More agents    | **Done** against a mock API: Codex and Antigravity work through one ACP client, and the agent is chosen when a chat starts. Grok is there, but not tried further than its options. No real account was used                               |
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                                            |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                                       |
 | N2c | HTML games     | **Done** on macOS, and on Linux with a small game. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                 |
