@@ -451,10 +451,31 @@ public sealed class ChatPaneTests
             await RunAsync([new TestAgent(AgentStatus.NotInstalled, "One", isInstalled: false), new TestAgent(AgentStatus.NotInstalled, "Two", isInstalled: false)], data, window =>
             {
                 ClickIcon(window, "Two");
-                Assert.Contains("Two isn't ready on this computer", VisibleText(window));
+                Assert.Contains("Two is not on this computer yet", VisibleText(window));
 
                 Click(window, "Choose another AI");
                 Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                return Task.CompletedTask;
+            });
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Start_OnlyAgentIsBroken_SaysSoAndOffersTheOthers()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await RunAsync([new TestAgent(AgentStatus.NotInstalled, "One"), new TestAgent(AgentStatus.NotInstalled, "Two", isInstalled: false)], data, window =>
+            {
+                Assert.Contains("One is installed but does not start", VisibleText(window));
+
+                Click(window, "Choose another AI");
+                ClickIcon(window, "Two");
+                Assert.Contains("Two is not on this computer yet", VisibleText(window));
                 return Task.CompletedTask;
             });
 

@@ -114,7 +114,13 @@ internal sealed class AgentChat : IAsyncDisposable
 
             if ((FindOwner() ?? (_installed.Length == 1 ? _installed[0] : null)) is not { } agent)
             {
-                AskForAgent();
+                if (_installed.IsEmpty)
+                {
+                    AskForAgent(_agents, "None of them is on this computer yet. Choose one to see how to install it.");
+                    return;
+                }
+
+                AskForAgent(_installed, "The conversation stays with it. You can choose another one for the next chat.");
                 return;
             }
 
@@ -325,26 +331,18 @@ internal sealed class AgentChat : IAsyncDisposable
         _ = StartAsync();
     }
 
-    private void AskForAgent()
+    private void AskForAgent(ImmutableArray<IAgent> offered, string details)
     {
         _agent = null;
         _isChoosing = true;
-        var offered = _installed.IsEmpty ? _agents : _installed;
         var actions = offered.Select((agent, i) => _actions.Add(agent.Name, i == 0, () => Choose(agent), agent.Icon)).ToArray();
-
-        if (_installed.IsEmpty)
-        {
-            ShowNotice("Which AI do you want to use?", "None of them is on this computer yet. Choose one to see how to install it.", actions);
-            return;
-        }
-
-        ShowNotice("Which AI do you want to use?", "The conversation stays with it. You can choose another one for the next chat.", actions);
+        ShowNotice("Which AI do you want to use?", details, actions);
     }
 
     private void ChooseAnother()
     {
         _log.StartNew();
-        _ = StartAsync();
+        AskForAgent(_agents, "If it is not on this computer yet, you see how to install it.");
     }
 
     private void ShowSignIn(IAgent agent, AgentStatus status)
@@ -355,7 +353,10 @@ internal sealed class AgentChat : IAsyncDisposable
 
         if (status == AgentStatus.NotInstalled)
         {
-            ShowNotice($"{agent.Name} isn't ready on this computer", $"Install or repair it in a terminal, then check again:\n\n{agent.InstallHint}", [_actions.Add("Check again", true, () => _ = StartAsync()), .. others]);
+            var (text, details) = _installed.Contains(agent)
+                ? ($"{agent.Name} is installed but does not start", "Its installation seems to be broken. Install it again in a terminal, then check again:")
+                : ($"{agent.Name} is not on this computer yet", "Install it in a terminal, then check again:");
+            ShowNotice(text, $"{details}\n\n{agent.InstallHint}", [_actions.Add("Check again", true, () => _ = StartAsync()), .. others]);
             return;
         }
 

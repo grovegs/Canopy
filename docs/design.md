@@ -354,7 +354,7 @@ A command goes to the agent as the text of the message, and `@path` too, because
 
 Canopy starts the `claude` program the user installed, unmodified. Verified on 2.1.358 by driving the real CLI against a local mock API:
 
-- `auth status` prints JSON with `loggedIn`. A broken installation prints plain text, and counts as not installed.
+- `auth status` prints JSON with `loggedIn`. A broken installation prints plain text. The chat then says that Claude is installed but does not start, because "not installed" would send the user looking in the wrong place.
 - `auth login --claudeai` or `--console` works without a terminal. The CLI opens the browser and keeps the credentials, so **Canopy never sees them**.
 - `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` is the chat. `--permission-prompt-tool stdio`, which `--help` does not explain, sends each permission request as a `can_use_tool` control request and waits for the answer.
 - `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
@@ -390,7 +390,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 
-**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
+**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another AI" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
 
 ---
 
