@@ -1,4 +1,4 @@
-<img src="icon/canopy.svg" width="96" alt="" />
+<img src="logo/canopy.svg" width="96" alt="" />
 
 # Canopy
 

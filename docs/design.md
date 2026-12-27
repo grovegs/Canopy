@@ -68,7 +68,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
 
-**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `icon/canopy.svg` is the source and `icon/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges.
+**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges.
 
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
