@@ -10,7 +10,15 @@
     <ApplicationId>com.grovegames.canopy</ApplicationId>
     <ApplicationTitle>Canopy</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- Apple accepts only numbers here, so 1.2.3-dev becomes 1.2.3. -->
+    <ApplicationDisplayVersion>$(Version.Split('-')[0])</ApplicationDisplayVersion>
+    <AppIcon>AppIcon</AppIcon>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsDevelopmentVersion)' == 'true'">
+    <ApplicationId>com.grovegames.canopy.dev</ApplicationId>
+    <ApplicationTitle>Canopy Dev</ApplicationTitle>
+    <AppIcon>AppIconDev</AppIcon>
   </PropertyGroup>
 
   <ItemGroup>

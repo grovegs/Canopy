@@ -78,6 +78,56 @@ jobs:
       apple-api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
       apple-api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
 
+  ios:
+    name: iOS
+    if: inputs.environment == 'Development'
+    needs: prepare
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'macos-26' }}
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+
+    steps:
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+
+      # In a folder of its own, because the workload would stay in the .NET that the other repositories use on that Mac.
+      - name: 🔧 Setup .NET
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1.14.1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-ios
+        with:
+          global-json-file: global.json
+
+      - name: 🔧 Install iOS Workload
+        shell: bash
+        run: dotnet workload install ios
+
+      - name: 📦 Build App
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ github.run_number }}
+          CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_DEV }}
+        run: |
+          : "${PROFILE:?The secret IOS_PROVISIONING_PROFILE_DEV is missing}"
+          src/GroveGames.Canopy.iOS/ipa.sh ios
+
+      - name: 🔧 Setup Firebase
+        uses: grovegs/actions/.github/actions/setup-firebase@v1.14.1
+
+      - name: 🧪 Publish to Firebase
+        uses: grovegs/actions/.github/actions/publish-firebase@v1.14.1
+        with:
+          file: ios/Canopy-${{ needs.prepare.outputs.version }}-ios.ipa
+          app-id: ${{ secrets.FIREBASE_APP_ID_IOS_DEV }}
+          credentials: ${{ secrets.FIREBASE_CREDENTIALS_DEV }}
+          release-notes: ${{ needs.prepare.outputs.changelog }}
+          tester-groups: internal-testers
+
   publish:
     name: Publish to GitHub
     needs: [prepare, installers]
