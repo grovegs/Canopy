@@ -17,6 +17,12 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 ## 1. Goals and non-goals
 
+### Why
+
+With agents, the person says what they want, plays the result and decides. The editor becomes a tool of the agent, and several jobs run at the same time. Engines are built for the opposite: one person who does everything by hand, in one editor, on one project. Canopy is the place for the part that is left to the person. The README tells it in full.
+
+When a feature is in doubt, this decides: it belongs in Canopy when it helps to say, play or decide, or to keep several jobs apart. It does not when it brings the editor back.
+
 ### Goals
 
 1. **One window, with tabs.** Each tab is a project with its own agent, engine and live game, side by side with the chat. Tabs work in parallel, also on the same project. The engine's own editor stays out of sight.

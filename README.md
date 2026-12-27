@@ -4,6 +4,20 @@
 
 A native desktop app for developing a game: the running game on the left, a chat with your AI agent on the right.
 
+## Why
+
+Game engines are built around their editor: one person, one project, one window full of panels, and every change made by hand.
+
+With AI agents, that is no longer how we work. We say what we want, an agent makes the change, and we play the game to see if it feels right. The editor is still needed, but as a tool of the agent. For us it has become the slow part in the middle.
+
+Agents also changed the pace. While one is busy, there is time to start the next thing, so several jobs run at once: a feature here, a bug there, another game in between. Editors are not made for that. A Unity project opens in one Editor at a time, each Editor wants the screen and your attention, and it is up to you to remember which one waits for you.
+
+So we made the tool we were missing. Canopy keeps what a person still has to do, **say what you want, play it, decide**, and moves the rest out of sight. Every job gets a tab with its own agent, engine and running game, and the tab tells you when it needs you. You do not have to sit at your desk for it either: the same tabs open on another computer or a phone.
+
+Canopy does not replace your engine. Your project stays a normal project, and you can open it in its editor whenever you like.
+
+## What it does
+
 - **Live game view:** the engine's picture through a shared GPU texture, with clicks going back into the game. The engine's editor stays hidden.
 - **Agent chat:** sign in to Claude and ask for changes. No logs, only the conversation and what needs your permission. More CLI agents will follow.
 - **Tabs:** each tab has its own project, agent and engine. Work on several games at once, or twice on the same one in separate git worktrees.
