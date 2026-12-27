@@ -17,25 +17,34 @@ public sealed partial class MobileView : UserControl
 {
     private const double MinWidthForBoth = 640;
     private const double MinHeightForBoth = 480;
+    private const double EdgeWidth = 28;
+    private const double SwipeLength = 80;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
 
     private readonly RemoteComputers _computers;
     private readonly TimeProvider _timeProvider;
     private readonly PaneLayout _layout;
     private readonly HomePage _home;
+    private readonly ComputersSheet _sheet;
+    private readonly string _shownPath;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
+    private string _shownId;
     private RemoteComputer? _computer;
     private IWorkspace? _workspace;
     private Action? _confirmed;
     private TopLevel? _top;
     private long _leftAt;
-    private bool _isChatShown;
+    private Point? _swipeStart;
+    private bool _isGameShown;
     private bool _isConnecting;
     private bool _isAway;
     private bool _isTyping;
 
+    // The computer whose tabs are listed. The last one the user chose, for as long as it is there.
+    private RemoteComputer? Shown => _computers.All.FirstOrDefault(computer => computer.Fingerprint == _shownId) ?? _computers.All.FirstOrDefault();
+    private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
     private bool HasRoomForBoth => Bounds.Width >= MinWidthForBoth && Bounds.Height >= MinHeightForBoth;
 
     public MobileView(RemoteComputers computers, string dataDirectory, TimeProvider timeProvider)
@@ -46,30 +55,38 @@ public sealed partial class MobileView : UserControl
 
         _computers = computers;
         _timeProvider = timeProvider;
-        _layout = new PaneLayout(dataDirectory);
+        _layout = new PaneLayout(dataDirectory, isTouch: true);
         _home = new HomePage();
+        _sheet = new ComputersSheet { Margin = new Thickness(8, 16) };
+        _shownPath = Path.Combine(dataDirectory, "computer");
+        _shownId = File.Exists(_shownPath) ? File.ReadAllText(_shownPath) : string.Empty;
         _connectPage = new ConnectPage(computers) { IsVisible = false };
         _connectPage.UseThumbReach();
         _computerPage = new ComputerPage { IsVisible = false };
         _panes = [];
-        _isChatShown = true;
         InitializeComponent();
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage]);
-        TabsButton.Click += (_, _) => GoBack();
-        GameButton.Click += (_, _) => ShowChat(false);
-        ChatButton.Click += (_, _) => ShowChat(true);
+        ComputersHost.Child = _sheet;
+        BackButton.Click += (_, _) => GoBack();
+        _layout.BackRequested += () => GoBack();
+        _layout.GameRequested += () => ShowGame(true);
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
         _home.ConnectChosen += () => ShowConnect(string.Empty);
-        _home.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => Remove(computer));
+        _home.ComputersRequested += () => ShowComputers(true);
+        ComputersPanel.PointerPressed += OnComputersPanelPressed;
+        _sheet.Chosen += ShowComputer;
+        _sheet.ConnectChosen += () => ShowConnect(string.Empty);
+        _sheet.RemoveChosen += computer => Confirm(computer.Name, "Its tabs keep running there. To use it from here again you need a new link.", "Remove this computer", () => Remove(computer));
         _connectPage.Closed += GoHome;
-        _connectPage.Connected += _ => GoHome();
+        _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += Remove;
         computers.Changed += () => Dispatcher.UIThread.Post(Refresh);
         SizeChanged += OnSizeChanged;
         Pages.AddHandler(PointerPressedEvent, OnPagePressed, RoutingStrategies.Tunnel);
+        Pages.AddHandler(PointerReleasedEvent, OnPageReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         Refresh();
     }
 
@@ -113,9 +130,21 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
+        if (ComputersPanel.IsVisible)
+        {
+            ShowComputers(false);
+            return true;
+        }
+
         if (_home.IsVisible)
         {
             return false;
+        }
+
+        if (IsOnGame)
+        {
+            ShowGame(false);
+            return true;
         }
 
         GoHome();
@@ -182,6 +211,7 @@ public sealed partial class MobileView : UserControl
     {
         _computer = computer;
         _workspace = workspace;
+        _isGameShown = false;
         _panes[computer].Select(workspace);
         Refresh();
     }
@@ -192,7 +222,34 @@ public sealed partial class MobileView : UserControl
         _isConnecting = false;
         _computer = null;
         _workspace = null;
+        ComputersPanel.IsVisible = false;
         Refresh();
+    }
+
+    private void ShowComputer(RemoteComputer computer)
+    {
+        _shownId = computer.Fingerprint;
+        File.WriteAllText(_shownPath, _shownId);
+        GoHome();
+    }
+
+    private void ShowComputers(bool isShown)
+    {
+        ComputersPanel.IsVisible = isShown;
+        ShowHome();
+    }
+
+    private void ShowHome()
+    {
+        if (_home.IsVisible)
+        {
+            _home.Show(_computers.All, Shown);
+        }
+
+        if (ComputersPanel.IsVisible)
+        {
+            _sheet.Show(_computers.All, Shown);
+        }
     }
 
     private void ShowConnect(string link)
@@ -203,9 +260,9 @@ public sealed partial class MobileView : UserControl
         _connectPage.Open(link);
     }
 
-    private void ShowChat(bool isShown)
+    private void ShowGame(bool isShown)
     {
-        _isChatShown = isShown;
+        _isGameShown = isShown;
         Refresh();
     }
 
@@ -216,7 +273,7 @@ public sealed partial class MobileView : UserControl
         _connectPage.IsVisible = _isConnecting;
         _computerPage.IsVisible = _computer is not null && !isReady;
         _home.IsVisible = _computer is null && !_isConnecting;
-        _layout.SetMode(HasRoomForBoth ? PaneMode.Both : _isChatShown ? PaneMode.Chat : PaneMode.Game);
+        _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
 
         foreach (var (computer, pane) in _panes)
         {
@@ -228,23 +285,27 @@ public sealed partial class MobileView : UserControl
             _computerPage.Show(_computer!);
         }
 
-        if (_home.IsVisible)
-        {
-            _home.Show(_computers.All);
-        }
-
+        ShowHome();
         ShowBar();
     }
 
-    // The keyboard needs the room of the bar. A dot shows that the side the user does not see asks something.
+    // A chat has its own way back. The game says which chat it belongs to and when that needs an answer.
     private void ShowBar()
     {
-        Bar.IsVisible = _computer is not null && !_isTyping;
-        GameButton.IsVisible = ChatButton.IsVisible = _workspace is not null && !HasRoomForBoth;
-        GameButton.Classes.Set("selected", !_isChatShown);
-        ChatButton.Classes.Set("selected", _isChatShown);
-        GameDot.IsVisible = _isChatShown && _workspace is { State.IsAsking: true };
-        ChatDot.IsVisible = !_isChatShown && _workspace is { State.Permission: not null };
+        var isOnGame = IsOnGame;
+        Bar.IsVisible = _computer is not null && (isOnGame || _workspace is null || !_computer.Workspaces.IsLoaded);
+
+        if (!Bar.IsVisible)
+        {
+            return;
+        }
+
+        var needsAnswer = isOnGame && _workspace!.State.Permission is not null;
+        BarTitle.Text = isOnGame ? _workspace!.State.Title : _computer!.Name;
+        BarDetails.Text = needsAnswer ? "The agent needs an answer" : isOnGame ? _workspace!.Info.Name : string.Empty;
+        BarDetails.IsVisible = BarDetails.Text.Length > 0 && BarDetails.Text != BarTitle.Text;
+        BarDetails.Classes.Set("attention", needsAnswer);
+        BarDetails.Classes.Set("secondary", !needsAnswer);
     }
 
     private void UpdatePanes()
@@ -291,16 +352,13 @@ public sealed partial class MobileView : UserControl
         }
 
         _workspace = pane.Selected;
-        ShowBar();
+        _isGameShown = false;
+        Refresh();
     }
 
     private void OnTabChanged()
     {
-        if (_home.IsVisible)
-        {
-            _home.Show(_computers.All);
-        }
-
+        ShowHome();
         ShowBar();
     }
 
@@ -341,7 +399,7 @@ public sealed partial class MobileView : UserControl
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
-        ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
+        ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
         ShowBar();
     }
 
@@ -352,12 +410,40 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
+    // iOS has no key that goes back, so a swipe from the left edge does. In the game that touch is for the game.
+    private void OnPageReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_swipeStart is not { } start)
+        {
+            return;
+        }
+
+        _swipeStart = null;
+        var moved = e.GetPosition(this) - start;
+
+        if (moved.X >= SwipeLength && Math.Abs(moved.Y) < moved.X / 2)
+        {
+            GoBack();
+        }
+    }
+
     // iOS has no key that closes the keyboard, so a tap on the conversation does.
     private void OnPagePressed(object? sender, PointerPressedEventArgs e)
     {
+        var position = e.GetPosition(this);
+        _swipeStart = position.X <= EdgeWidth && !IsOnGame ? position : null;
+
         if (_isTyping && e.Source is Visual pressed && pressed.FindAncestorOfType<TextBox>(includeSelf: true) is null && pressed.FindAncestorOfType<Button>(includeSelf: true) is null)
         {
             _top?.FocusManager?.Focus(null);
+        }
+    }
+
+    private void OnComputersPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ComputersPanel)
+        {
+            ShowComputers(false);
         }
     }
 

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -28,34 +29,42 @@ public sealed partial class ChatPane : UserControl
     private readonly IWorkspace _workspace;
     private readonly SuggestionList _suggestions;
     private readonly ChatMenu _menu;
+    private readonly AgentOptionsButton _options;
+    private readonly bool _isTouch;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
-    private string _agentIcon;
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
+    private bool _isGameElsewhere;
 
     internal ChatMenu Menu => _menu;
 
-    public ChatPane(IWorkspace workspace)
+    public event Action? GameRequested;
+    public event Action? BackRequested;
+
+    public ChatPane(IWorkspace workspace, bool isTouch = false)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
         _workspace = workspace;
-        _agentIcon = string.Empty;
+        _isTouch = isTouch;
         _firstNew = NothingNew;
         InitializeComponent();
 
         Header.Text = workspace.Info.Name;
+        ShowEngine(workspace.Info);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
+        Input.PropertyChanged += OnInputChanged;
         AddFileButton.Click += OnAddFileClick;
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragOverHandler(this, OnDragOver);
         DragDrop.AddDropHandler(this, OnDrop);
         _suggestions = new SuggestionList(workspace, Input);
         SuggestionsHost.Child = _suggestions;
-        OptionsHost.Child = new AgentOptionsButton(workspace);
+        _options = new AgentOptionsButton(workspace);
+        OptionsHost.Child = _options;
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
         TakeBackButton.Click += OnTakeBackClick;
@@ -68,6 +77,12 @@ public sealed partial class ChatPane : UserControl
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);
+
+        if (isTouch)
+        {
+            UseTouch();
+        }
+
         workspace.StateChanged += ShowState;
         workspace.MessagesChanged += OnMessagesChanged;
         ShowMessages(0);
@@ -81,16 +96,96 @@ public sealed partial class ChatPane : UserControl
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
+    // The game has its own page when it does not fit next to the chat.
+    internal void ShowGameButton(bool isShown)
+    {
+        _isGameElsewhere = isShown && _workspace.Info.EngineName.Length > 0;
+        ShowGame();
+    }
+
+    private void ShowGame()
+    {
+        var state = _workspace.State;
+        GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
+        GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
+        GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
+        GameDot.Classes.Set("attention", state.IsAsking);
+        GameDot.Classes.Set("working", !state.IsAsking);
+    }
+
+    private void ShowEngine(WorkspaceInfo info)
+    {
+        if (info.EngineIcon.Length == 0)
+        {
+            return;
+        }
+
+        EngineIcon.IsVisible = true;
+        EngineIcon.Data = Geometry.Parse(info.EngineIcon);
+        ToolTip.SetTip(EngineIcon, info.EngineName);
+        AutomationProperties.SetName(EngineIcon, info.EngineName);
+    }
+
+    private void UseTouch()
+    {
+        LeaveButton.IsVisible = true;
+        LeaveButton.Click += (_, _) => BackRequested?.Invoke();
+        GameButton.Click += (_, _) => GameRequested?.Invoke();
+        HeaderRow.Margin = new Thickness(12, 8);
+        Header.Classes.Remove("secondary");
+        Header.FontWeight = FontWeight.Medium;
+        MessageBox.CornerRadius = new CornerRadius(28);
+        _menu.Classes.Remove("quiet");
+        _menu.Classes.Add("round");
+
+        // A button that took the focus would close the keyboard and move away from under the finger.
+        AddFileButton.Focusable = _options.Focusable = SendButton.Focusable = StopButton.Focusable = false;
+        Input.GotFocus += (_, _) => ShowMessageBox();
+        Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
+        _options.Flyout!.Closed += (_, _) => ShowMessageBox();
+    }
+
+    // Only one button matters at a time: stop while the agent works, and send as soon as there is something to send.
+    private void ShowMessageBox()
+    {
+        var hasText = !string.IsNullOrWhiteSpace(Input.Text);
+        var hasMessage = hasText || Files.IsVisible;
+        SendButton.Classes.Set("accent", hasMessage);
+        SendButton.IsVisible = hasMessage || !_workspace.State.IsWorking;
+        Grid.SetColumn(StopButton, SendButton.IsVisible ? 2 : 3);
+
+        if (!_isTouch)
+        {
+            return;
+        }
+
+        ShowGame();
+
+        // One line until the user writes, so that more of the conversation is in sight.
+        var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
+        Grid.SetRow(Input, isOpen ? 0 : 1);
+        Grid.SetColumn(Input, isOpen ? 0 : 1);
+        Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
+        OptionsHost.IsVisible = isOpen;
+    }
+
     private void ShowState()
     {
         var state = _workspace.State;
         var wasShown = ChatView.IsVisible;
-        ShowAgent(state);
         ShowNotice(state.Agent);
         ShowPermission(state.Permission);
         Activity.Text = state.Activity;
         Activity.IsVisible = state.IsWorking;
         StopButton.IsVisible = state.IsWorking;
+        ShowMessageBox();
+
+        if (_isTouch)
+        {
+            Header.Text = state.Title;
+            HeaderDetails.Text = _workspace.Info.Name;
+            HeaderDetails.IsVisible = state.Title != _workspace.Info.Name;
+        }
 
         if (!state.IsWorking)
         {
@@ -100,31 +195,26 @@ public sealed partial class ChatPane : UserControl
         WaitingRow.IsVisible = state.Waiting is not null;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
-        if (!wasShown && ChatView.IsVisible)
+        // The keyboard comes when the user wants to write.
+        if (!wasShown && ChatView.IsVisible && !_isTouch)
         {
             Input.Focus();
         }
-    }
-
-    private void ShowAgent(WorkspaceState state)
-    {
-        AgentIcon.IsVisible = state.AgentIcon.Length > 0;
-
-        if (_agentIcon == state.AgentIcon)
-        {
-            return;
-        }
-
-        _agentIcon = state.AgentIcon;
-        AgentIcon.Data = _agentIcon.Length > 0 ? Geometry.Parse(_agentIcon) : null;
-        ToolTip.SetTip(AgentIcon, state.AgentName);
-        AutomationProperties.SetName(AgentIcon, state.AgentName);
     }
 
     private void ShowNotice(WorkspaceNotice? notice)
     {
         ChatView.IsVisible = notice is null;
         StartView.IsVisible = notice is not null;
+
+        // The engine can ask something before there is an agent.
+        var gameHost = notice is null ? GameHost : StartGameHost;
+
+        if (gameHost.Child is null)
+        {
+            (notice is null ? StartGameHost : GameHost).Child = null;
+            gameHost.Child = GameButton;
+        }
 
         if (notice is null || notice == _notice)
         {
@@ -428,6 +518,7 @@ public sealed partial class ChatPane : UserControl
         file.RemoveRequested += RemoveFile;
         Files.Children.Add(file);
         Files.IsVisible = true;
+        ShowMessageBox();
         return file;
     }
 
@@ -436,6 +527,7 @@ public sealed partial class ChatPane : UserControl
         file.Cancel();
         Files.Children.Remove(file);
         Files.IsVisible = Files.Children.Count > 0;
+        ShowMessageBox();
     }
 
     private bool AddFiles(IEnumerable<IStorageItem>? items)
@@ -520,6 +612,14 @@ public sealed partial class ChatPane : UserControl
         {
             e.Handled = true;
             await SendAsync();
+        }
+    }
+
+    private void OnInputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBox.TextProperty)
+        {
+            ShowMessageBox();
         }
     }
 

@@ -1,11 +1,20 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Channels;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Mobile;
+using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 using GroveGames.Canopy.Server;
@@ -14,8 +23,135 @@ namespace GroveGames.Canopy.App.Tests.Mobile;
 
 public sealed class MobileViewTests
 {
+    private sealed class TestSession : IAgentSession
+    {
+        private readonly Channel<AgentEvent> _events;
+
+        public ChannelReader<AgentEvent> Events => _events.Reader;
+
+        public TestSession()
+        {
+            _events = Channel.CreateUnbounded<AgentEvent>();
+        }
+
+        public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
+        {
+            _events.Writer.TryWrite(AgentEvent.TurnCompleted(false, string.Empty));
+            return Task.CompletedTask;
+        }
+
+        public Task InterruptAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task AnswerAsync(string permissionId, AgentPermissionAnswer answer, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _events.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class TestAgent : IAgent
+    {
+        public string Id => "test";
+        public string Name => "Test";
+        public string Icon => "M1,8 H15";
+        public string InstallHint => string.Empty;
+        public ImmutableArray<AgentSignInMethod> SignInMethods => [];
+
+        public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(AgentStatus.Ready);
+        }
+
+        public Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(true);
+        }
+
+        public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
+        {
+            var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
+        }
+
+        public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IAgentSession>(new TestSession());
+        }
+    }
+
+    private sealed class TestEngine : IEngine
+    {
+        public string Name => "Engine";
+        public string Icon => "M0,0 L16,16";
+        public ImmutableArray<EngineCommand> Commands => [];
+
+        public bool Supports(string directory)
+        {
+            return true;
+        }
+
+        public string? FindGameIcon(string directory)
+        {
+            return null;
+        }
+
+        public string GetInstructions(string directory)
+        {
+            return string.Empty;
+        }
+
+        public IGameStream? GetStream(string directory)
+        {
+            return null;
+        }
+
+        public Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(EngineResult.Open());
+        }
+
+        public Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(string.Empty);
+        }
+
+        public async Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return EngineResult.Closed();
+        }
+
+        public Task AnswerAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(EngineResult.Closed());
+        }
+    }
+
     // A phone next to a computer that has one tab open.
-    private static Task RunAsync(Func<Window, MobileView, RemoteAccess, LocalWorkspaces, Task> test, double width = 400, double height = 800)
+    private static Task RunAsync(Func<Window, MobileView, RemoteAccess, LocalWorkspaces, Task> test, double width = 400, double height = 800, bool hasAgent = true)
     {
         return HeadlessApplication.RunAsync(async () =>
         {
@@ -23,7 +159,7 @@ public sealed class MobileViewTests
             var game = Directory.CreateDirectory(Path.Combine(root, "Game")).FullName;
             var data = Directory.CreateDirectory(Path.Combine(root, "phone")).FullName;
             var context = SynchronizationContext.Current!;
-            await using (var workspaces = new LocalWorkspaces([], [], static _ => null, Path.Combine(root, "mac"), TimeProvider.System))
+            await using (var workspaces = new LocalWorkspaces(hasAgent ? [new TestAgent()] : [], [new TestEngine()], static _ => null, Path.Combine(root, "mac"), TimeProvider.System))
             await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), TimeProvider.System))
             await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
             {
@@ -52,7 +188,7 @@ public sealed class MobileViewTests
 
     private static Button? Find(Window window, string text)
     {
-        return window.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.IsShown() && (Equals(button.Content, text) || button.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text)));
+        return window.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.IsShown() && (Equals(button.Content, text) || AutomationProperties.GetName(button) == text || button.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text)));
     }
 
     private static Button? FindTab(Window window)
@@ -92,22 +228,89 @@ public sealed class MobileViewTests
     }
 
     [Fact]
-    public Task Tab_OnAPhone_ShowsChatOrGame()
+    public Task Game_OnAPhone_OpensFromItsChatAndLeadsBack()
     {
-        return RunAsync((window, view, _, _) =>
+        return RunAsync(async (window, view, _, _) =>
         {
             Click(FindTab(window)!);
+            await WaitForAsync(() => Find(window, "Show the game") is not null);
             Assert.True(ShowsChat(window));
             Assert.False(ShowsGame(window));
 
-            Click(Find(window, "Game")!);
+            Click(window, "Show the game");
             Assert.False(ShowsChat(window));
             Assert.True(ShowsGame(window));
 
-            Assert.True(view.GoBack());
-            Assert.False(ShowsGame(window));
-            Assert.NotNull(Find(window, "Connect to another computer"));
+            Click(window, "Back");
+            Assert.True(ShowsChat(window));
+
+            Click(window, "Back to the list");
+            Assert.False(ShowsChat(window));
+            Assert.NotNull(Find(window, "Open a game"));
             Assert.False(view.GoBack());
+        });
+    }
+
+    [Fact]
+    public Task Game_WithoutAnAgent_CanBeReached()
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => Find(window, "Show the game") is not null);
+
+            Click(window, "Show the game");
+
+            Assert.True(ShowsGame(window));
+        }, hasAgent: false);
+    }
+
+    [Fact]
+    public Task Tab_AfterLeavingFromTheGame_OpensItsChat()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => Find(window, "Show the game") is not null);
+            Click(window, "Show the game");
+            view.GoBack();
+            view.GoBack();
+
+            Click(FindTab(window)!);
+
+            Assert.True(ShowsChat(window));
+            Assert.False(ShowsGame(window));
+        });
+    }
+
+    [Fact]
+    public Task Swipe_FromTheLeftEdge_GoesBack()
+    {
+        return RunAsync((window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+
+            window.MouseDown(new Point(200, 300), MouseButton.Left);
+            window.MouseUp(new Point(380, 300), MouseButton.Left);
+            Assert.True(ShowsChat(window));
+
+            window.MouseDown(new Point(5, 300), MouseButton.Left);
+            window.MouseUp(new Point(200, 310), MouseButton.Left);
+            Assert.False(ShowsChat(window));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task NewTab_OnAPhone_LeadsBackToTheList()
+    {
+        return RunAsync((window, _, _, _) =>
+        {
+            Click(window, "Open a game");
+            Assert.Null(Find(window, "Open a game"));
+
+            Click(window, "Back");
+            Assert.NotNull(Find(window, "Open a game"));
             return Task.CompletedTask;
         });
     }
@@ -115,16 +318,38 @@ public sealed class MobileViewTests
     [Fact]
     public Task Tab_OnATablet_ShowsBothSides()
     {
-        return RunAsync((window, _, _, _) =>
+        return RunAsync(async (window, _, _, _) =>
         {
             Click(FindTab(window)!);
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.Name == "Input" && box.IsShown()));
 
             Assert.True(ShowsChat(window));
             Assert.True(ShowsGame(window));
-            Assert.Null(Find(window, "Chat"));
-            Assert.NotNull(Find(window, "Tabs"));
-            return Task.CompletedTask;
+            Assert.Null(Find(window, "Show the game"));
+            Assert.NotNull(Find(window, "Back to the list"));
         }, 1100, 800);
+    }
+
+    [Fact]
+    public Task MessageBox_WhileWriting_TakesASecondLine()
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input");
+            var send = window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "SendButton");
+            await WaitForAsync(() => input.IsShown());
+            Assert.False(input.IsFocused);
+            Assert.Equal(Grid.GetRow(send), Grid.GetRow(input));
+
+            input.Text = "jump higher";
+            await WaitForAsync(() => Grid.GetRow(input) < Grid.GetRow(send));
+            Assert.Contains("accent", send.Classes);
+
+            input.Text = string.Empty;
+            await WaitForAsync(() => Grid.GetRow(input) == Grid.GetRow(send));
+            Assert.DoesNotContain("accent", send.Classes);
+        });
     }
 
     [Fact]
@@ -155,8 +380,45 @@ public sealed class MobileViewTests
 
             await workspaces.CloseAsync(workspaces.All[0]);
 
-            await WaitForAsync(() => Find(window, "Connect to another computer") is not null);
+            await WaitForAsync(() => Find(window, "Open a game") is not null);
             Assert.False(ShowsChat(window));
+        });
+    }
+
+    [Fact]
+    public Task Computers_MoreThanOne_AreShownOneAtATime()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            var context = SynchronizationContext.Current!;
+
+            await using (var workspaces = new LocalWorkspaces([new TestAgent()], [new TestEngine()], static _ => null, root, TimeProvider.System))
+            await using (var access = new RemoteAccess(root, "Work PC", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), TimeProvider.System))
+            {
+                workspaces.Restore(Directory.CreateDirectory(Path.Combine(root, "Other")).FullName);
+                await access.TurnOnAsync(TestContext.Current.CancellationToken);
+                view.OpenLink(access.CreateLink().ToString());
+                Click(window, "Connect");
+                await WaitForAsync(() => Find(window, "Other") is not null);
+                Assert.Null(FindTab(window));
+
+                Click(window, "Work PC");
+                Click(window, "Studio Mac");
+                Assert.NotNull(FindTab(window));
+                Assert.Null(Find(window, "Other"));
+
+                Click(FindTab(window)!);
+                view.GoBack();
+                Assert.NotNull(FindTab(window));
+
+                Click(window, "Studio Mac");
+                Assert.NotNull(Find(window, "Work PC"));
+                Assert.True(view.GoBack());
+                Assert.Null(Find(window, "Work PC"));
+            }
+
+            Directory.Delete(root, recursive: true);
         });
     }
 
@@ -165,10 +427,11 @@ public sealed class MobileViewTests
     {
         return RunAsync(async (window, _, _, _) =>
         {
-            Click(window, "✕");
+            Click(window, "Studio Mac");
+            Click(window, "More about Studio Mac");
             Assert.NotNull(FindTab(window));
 
-            Click(window, "Remove");
+            Click(window, "Remove this computer");
 
             await WaitForAsync(() => FindTab(window) is null);
             Assert.NotNull(Find(window, "Connect to your computer"));

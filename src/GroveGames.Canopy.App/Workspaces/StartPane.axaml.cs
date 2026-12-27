@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -11,6 +12,7 @@ namespace GroveGames.Canopy.App.Workspaces;
 public sealed partial class StartPane : UserControl
 {
     private readonly string _computerName;
+    private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
     private bool _isShowingProjects;
 
@@ -28,6 +30,9 @@ public sealed partial class StartPane : UserControl
         _computerName = computerName;
         _recent = [];
         InitializeComponent();
+        _filter = new GameFilter();
+        _filter.Changed += ShowRecent;
+        FilterHost.Child = _filter;
     }
 
     public void ShowProjects(ImmutableArray<RecentProject> recent)
@@ -47,14 +52,8 @@ public sealed partial class StartPane : UserControl
         _isShowingProjects = true;
         RecentTitle.IsVisible = recent.Length > 0;
 
-        foreach (var project in recent)
-        {
-            var path = new TextBlock { Text = project.Directory, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
-            path.Classes.Add("secondary");
-            var button = CreateButton(new StackPanel { Children = { new TextBlock { Text = project.Name }, path } }, () => ProjectChosen?.Invoke(project));
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            RecentList.Children.Add(button);
-        }
+        _filter.Show([.. recent.Select(static project => project.EngineName)]);
+        ShowRecent();
     }
 
     public void ShowAlreadyOpen(RecentProject project, ulong id)
@@ -78,11 +77,55 @@ public sealed partial class StartPane : UserControl
         Reset(title, string.Empty);
     }
 
+    private static Grid CreateText(RecentProject project, TextBlock path)
+    {
+        var text = new StackPanel { Spacing = 2, Children = { new TextBlock { Text = project.Name, TextTrimming = TextTrimming.CharacterEllipsis }, path } };
+        Grid.SetColumn(text, 1);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { text } };
+
+        if (project.EngineIcon.Length > 0)
+        {
+            var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(project.EngineIcon), Width = 16, Height = 16, StrokeThickness = 1.3, StrokeJoin = PenLineJoin.Round, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            icon.Classes.Add("icon");
+            ToolTip.SetTip(icon, project.EngineName);
+            row.Children.Add(icon);
+        }
+
+        return row;
+    }
+
     private static Button CreateButton(object content, Action action)
     {
         var button = new Button { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         button.Click += (_, _) => action();
         return button;
+    }
+
+    private void ShowRecent()
+    {
+        if (!_isShowingProjects)
+        {
+            return;
+        }
+
+        RecentList.Children.Clear();
+
+        foreach (var project in _recent)
+        {
+            if (!_filter.Matches(project.EngineName, project.Name))
+            {
+                continue;
+            }
+
+            var path = new TextBlock { Text = project.Directory, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
+            path.Classes.Add("secondary");
+            var button = CreateButton(CreateText(project, path), () => Choose(project));
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Classes.Add("row");
+            RecentList.Children.Add(button);
+        }
+
+        NothingText.IsVisible = _recent.Length > 0 && RecentList.Children.Count == 0;
     }
 
     private void Reset(string title, string text)
@@ -93,6 +136,8 @@ public sealed partial class StartPane : UserControl
         Actions.Children.Clear();
         RecentList.Children.Clear();
         RecentTitle.IsVisible = false;
+        NothingText.IsVisible = false;
+        _filter.IsVisible = false;
     }
 
     private void AddAction(string label, bool isPrimary, Action action)
@@ -107,13 +152,19 @@ public sealed partial class StartPane : UserControl
         Actions.Children.Add(button);
     }
 
+    private void Choose(RecentProject project)
+    {
+        _filter.Clear();
+        ProjectChosen?.Invoke(project);
+    }
+
     private async void ChooseFolder()
     {
         var folders = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose your project" });
 
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {
-            ProjectChosen?.Invoke(new RecentProject(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path));
+            ProjectChosen?.Invoke(new RecentProject(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path, string.Empty, string.Empty));
         }
     }
 }

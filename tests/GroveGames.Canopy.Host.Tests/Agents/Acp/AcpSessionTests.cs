@@ -161,6 +161,22 @@ public sealed class AcpSessionTests : IDisposable
         Assert.EndsWith("\"method\":\"session/set_config_option\",\"params\":{\"sessionId\":\"11111111-2222-3333-4444-555555555555\",\"configId\":\"model\",\"value\":\"grok-4.5\"}}", File.ReadAllLines(_received)[^1]);
     }
 
+    // The agent does not wait until Canopy is ready to listen.
+    [Fact]
+    public async Task GetOfferAsync_ChangesComeBeforeTheFirstRequest_StillOffers()
+    {
+        var path = Path.Combine(_root, "recording.jsonl");
+        File.WriteAllText(path, ReadRecording("grok.jsonl"));
+        var change = """{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"config_option_update","configOptions":[{"id":"model","name":"Model","type":"select","currentValue":"a","options":[{"value":"a","name":"A"}]}]}}}""";
+        var startInfo = new ProcessStartInfo(s_shell, ["-c", $"i=0; while [ $i -lt 2000 ]; do echo '{change}'; i=$((i+1)); done\nexec 3< '{path}'\n{Replay}"]);
+        startInfo.Environment["GOT"] = _received;
+        await using var session = new AcpSession(new AcpConnection(startInfo), AcpAgentInfo.Grok, new AgentSessionOptions("/game", string.Empty, null, []));
+
+        var offer = await session.GetOfferAsync(TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(offer);
+    }
+
     // The first error is from Codex 2.18.0, the second from Gemini 0.74.1.
     [Theory]
     [InlineData("""{"code":-32002,"message":"Session not found: 1","data":{"sessionId":"1"}}""", AgentEventKind.SessionLost)]

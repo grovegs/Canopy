@@ -30,6 +30,7 @@ internal sealed class AcpSession : IAgentSession
     private bool _canClose;
     private bool _hasOptions;
     private bool _hasText;
+    private volatile bool _isSetUp;
     private volatile bool _isPrompting;
     private volatile bool _needsSignIn;
     private volatile bool _hasFailed;
@@ -200,6 +201,7 @@ internal sealed class AcpSession : IAgentSession
             _options = AcpOptions.Read(answer.Result, _info.SkipMode, out _hasOptions);
             await ChooseAsync(cancellationToken).ConfigureAwait(false);
             await _events.Writer.WriteAsync(AgentEvent.SessionStarted(_sessionId), cancellationToken).ConfigureAwait(false);
+            _isSetUp = true;
             return true;
         }
         catch (OperationCanceledException)
@@ -459,10 +461,10 @@ internal sealed class AcpSession : IAgentSession
         return _events.Writer.WriteAsync(AgentEvent.MessageCompleted(), _disposeSource.Token);
     }
 
-    // While the conversation is set up, the changes are the ones Canopy asked for.
+    // While the conversation is set up, the changes are the ones Canopy asked for. The first can come before the constructor is done.
     private async ValueTask ChangeAsync(ImmutableArray<AgentOption> options)
     {
-        if (!_setup.IsCompleted || options.IsEmpty)
+        if (!_isSetUp || options.IsEmpty)
         {
             return;
         }

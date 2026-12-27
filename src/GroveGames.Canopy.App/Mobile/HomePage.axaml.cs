@@ -1,99 +1,110 @@
 ﻿using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
-using Avalonia.Media;
+using GroveGames.Canopy.App.Computers;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// Every computer and what is open on it.
+// What is open on one computer. Its name on top leads to the others.
 public sealed partial class HomePage : UserControl
 {
+    private readonly GameFilter _filter;
+    private RemoteComputer? _shown;
+
     // No workspace means a project that is not open yet.
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
-    public event Action<RemoteComputer>? RemoveChosen;
+    public event Action? ComputersRequested;
     public event Action? ConnectChosen;
 
     public HomePage()
     {
         InitializeComponent();
+        _filter = new GameFilter();
+        _filter.Changed += ShowTabs;
+        FilterHost.Child = _filter;
         ConnectButton.Click += (_, _) => ConnectChosen?.Invoke();
+        ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
-    public void Show(ImmutableArray<RemoteComputer> computers)
+    // Without a computer the page says how to connect to the first one.
+    public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? shown)
     {
-        Intro.IsVisible = computers.IsEmpty;
-        ConnectButton.Content = computers.IsEmpty ? "Connect to your computer" : "Connect to another computer";
-        ConnectButton.Classes.Set("accent", computers.IsEmpty);
-        Computers.Children.Clear();
+        TitleText.IsVisible = Intro.IsVisible = ConnectButton.IsVisible = shown is null;
+        ComputerButton.IsVisible = shown is not null;
+        Tabs.Children.Clear();
 
-        foreach (var computer in computers)
+        if (shown != _shown)
         {
-            Computers.Children.Add(CreateComputer(computer));
-        }
-    }
-
-    private static string Describe(RemoteComputer computer)
-    {
-        return computer.Status switch
-        {
-            RemoteComputerStatus.Connected when computer.Workspaces.IsLoaded => string.Empty,
-            RemoteComputerStatus.Connected or RemoteComputerStatus.Connecting => "connecting…",
-            RemoteComputerStatus.Removed => "needs a new link",
-            _ => "offline",
-        };
-    }
-
-    private static Control CreateTab(IWorkspace workspace, Action action)
-    {
-        var (info, state) = (workspace.Info, workspace.State);
-        var status = state.NeedsAnswer ? "Needs an answer" : state.IsWorking ? "Working…" : info.EngineName;
-        var icon = new Avalonia.Controls.Shapes.Path { Width = 18, Height = 18, Stretch = Stretch.Uniform, StrokeThickness = 1.3, StrokeJoin = PenLineJoin.Round, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        icon.Classes.Add("icon");
-
-        if (info.EngineIcon.Length > 0)
-        {
-            icon.Data = Geometry.Parse(info.EngineIcon);
+            _shown = shown;
+            _filter.Clear();
         }
 
-        var details = new TextBlock { Text = status.Length > 0 ? $"{info.Name}  ·  {status}" : info.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-        details.Classes.Add(state.NeedsAnswer ? "attention" : "secondary");
-        var text = new StackPanel { Spacing = 2, Children = { new TextBlock { Text = state.Title, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
-        return CreateRow(new DockPanel { Children = { icon, text } }, action);
-    }
-
-    private static Button CreateRow(object content, Action action)
-    {
-        var button = new Button { Content = content, Padding = new Thickness(14, 12), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        button.Click += (_, _) => action();
-        return button;
-    }
-
-    private StackPanel CreateComputer(RemoteComputer computer)
-    {
-        var state = new TextBlock { Text = Describe(computer), Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
-        state.Classes.Add("secondary");
-        var remove = new Button { Content = "✕", FontSize = 12, Padding = new Thickness(12, 8) };
-        remove.Classes.Add("quiet");
-        remove.Click += (_, _) => RemoveChosen?.Invoke(computer);
-        Grid.SetColumn(state, 1);
-        Grid.SetColumn(remove, 2);
-        var name = new TextBlock { Text = computer.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var panel = new StackPanel { Spacing = 6, Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { name, state, remove } } } };
-
-        if (!computer.Workspaces.IsLoaded)
+        if (shown is null)
         {
-            return panel;
+            _filter.IsVisible = false;
+            StatusText.IsVisible = false;
+            return;
         }
 
-        foreach (var workspace in computer.Workspaces.All)
+        ComputerText.Text = shown.Name;
+        WaitingDot.IsVisible = computers.Any(computer => computer != shown && ComputerSummary.NeedsAnswer(computer));
+        StatusText.Text = ComputerSummary.Describe(shown);
+        StatusText.IsVisible = shown.Status != RemoteComputerStatus.Connected || !shown.Workspaces.IsLoaded;
+
+        _filter.Show(shown.Workspaces.IsLoaded ? [.. shown.Workspaces.All.Select(static workspace => workspace.Info.EngineName)] : []);
+        ShowTabs();
+    }
+
+    // Says what the user would want to know before opening the tab.
+    private static string Describe(IWorkspace workspace)
+    {
+        var state = workspace.State;
+        var status = state.NeedsAnswer ? "Needs an answer" : !state.IsWorking ? string.Empty : state.Activity.Length > 0 ? state.Activity : "Working…";
+        var name = state.Title == workspace.Info.Name ? workspace.Info.EngineName : workspace.Info.Name;
+        return name.Length == 0 || status.Length == 0 ? name + status : $"{name}  ·  {status}";
+    }
+
+    private static Button CreateTab(IWorkspace workspace, Action action)
+    {
+        var state = workspace.State;
+        var dot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(12, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = state.NeedsAnswer || state.IsWorking };
+        dot.Classes.Add(state.NeedsAnswer ? "attention" : "working");
+        return ListRow.Create(workspace.Info.EngineIcon, ListRow.CreateText(state.Title, Describe(workspace), state.NeedsAnswer), dot, action);
+    }
+
+    private void ShowTabs()
+    {
+        Tabs.Children.Clear();
+
+        if (_shown is not { Workspaces.IsLoaded: true } shown)
         {
-            panel.Children.Add(CreateTab(workspace, () => Chosen?.Invoke(computer, workspace)));
+            return;
         }
 
-        panel.Children.Add(CreateRow("Open a game…", () => Chosen?.Invoke(computer, null)));
-        return panel;
+        foreach (var workspace in shown.Workspaces.All)
+        {
+            if (!_filter.Matches(workspace.Info.EngineName, workspace.State.Title, workspace.Info.Name))
+            {
+                continue;
+            }
+
+            Tabs.Children.Add(CreateTab(workspace, () => Chosen?.Invoke(shown, workspace)));
+        }
+
+        if (Tabs.Children.Count == 0 && shown.Workspaces.All.Count > 0)
+        {
+            var nothing = new TextBlock { Text = "No game matches.", Margin = new Thickness(12, 8) };
+            nothing.Classes.Add("secondary");
+            Tabs.Children.Add(nothing);
+        }
+
+        var open = new TextBlock { Text = "Open a game", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
+        open.Classes.Add("secondary");
+        Tabs.Children.Add(ListRow.Create(ListRow.AddIcon, open, null, () => Chosen?.Invoke(shown, null)));
     }
 }

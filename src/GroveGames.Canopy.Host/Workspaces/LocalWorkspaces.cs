@@ -9,7 +9,7 @@ namespace GroveGames.Canopy.Host.Workspaces;
 // The tabs of this computer. They come back after a restart.
 public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 {
-    private const int MaxRecent = 8;
+    private const int MaxRecent = 50;
 
     private readonly ImmutableArray<IAgent> _agents;
     private readonly ImmutableArray<IEngine> _engines;
@@ -27,7 +27,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private bool _isQuitting;
 
     public IReadOnlyList<IWorkspace> All => _all;
-    public ImmutableArray<RecentProject> Recent => [.. _recent.Where(Directory.Exists).Select(path => new Project(path, _dataDirectory)).Select(static project => new RecentProject(project.Name, project.Directory))];
+    public ImmutableArray<RecentProject> Recent => [.. _recent.Where(Directory.Exists).Select(CreateRecent)];
     public ImmutableArray<GameSize> Sizes => _sizes.All;
     public bool IsQuitting => _isQuitting;
 
@@ -171,9 +171,21 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _all.Find(workspace => workspace.Project.Key == project.Key);
     }
 
+    private IEngine? FindEngine(string directory)
+    {
+        return _engines.FirstOrDefault(engine => engine.Supports(directory));
+    }
+
+    private RecentProject CreateRecent(string directory)
+    {
+        var project = new Project(directory, _dataDirectory);
+        var engine = FindEngine(project.Directory);
+        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
+    }
+
     private LocalWorkspace Add(Project project)
     {
-        var engine = _engines.FirstOrDefault(engine => engine.Supports(project.Directory));
+        var engine = FindEngine(project.Directory);
 
         // A window with a link would wait for a game to connect to it.
         var link = engine?.GetStream(project.Directory) is null ? _createLink(project) : null;

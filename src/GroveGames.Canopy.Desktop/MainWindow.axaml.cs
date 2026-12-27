@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
         _workspaces.QuitAnswered += Quit;
         _here.ConfirmRequested += Confirm;
         _here.SelectionChanged += OnSelectionChanged;
+        _here.StateChanged += ShowWaiting;
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         NewTabButton.Click += (_, _) => Shown.Select(null);
@@ -250,7 +251,8 @@ public sealed partial class MainWindow : Window
     {
         UpdatePanes();
         ComputerText.Text = _computer is null ? ThisComputer.Label : _computer.Name;
-        AccessDot.IsVisible = _access.IsOn;
+        AccessRing.IsVisible = _access.IsOn;
+        ShowWaiting();
         ShowComputerTabs();
 
         if (MenuPanel.IsVisible)
@@ -263,6 +265,12 @@ public sealed partial class MainWindow : Window
             _accessPage.Refresh();
         }
 
+    }
+
+    // The tabs of the other computers are out of sight, so the picker says when one of them asks.
+    private void ShowWaiting()
+    {
+        WaitingDot.IsVisible = (_computer is not null && _workspaces.All.Any(static tab => tab.State.NeedsAnswer)) || _computers.All.Any(computer => computer != _computer && ComputerSummary.NeedsAnswer(computer));
     }
 
     // The tabs of another computer are there once it has sent them. Until then a page says what it waits for.
@@ -298,6 +306,7 @@ public sealed partial class MainWindow : Window
 
             var pane = new WorkspacesPane(computer.Workspaces, computer.Name, _layout);
             pane.ConfirmRequested += Confirm;
+            pane.StateChanged += ShowWaiting;
             computer.Workspaces.Changed += ShowRemote;
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);

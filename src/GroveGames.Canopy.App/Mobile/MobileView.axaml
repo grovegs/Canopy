@@ -1,7 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.App.Mobile.MobileView"
-             Background="{StaticResource SurfaceBrush}">
+             Background="{StaticResource SurfaceBrush}"
+             FontSize="16">
+  <UserControl.Resources>
+    <x:Double x:Key="ControlContentThemeFontSize">16</x:Double>
+  </UserControl.Resources>
   <UserControl.Styles>
     <!-- A finger needs more room than a pointer. -->
     <Style Selector="Button.round">
@@ -14,64 +18,62 @@
       <Setter Property="CornerRadius" Value="20" />
     </Style>
     <Style Selector="WrapPanel#PermissionButtons > Button">
-      <Setter Property="Height" Value="40" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="22" />
+    </Style>
+    <Style Selector="TextBox:not(.chat)">
+      <Setter Property="MinHeight" Value="52" />
       <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.menu">
+      <Setter Property="Padding" Value="8,12" />
+    </Style>
+    <Style Selector="SelectableTextBlock.paragraph">
+      <Setter Property="LineHeight" Value="24" />
+    </Style>
+    <Style Selector="SelectableTextBlock.heading">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="LineHeight" Value="26" />
+    </Style>
+    <Style Selector="Run.code">
+      <Setter Property="FontSize" Value="14.5" />
     </Style>
     <Style Selector="Button.wide">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="14" />
-      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Height" Value="52" />
+      <Setter Property="CornerRadius" Value="26" />
     </Style>
-    <Style Selector="Button.segment">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="0,7" />
-    </Style>
-    <Style Selector="Button.segment.selected">
-      <Setter Property="Foreground" Value="White" />
+    <Style Selector="Button.row">
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="CornerRadius" Value="16" />
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Grid x:Name="Screen" RowDefinitions="*,Auto">
-      <Panel x:Name="Pages" />
-      <Border x:Name="Bar" Grid.Row="1" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" IsVisible="False">
-        <UniformGrid Rows="1" MaxWidth="480">
-          <Button x:Name="TabsButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M2,3 H14 V6 H2 Z M2,10 H14 V13 H2 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Tabs" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Panel>
-          </Button>
-          <Button x:Name="GameButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M3,2 L14,8 L3,14 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Game" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-              <Ellipse x:Name="GameDot" Width="8" Height="8" Margin="18,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{StaticResource NoticeBrush}" IsVisible="False" />
-            </Panel>
-          </Button>
-          <Button x:Name="ChatButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M2,3 H14 V11 H7 L4,14 V11 H2 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Chat" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-              <Ellipse x:Name="ChatDot" Width="8" Height="8" Margin="18,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{StaticResource NoticeBrush}" IsVisible="False" />
-            </Panel>
-          </Button>
-        </UniformGrid>
-      </Border>
+    <Grid x:Name="Screen" RowDefinitions="Auto,*">
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*" Margin="12,8" IsVisible="False">
+        <Button x:Name="BackButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back">
+          <Path Data="M7,1 L1,7 L7,13" />
+        </Button>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock x:Name="BarTitle" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="BarDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Grid>
+      <Panel x:Name="Pages" Grid.Row="1" />
     </Grid>
+    <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
+      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+    </Border>
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="16,16,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+      <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <StackPanel Margin="20" Spacing="12">
-          <TextBlock x:Name="ConfirmText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="ConfirmText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
           <Button x:Name="ConfirmButton" Classes="wide accent" Margin="0,8,0,0" />
           <Button x:Name="CancelButton" Classes="wide" Content="Cancel" />
