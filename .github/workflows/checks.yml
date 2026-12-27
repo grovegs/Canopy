@@ -38,7 +38,7 @@ jobs:
     name: Installers
     uses: ./.github/workflows/installers.yml
     with:
-      version: 0.0.0-dev
+      version: 0.0.0-check
 
   checks-passed:
     name: Checks Passed
