@@ -11,6 +11,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Lets AddLicenses find the folders of the packages. -->
+    <EmitLegacyAssetsFileItems>true</EmitLegacyAssetsFileItems>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,6 +28,19 @@
   <ItemGroup>
     <AvaloniaResource Include="Linux\canopy.png" />
   </ItemGroup>
+
+  <!-- The licenses ask for their texts to go with the app. -->
+  <Target Name="AddLicenses" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="RunResolvePackageDependencies">
+    <ItemGroup>
+      <_LicensedPackage Include="@(PackageDefinitions)" Condition="'%(Name)' == 'SkiaSharp.NativeAssets.macOS'" LicenseFile="THIRD-PARTY-NOTICES.txt" LicenseName="Skia-and-HarfBuzz.txt" />
+      <_LicensedPackage Include="@(PackageDefinitions)" Condition="'%(Name)' == 'Microsoft.DotNet.ILCompiler'" LicenseFile="THIRD-PARTY-NOTICES.TXT" LicenseName="DotNet.txt" />
+      <_LicensedPackage Include="@(PackageDefinitions)" Condition="'%(Name)' == 'Avalonia.Angle.Windows.Natives' And $(RuntimeIdentifier.StartsWith('win'))" LicenseFile="LICENSE" LicenseName="ANGLE.txt" />
+      <ResolvedFileToPublish Include="%(_LicensedPackage.ResolvedPath)/%(_LicensedPackage.LicenseFile)" RelativePath="Licenses/%(_LicensedPackage.LicenseName)" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="../../LICENSE" RelativePath="Licenses/Canopy.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="../../THIRD_PARTY_NOTICES.md" RelativePath="Licenses/THIRD_PARTY_NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="../GroveGames.Canopy.App/Assets/Fonts/OFL.txt" RelativePath="Licenses/Rubik.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="GroveGames.Canopy.Desktop.Tests" />

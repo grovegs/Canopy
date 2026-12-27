@@ -32,7 +32,7 @@ concurrency:
 jobs:
   prepare:
     name: Prepare Release
-    runs-on: self-hosted
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
     outputs:
       version: ${{ steps.bump-version.outputs.next-version }}
       changelog: ${{ steps.generate-changelog.outputs.changelog-markdown }}
@@ -75,7 +75,7 @@ jobs:
     name: Publish to GitHub
     needs: [prepare, installers]
     if: inputs.environment == 'Production'
-    runs-on: self-hosted
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
     permissions:
       contents: write
 
@@ -90,6 +90,11 @@ jobs:
           path: installers
           merge-multiple: true
 
+      - name: 🔏 Write Checksums
+        shell: bash
+        working-directory: installers
+        run: shasum -a 256 Canopy-* > SHA256SUMS.txt
+
       - name: 🏷️ Create Tag
         uses: grovegs/actions/.github/actions/create-tag@v1.14.1
         with:
@@ -102,4 +107,4 @@ jobs:
           version: v${{ needs.prepare.outputs.version }}
           changelog: ${{ needs.prepare.outputs.changelog }}
           github-token: ${{ github.token }}
-          assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.deb installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz
+          assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.deb installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz installers/SHA256SUMS.txt

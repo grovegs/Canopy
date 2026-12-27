@@ -637,7 +637,7 @@ On mobile data (carrier NAT), WebRTC usually needs a relay. Canopy uses **Cloudf
     "Urls": "http://127.0.0.1:5080",
     "Canopy": {
         "Workspace": {
-            "ProjectPath": "/Users/onur/Documents/Repositories/GroveGames/PicnicBusters.Client",
+            "ProjectPath": "/projects/sample-game",
         },
         "Agent": "claude-code",
         "Engine": "unity",

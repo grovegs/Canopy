@@ -19,7 +19,7 @@ permissions:
 jobs:
   macos:
     name: macOS
-    runs-on: self-hosted
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'macos-latest' }}
     timeout-minutes: 30
 
     steps:
@@ -50,6 +50,7 @@ jobs:
           codesign --verify --deep --strict "${volume}/Canopy.app"
           test "$(plutil -extract CFBundleShortVersionString raw "${volume}/Canopy.app/Contents/Info.plist")" = "${VERSION%%-*}"
           test "$(readlink "${volume}/Applications")" = /Applications
+          test "$(ls "${volume}/Canopy.app/Contents/Resources/Licenses" | wc -l)" -eq 5
 
       - name: 📤 Upload Installer
         uses: actions/upload-artifact@v7
@@ -97,6 +98,8 @@ jobs:
 
           $setup = Start-Process "installers/Canopy-$env:VERSION-windows-x64-setup.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "The installer ended with $($setup.ExitCode)." }
+
+          if ((Get-ChildItem (Join-Path $folder 'Licenses')).Count -ne 6) { throw "The licenses are not complete." }
 
           $canopy = Start-Process (Join-Path $folder 'Canopy.exe') -PassThru
           if ($canopy.WaitForExit(10000)) { throw "Canopy closed by itself with $($canopy.ExitCode)." }
@@ -156,6 +159,7 @@ jobs:
           set -euo pipefail
 
           sudo apt-get install -y -qq "./installers/Canopy-${VERSION}-linux-x64.deb"
+          test "$(ls /usr/lib/canopy/Licenses | wc -l)" -eq 5
           Xvfb :7 -screen 0 1400x850x24 > /dev/null 2>&1 &
           sleep 2
           DISPLAY=:7 canopy &
