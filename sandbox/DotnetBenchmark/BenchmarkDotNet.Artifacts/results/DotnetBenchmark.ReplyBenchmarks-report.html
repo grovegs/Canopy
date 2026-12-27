@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<meta charset='utf-8' />
+<title>DotnetBenchmark.ReplyBenchmarks-20261227-123624</title>
+
+<style type="text/css">
+	table { border-collapse: collapse; display: block; width: 100%; overflow: auto; }
+	td, th { padding: 6px 13px; border: 1px solid #ddd; text-align: right; }
+	tr { background-color: #fff; border-top: 1px solid #ccc; }
+	tr:nth-child(even) { background: #f8f8f8; }
+</style>
+</head>
+<body>
+<pre><code>
+BenchmarkDotNet v0.15.8, macOS Sequoia 15.4.1 (24E263) [Darwin 24.4.0]
+Apple M2 Pro, 1 CPU, 12 logical and 12 physical cores
+.NET SDK 11.0.101
+  [Host] : .NET 11.0.1 (11.0.1, 11.0.126.57004), Arm64 RyuJIT armv8.0-a
+</code></pre>
+<pre><code>Job=ShortRun  Toolchain=InProcessEmitToolchain  IterationCount=3  
+LaunchCount=1  WarmupCount=3  
+</code></pre>
+
+<table>
+<thead><tr><th>Method</th><th>Content</th><th>Mean</th><th>Error</th><th>StdDev</th><th>Gen0</th><th>Gen1</th><th>Gen2</th><th>Allocated</th>
+</tr>
+</thead><tbody><tr><td>Append</td><td>code</td><td>8.049 ms</td><td>1.2738 ms</td><td>0.0698 ms</td><td>234.3750</td><td>46.8750</td><td>-</td><td>2453.35 KB</td>
+</tr><tr><td>Append</td><td>paragraphs</td><td>1.152 ms</td><td>0.8681 ms</td><td>0.0476 ms</td><td>62.5000</td><td>7.8125</td><td>1.9531</td><td>937.18 KB</td>
+</tr></tbody></table>
+</body>
+</html>
