@@ -7,6 +7,8 @@
     <AssemblyName>Canopy</AssemblyName>
     <IsPackable>false</IsPackable>
     <ApplicationIcon>Windows\Canopy.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(IsDevelopmentVersion)' == 'true'">Windows\CanopyDev.ico</ApplicationIcon>
+    <DefineConstants Condition="'$(IsDevelopmentVersion)' == 'true'">$(DefineConstants);DEVELOPMENT_VERSION</DefineConstants>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
@@ -26,7 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Linux\canopy.png" />
+    <AvaloniaResource Include="Linux\canopy.png" Condition="'$(IsDevelopmentVersion)' != 'true'" />
+    <AvaloniaResource Include="Linux\canopy-dev.png" Link="Linux\canopy.png" Condition="'$(IsDevelopmentVersion)' == 'true'" />
   </ItemGroup>
 
   <!-- The licenses ask for their texts to go with the app. -->

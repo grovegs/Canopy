@@ -585,6 +585,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 | Linux, x64   | `.deb` for Debian and Ubuntu, `.tar.gz` for the rest | The `.deb` installs, Canopy opens its window and stays open, uninstalls |
 
 - Development and Production work as in our games and packages. Both build, sign and tag the same way, so what was tested is what gets released. Only Production becomes the latest release.
+- A `-dev` version is an app of its own, as in our games: **Canopy Dev**, `com.grovegames.canopy.dev`, with a DEV badge on the icon (`logo/dev.svg`). It installs next to Canopy. Only the version decides this (`IsDevelopmentVersion`), so there is no setting to forget. Both use `~/.canopy`, because the Unity package looks for the desktop there, so a project is open in only one of them at a time.
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
@@ -607,6 +608,6 @@ Grove Games publishes one official Canopy, and the mobile app connects to the us
 | iOS     | TestFlight, then the App Store       | By Apple                                                                                                           |
 | Android | Google Play, and an APK on GitHub    | With our own key                                                                                                   |
 
-- The apps are `com.grovegames.canopy` on every system, like the Unity package. An id cannot change once an app is in a store.
+- The apps are `com.grovegames.canopy` on every system, and `com.grovegames.canopy.dev` for development versions, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
 - The App Store allows clients for the user's own computer on the local network (guideline 4.2.7, read on 2026-12-27), and similar apps are there. A connection from outside (N3c) goes beyond that text. The reviewer has no computer with Canopy, so the app needs a demo that works without one, a privacy policy, and consent that messages go to the maker of the chosen agent.

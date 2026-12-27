@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Badge of a development version</title>
+  <circle cx="850" cy="174" r="139" fill="#3A1710"/>
+  <circle cx="850" cy="174" r="129" fill="#FFFFFF"/>
+  <circle cx="850" cy="174" r="106" fill="#E23434"/>
+  <path fill="none" stroke="#3A1710" stroke-width="38" stroke-linejoin="round" d="M777 148V200H790Q814 200 814 174T790 148ZM873 148H838V200H873M838 174H868"/>
+  <path fill="#3A1710" stroke="#3A1710" stroke-width="19" stroke-linejoin="round" d="M879 138H900L910 178L920 138H941L922 210H898Z"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="19" d="M777 148V200H790Q814 200 814 174T790 148ZM873 148H838V200H873M838 174H868"/>
+  <path fill="#FFFFFF" d="M879 138H900L910 178L920 138H941L922 210H898Z"/>
+</svg>
