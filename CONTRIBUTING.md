@@ -1,6 +1,6 @@
 # Contributing to Canopy
 
-Thank you for helping. This page says what fits Canopy, how to build it, and what a pull request needs. By taking part you agree to our [code of conduct](CODE_OF_CONDUCT.md).
+Thank you for helping. This page says what fits Canopy, how to build it, and what a pull request needs. By taking part you agree to our [code of conduct](https://github.com/grovegs/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Ways to help
 

@@ -16,6 +16,4 @@ Canopy is built on the work of others. Thank you. These parts are included in th
 
 Skia and HarfBuzz contain further parts. Their full texts are in `THIRD-PARTY-NOTICES.txt` of the NuGet packages `SkiaSharp.NativeAssets.*` and `HarfBuzzSharp.NativeAssets.*`.
 
-The [code of conduct](CODE_OF_CONDUCT.md) is adapted from the Contributor Covenant and is under CC BY-SA 4.0.
-
 Engines, browsers and agents are not included. You install them yourself, under their own terms.
