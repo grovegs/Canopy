@@ -110,6 +110,12 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
+        // Its picture reaches Canopy through macOS, and only there Canopy can hide the Editor.
+        if (!OperatingSystem.IsMacOS())
+        {
+            return EngineResult.Failed("Unity games only run on macOS for now. You can use one on a Mac from here: add that Mac in the menu with the computers.");
+        }
+
         if (!HasPackage(directory))
         {
             return EngineResult.Failed($"This project doesn't have the Canopy package. Add {PackageName} to it, then try again.");

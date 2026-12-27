@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Canopy
+Comment=Develop a game with an AI agent next to the running game
+Exec=canopy %f
+Terminal=false
+Categories=Development;

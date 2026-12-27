@@ -136,6 +136,7 @@ public sealed class ChatLogTests : IDisposable
     [UnsupportedOSPlatform("windows")]
     public void Append_NewFile_IsPrivateToTheUser()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no file modes. The user's folder is private there.");
         new ChatLog(_path).Append(new ChatEntry(ChatEntryKind.User, "one"));
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(_path));

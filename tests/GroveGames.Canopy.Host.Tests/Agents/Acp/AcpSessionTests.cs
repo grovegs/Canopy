@@ -7,6 +7,9 @@ namespace GroveGames.Canopy.Host.Tests.Agents.Acp;
 
 public sealed class AcpSessionTests : IDisposable
 {
+    // Git brings one to Windows.
+    private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
+
     // Writes the next part of a recording for every line it gets, and keeps what it got.
     private const string Replay = """
         while read -r line; do
@@ -18,7 +21,8 @@ public sealed class AcpSessionTests : IDisposable
         done
         """;
 
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    // The first shell on a busy Windows machine takes more than ten seconds.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private readonly string _root;
     private readonly string _received;
@@ -38,7 +42,7 @@ public sealed class AcpSessionTests : IDisposable
     {
         var path = Path.Combine(_root, "recording.jsonl");
         File.WriteAllText(path, recording);
-        var startInfo = new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'\n{Replay}"]);
+        var startInfo = new ProcessStartInfo(s_shell, ["-c", $"exec 3< '{path}'\n{Replay}"]);
         startInfo.Environment["GOT"] = _received;
         return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
     }
@@ -99,12 +103,13 @@ public sealed class AcpSessionTests : IDisposable
     {
         await using var session = Start(AcpAgentInfo.Codex, ReadRecording("codex.jsonl"), "Run the game first.");
 
-        await session.SendAsync("hello", ["/game/a b.png"], TestContext.Current.CancellationToken);
+        var root = OperatingSystem.IsWindows() ? "C:/" : "/";
+        await session.SendAsync("hello", [$"{root}game/a b.png"], TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
 
         var received = File.ReadAllLines(_received);
         Assert.Contains("\"systemPrompt\":{\"mode\":\"append\",\"content\":[{\"type\":\"text\",\"text\":\"Run the game first.\"}]}", received[1]);
-        Assert.EndsWith("\"prompt\":[{\"type\":\"text\",\"text\":\"hello\"},{\"type\":\"resource_link\",\"uri\":\"file:///game/a%20b.png\",\"name\":\"a b.png\"}]}}", received[2]);
+        Assert.EndsWith($"\"prompt\":[{{\"type\":\"text\",\"text\":\"hello\"}},{{\"type\":\"resource_link\",\"uri\":\"file:///{root.TrimStart('/')}game/a%20b.png\",\"name\":\"a b.png\"}}]}}}}", received[2]);
     }
 
     [Fact]
@@ -192,7 +197,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task Events_ProcessEnds_ReportsTheErrorItPrinted()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo("/bin/sh", ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
 
         var stopped = await ReadUntilAsync(session, AgentEventKind.Stopped);
 
@@ -203,7 +208,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task InterruptAsync_AgentThatNeverAnswers_StopsIt()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo("/bin/sh", ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
 
         await session.InterruptAsync(TestContext.Current.CancellationToken);
 

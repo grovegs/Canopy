@@ -91,9 +91,7 @@ internal sealed class HtmlPage : IGameStream
 
         if (Browser.Find() is not { } path)
         {
-            return EngineResult.Failed(OperatingSystem.IsMacOS()
-                ? "An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again."
-                : "HTML games only run on macOS for now.");
+            return EngineResult.Failed("An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again.");
         }
 
         // Its frames never get a larger scale than it was started with.
@@ -336,8 +334,10 @@ internal sealed class HtmlPage : IGameStream
     internal async Task StartAsync(BrowserChannel channel, CancellationToken cancellationToken)
     {
         _log.Restart();
-        var targets = await channel.AskAsync("Target.getTargets", 0, static (_, _) => { }, cancellationToken).ConfigureAwait(false);
-        var target = targets.GetProperty("targetInfos"u8).EnumerateArray().First(static target => target.GetProperty("type"u8).ValueEquals("page"u8)).GetProperty("targetId"u8).GetString()!;
+
+        // The browser may answer before it has opened a page of its own, so it does not get one.
+        var created = await channel.AskAsync("Target.createTarget", 0, static (writer, _) => writer.WriteString("url"u8, "about:blank"u8), cancellationToken).ConfigureAwait(false);
+        var target = created.GetProperty("targetId"u8).GetString()!;
         var attached = await channel.AskAsync("Target.attachToTarget", target, static (writer, target) =>
         {
             writer.WriteString("targetId"u8, target);
@@ -362,7 +362,12 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteEndObject();
             writer.WriteEndArray();
         });
+
         SendView(channel);
+
+        // Otherwise the page is hidden, and the game stands still, soon after the display of this computer turns off.
+        // The page crashes now and then when it opens before the browser is done with this.
+        await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 
         if (!_isPaused)

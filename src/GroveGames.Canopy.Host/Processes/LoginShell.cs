@@ -8,6 +8,9 @@ public static class LoginShell
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
     private static readonly Lock s_lock = new();
 
+    // npm puts a script without an extension next to the one Windows can start.
+    private static readonly string[] s_extensions = OperatingSystem.IsWindows() ? [".exe", ".cmd"] : [string.Empty];
+
     private static Task<string>? s_path;
 
     // An app opened from Finder gets a bare PATH, so tools installed with Homebrew or npm are only visible to the user's shell.
@@ -32,11 +35,14 @@ public static class LoginShell
 
         foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            var candidate = Path.Combine(directory, fileName);
-
-            if (File.Exists(candidate))
+            foreach (var extension in s_extensions)
             {
-                return candidate;
+                var candidate = Path.Combine(directory, fileName + extension);
+
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
         }
 

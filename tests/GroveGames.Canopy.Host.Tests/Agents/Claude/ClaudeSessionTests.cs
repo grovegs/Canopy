@@ -6,11 +6,14 @@ namespace GroveGames.Canopy.Host.Tests.Agents.Claude;
 
 public sealed class ClaudeSessionTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    // Git brings one to Windows.
+    private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
+    // The first shell on a busy Windows machine takes more than ten seconds.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private static ClaudeSession Start(string script)
     {
-        return new ClaudeSession(new ProcessStartInfo("/bin/sh", ["-c", script]));
+        return new ClaudeSession(new ProcessStartInfo(s_shell, ["-c", script]));
     }
 
     private static async Task<AgentEvent> ReadUntilAsync(ClaudeSession session, AgentEventKind kind)

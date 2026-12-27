@@ -194,6 +194,8 @@ In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent pro
 
 ### 5.1 Running Unity out of sight
 
+Only on macOS for now: the picture reaches Canopy through an IOSurface, and hiding the Editor is done with macOS. Elsewhere the tab says so. A picture sent as JPEGs, as Godot does, would work everywhere (Q14).
+
 Tested on Unity 6000.3.26f1 and 6000.7.0f1. The package hides the Editor when it is started with `-canopyHidden`:
 
 | Way to start                                       | Result                                                                                                                           |
@@ -229,8 +231,9 @@ Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready
 A game can be a web page, also inside a Unity project that only wraps it for the stores. Such a project has no game in the Unity Editor, so Canopy runs the page itself. `HtmlEngine` is an `IEngine` like the others.
 
 - **Which projects.** A folder with an `index.html`, or a Unity project with one in a folder of `Assets/StreamingAssets`. There the page wins over Unity, which stays closed. The agent still uses Unity for builds. When the game is later remade in Unity and the page is gone, the same folder opens Unity.
-- **How it runs.** In a browser the user has installed (Chrome, Edge, Brave or Chromium), started without a window and with a profile of its own in the project's `~/.canopy` folder. It shares no cookies or sign-ins with the user's browser, and what the game saves stays there. A Mac may have none of them, and the tab then says what to install. Windows always has Edge, but the browser takes its pipes in another way there, so HTML games only run on macOS for now.
-- **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
+- **How it runs.** In a browser the user has installed (Chrome, Edge, Brave or Chromium), started without a window and with a profile of its own in the project's `~/.canopy` folder. It shares no cookies or sign-ins with the user's browser, and what the game saves stays there. A Mac may have none of them, and the tab then says what to install. Windows always has Edge. On Linux Canopy looks in `/usr/bin`; a browser from a snap or Flatpak has its own view of the files and is not tried.
+- **The display may be off.** About 20 seconds after the display of a Mac turns off, the browser hides the page and the game stands still, also for someone who plays it from another device. The flags against throttling do not help. `Emulation.setFocusEmulationEnabled` does (tried with Edge 159). Canopy waits until the browser has done this before it opens the page. Otherwise the page crashed in about 1 of 40 starts on a slow computer with Linux, and in none of 499 since.
+- **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. They are files 3 and 4 of the browser, and on Windows two handles it is told with `--remote-debugging-io-pipes`. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
 - **Size.** A chosen size is the size of the page. Each of its pixels is drawn as one or two, whichever looks sharp in the window. The browser sends frames with the scale it was started with, so Canopy limits them to the size it wants.
 - **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. Remote devices get the same JPEGs. The page gets the size of the pane and the pixels of the display.
 - **Changes.** The page reloads 0.3 seconds after the last changed file. Canopy runs no build step, so a page that needs one, such as Vite, does not work yet.
@@ -426,7 +429,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N1b | More agents    | **Done** against a mock API: Codex and Gemini work through one ACP client, and the agent is chosen when a chat starts. Grok is there, but not tried further than its options. No real account was used                                    |
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                                            |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                                       |
-| N2c | HTML games     | **Done** on macOS. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                                                 |
+| N2c | HTML games     | **Done** on macOS, and on Linux with a small game. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                 |
 | N2d | Godot          | **Done** on macOS, with small test projects. GDScript and C# games run without a window, take pointer and keyboard, run again after a change, and ask when they stop. A real game is not tried yet                                        |
 | N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off               |
 | N3b | Shared tabs    | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video |
@@ -474,6 +477,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
 | Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
 | Q13 | How does Godot run without a window on Windows and Linux? `--position` off the screen on Windows and a virtual display on Linux are candidates.                                                                                                                                                         |
+| Q14 | Unity on Windows and Linux: can the package send JPEGs from `AsyncGPUReadback` at 60 FPS, and does `-batchmode` or another way keep the Editor out of sight there while it still draws?                                                                                                                 |
 | Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                 |
 
 ---
@@ -488,13 +492,14 @@ Canopy is an application, so it has its own workflows and takes only the format 
 | `installers.yml` | Called by the other two         | Native AOT build and installer for each system. An IL warning fails it                                 |
 | `release.yml`    | By hand                         | Development: installers to download from the run. Production, from `main` only: tag and GitHub release |
 
-| System       | Installer                                    | Checked in every pull request                                |
-| ------------ | -------------------------------------------- | ------------------------------------------------------------ |
-| macOS, arm64 | `.dmg` to drag `Canopy.app` out of           | Mounts, the signature is intact, the version is right        |
-| Windows, x64 | Setup program for the current user, no admin | Installs, Canopy opens its window and stays open, uninstalls |
+| System       | Installer                                            | Checked in every pull request                                           |
+| ------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| macOS, arm64 | `.dmg` to drag `Canopy.app` out of                   | Mounts, the signature is intact, the version is right                   |
+| Windows, x64 | Setup program for the current user, no admin         | Installs, Canopy opens its window and stays open, uninstalls            |
+| Linux, x64   | `.deb` for Debian and Ubuntu, `.tar.gz` for the rest | The `.deb` installs, Canopy opens its window and stays open, uninstalls |
 
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
 - Nothing is signed by a known publisher yet (Q11), so macOS and Windows warn when a downloaded Canopy is opened for the first time.
-- The Windows installer only proves that the app runs. The game view comes with N5, and finding the CLIs and Unity there is not tested.
-- Everything runs on Grove Games' own Mac except the Windows installer. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows is built for pull requests and releases, not again on `main`.
+- On Windows and Linux the tests run too, HTML games in a real browser included. Agents, Godot and Unity games are not tried there.
+- Everything for macOS runs on Grove Games' own Mac. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows and Linux are built for pull requests and releases, not again on `main`.
 - Move all of it to GitHub's machines before the repository becomes public. They are free then, and anyone's pull request would run on that Mac.

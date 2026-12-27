@@ -102,4 +102,4 @@ jobs:
           version: v${{ needs.prepare.outputs.version }}
           changelog: ${{ needs.prepare.outputs.changelog }}
           github-token: ${{ github.token }}
-          assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe
+          assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.deb installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz

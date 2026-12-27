@@ -18,7 +18,7 @@ public sealed class HtmlFilesTests : IDisposable
 
     private string Create(string file)
     {
-        var path = Path.Combine(_directory, file);
+        var path = Path.GetFullPath(Path.Combine(_directory, file));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, string.Empty);
         return path;
