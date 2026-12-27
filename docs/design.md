@@ -393,7 +393,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 
-**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another AI" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
+**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another agent" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
 
 ---
 

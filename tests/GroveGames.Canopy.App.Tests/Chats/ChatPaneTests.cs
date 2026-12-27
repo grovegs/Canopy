@@ -408,7 +408,7 @@ public sealed class ChatPaneTests
 
             await RunAsync(agents, data, async window =>
             {
-                Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                Assert.Contains("Which agent do you want to use?", VisibleText(window));
                 Assert.DoesNotContain("Three", VisibleText(window));
 
                 ClickIcon(window, "Two");
@@ -428,7 +428,7 @@ public sealed class ChatPaneTests
                 Assert.Contains("hello one", VisibleText(window));
 
                 ClickMenuItem(window, "New chat");
-                Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                Assert.Contains("Which agent do you want to use?", VisibleText(window));
                 ClickMenuItem(window, "History");
                 ClickIcon(window, "hello two");
 
@@ -453,8 +453,8 @@ public sealed class ChatPaneTests
                 ClickIcon(window, "Two");
                 Assert.Contains("Two is not on this computer yet", VisibleText(window));
 
-                Click(window, "Choose another AI");
-                Assert.Contains("Which AI do you want to use?", VisibleText(window));
+                Click(window, "Choose another agent");
+                Assert.Contains("Which agent do you want to use?", VisibleText(window));
                 return Task.CompletedTask;
             });
 
@@ -473,7 +473,7 @@ public sealed class ChatPaneTests
             {
                 Assert.Contains("One is installed but does not start", VisibleText(window));
 
-                Click(window, "Choose another AI");
+                Click(window, "Choose another agent");
                 ClickIcon(window, "Two");
                 Assert.Contains("Two is not on this computer yet", VisibleText(window));
                 return Task.CompletedTask;

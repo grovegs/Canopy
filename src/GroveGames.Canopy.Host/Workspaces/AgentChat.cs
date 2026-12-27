@@ -106,7 +106,7 @@ internal sealed class AgentChat : IAsyncDisposable
         {
             if (_agent is null)
             {
-                ShowNotice(_project.Name, "Looking for your AI tools…");
+                ShowNotice(_project.Name, "Looking for your agents…");
             }
 
             var found = await Task.WhenAll(_agents.Select(agent => agent.IsInstalledAsync(_disposeSource.Token)));
@@ -336,7 +336,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _agent = null;
         _isChoosing = true;
         var actions = offered.Select((agent, i) => _actions.Add(agent.Name, i == 0, () => Choose(agent), agent.Icon)).ToArray();
-        ShowNotice("Which AI do you want to use?", details, actions);
+        ShowNotice("Which agent do you want to use?", details, actions);
     }
 
     private void ChooseAnother()
@@ -348,7 +348,7 @@ internal sealed class AgentChat : IAsyncDisposable
     private void ShowSignIn(IAgent agent, AgentStatus status)
     {
         // A conversation cannot move to another agent, but an empty one can.
-        WorkspaceAction[] others = _agents.Length > 1 && _messages.Count == 0 && _log.Title.Length == 0 ? [_actions.Add("Choose another AI", false, ChooseAnother)] : [];
+        WorkspaceAction[] others = _agents.Length > 1 && _messages.Count == 0 && _log.Title.Length == 0 ? [_actions.Add("Choose another agent", false, ChooseAnother)] : [];
         _isChoosing = true;
 
         if (status == AgentStatus.NotInstalled)
