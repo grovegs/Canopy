@@ -41,7 +41,7 @@ public sealed class CanopyApplication : Application
         [
             new ClaudeAgent(Environment.GetEnvironmentVariable("CANOPY_CLAUDE")),
             new AcpAgent(AcpAgentInfo.Codex, Environment.GetEnvironmentVariable("CANOPY_CODEX"), TimeProvider.System),
-            new AcpAgent(AcpAgentInfo.Gemini, Environment.GetEnvironmentVariable("CANOPY_GEMINI"), TimeProvider.System),
+            new AcpAgent(AcpAgentInfo.Antigravity, Environment.GetEnvironmentVariable("CANOPY_ANTIGRAVITY"), TimeProvider.System),
             new AcpAgent(AcpAgentInfo.Grok, Environment.GetEnvironmentVariable("CANOPY_GROK"), TimeProvider.System),
         ];
     }

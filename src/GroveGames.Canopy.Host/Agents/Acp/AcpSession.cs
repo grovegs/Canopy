@@ -210,28 +210,36 @@ internal sealed class AcpSession : IAgentSession
         }
     }
 
-    private Task<AcpResponse> OpenAsync(JsonElement capabilities, CancellationToken cancellationToken)
+    private async Task<AcpResponse> OpenAsync(JsonElement capabilities, CancellationToken cancellationToken)
     {
         var features = AgentJson.Get(capabilities, "sessionCapabilities"u8);
         var takesInstructions = AgentJson.Has(features, "systemPrompt"u8);
+        var systemPrompt = takesInstructions ? _start.Instructions : string.Empty;
         _canClose = AgentJson.Has(features, "close"u8);
 
-        if (_start.SessionId is { } sessionId)
+        if (_start.SessionId is not { } sessionId)
         {
-            var canResume = AgentJson.Has(features, "resume"u8);
-
-            if (!canResume && !AgentJson.Has(capabilities, "loadSession"u8))
-            {
-                return Task.FromResult(AcpResponse.Lost());
-            }
-
-            // Loading repeats the whole conversation, which Canopy already shows. Nothing is taken from it.
-            _sessionId = sessionId;
-            return _connection.RequestAsync(canResume ? "session/resume" : "session/load", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, takesInstructions ? _start.Instructions : string.Empty), cancellationToken);
+            _instructions = takesInstructions ? string.Empty : _start.Instructions;
+            return await _connection.RequestAsync("session/new", writer => AcpRequest.WriteSession(writer, null, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false);
         }
 
-        _instructions = takesInstructions ? string.Empty : _start.Instructions;
-        return _connection.RequestAsync("session/new", writer => AcpRequest.WriteSession(writer, null, _start.WorkingDirectory, takesInstructions ? _start.Instructions : string.Empty), cancellationToken);
+        var canLoad = AgentJson.Has(capabilities, "loadSession"u8);
+        var answer = AcpResponse.Lost();
+        _sessionId = sessionId;
+
+        if (AgentJson.Has(features, "resume"u8))
+        {
+            answer = await _connection.RequestAsync("session/resume", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false);
+
+            // Only loading makes Antigravity say whether the conversation is gone.
+            if (!answer.IsError || answer.NeedsSignIn || answer.IsSessionLost || _connection.Completion.IsCompleted)
+            {
+                return answer;
+            }
+        }
+
+        // Loading repeats the whole conversation, which Canopy already shows. Nothing is taken from it.
+        return canLoad ? await _connection.RequestAsync("session/load", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false) : answer;
     }
 
     // One choice can change what the next one offers.

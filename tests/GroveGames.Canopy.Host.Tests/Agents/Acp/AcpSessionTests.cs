@@ -24,6 +24,9 @@ public sealed class AcpSessionTests : IDisposable
     // The first shell on a busy Windows machine takes more than ten seconds.
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
+    // Gemini CLI, which Canopy does not offer, has no list of options, but one of models and one of modes.
+    private static readonly AcpAgentInfo s_older = new AcpAgentInfo("older", "Older", string.Empty, "older", [], string.Empty, new AgentSignInMethod("older", "Sign in"), "yolo", string.Empty);
+
     private readonly string _root;
     private readonly string _received;
 
@@ -75,6 +78,7 @@ public sealed class AcpSessionTests : IDisposable
     [Theory]
     [InlineData("codex.jsonl")]
     [InlineData("gemini.jsonl")]
+    [InlineData("antigravity.jsonl")]
     public async Task SendAsync_RecordedConversation_ShowsTheReplyAndAsksBeforeAnEdit(string recording)
     {
         await using var session = Start(AcpAgentInfo.Codex, ReadRecording(recording));
@@ -92,10 +96,10 @@ public sealed class AcpSessionTests : IDisposable
         Assert.Equal("Edit README.md?", asked[^1].Title);
         Assert.Contains("- # game", asked[^1].Text);
         Assert.Contains("+ # better game", asked[^1].Text);
-        Assert.True(asked[^1].CanAlwaysAllow);
+        Assert.Equal(recording != "antigravity.jsonl", asked[^1].CanAlwaysAllow);
         Assert.Equal("Hello there.", GetText(second));
         Assert.False(second[^1].IsError);
-        Assert.Matches("\"id\":0,\"result\":\\{\"outcome\":\\{\"outcome\":\"selected\",\"optionId\":\"(allow|proceed)_once\"", File.ReadAllText(_received));
+        Assert.Matches("\"id\":(0|\"1\"),\"result\":\\{\"outcome\":\\{\"outcome\":\"selected\",\"optionId\":\"(allow_once|proceed_once|allow)\"", File.ReadAllText(_received));
     }
 
     [Fact]
@@ -115,7 +119,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task SendAsync_AgentWithoutASystemPrompt_PutsTheInstructionsBeforeTheFirstMessageThatIsNoCommand()
     {
-        await using var session = Start(AcpAgentInfo.Gemini, ReadRecording("gemini.jsonl"), "Run the game first.");
+        await using var session = Start(s_older, ReadRecording("gemini.jsonl"), "Run the game first.");
 
         await session.SendAsync("/memory", [], TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
@@ -132,9 +136,10 @@ public sealed class AcpSessionTests : IDisposable
     [InlineData("codex.jsonl", "model mode collaboration_mode")]
     [InlineData("gemini.jsonl", "model mode")]
     [InlineData("grok.jsonl", "model")]
+    [InlineData("antigravity.jsonl", "model thought_level mode")]
     public async Task GetOfferAsync_Recording_OffersNothingThatSkipsPermissions(string recording, string expected)
     {
-        var info = recording[0] == 'c' ? AcpAgentInfo.Codex : recording[0] == 'g' && recording[1] == 'e' ? AcpAgentInfo.Gemini : AcpAgentInfo.Grok;
+        var info = recording[0] == 'a' ? AcpAgentInfo.Antigravity : recording[0] == 'c' ? AcpAgentInfo.Codex : recording[0] == 'g' && recording[1] == 'e' ? s_older : AcpAgentInfo.Grok;
         await using var session = Start(info, ReadRecording(recording));
 
         // The commands follow the answer, and the recording goes on with the next request.
@@ -177,21 +182,40 @@ public sealed class AcpSessionTests : IDisposable
         Assert.NotNull(offer);
     }
 
-    // The first error is from Codex 2.18.0, the second from Gemini 0.74.1.
+    // The first error is from Codex 2.18.0.
     [Theory]
     [InlineData("""{"code":-32002,"message":"Session not found: 1","data":{"sessionId":"1"}}""", AgentEventKind.SessionLost)]
-    [InlineData("""{"code":-32603,"message":"Internal error","data":{"details":"Invalid session identifier \"1\".\n  Searched for sessions"}}""", AgentEventKind.SessionLost)]
     [InlineData("""{"code":-32000,"message":"Authentication required"}""", AgentEventKind.SignInRequired)]
     [InlineData("""{"code":-32603,"message":"Internal error","data":{"details":"No space left"}}""", AgentEventKind.Stopped)]
     public async Task SendAsync_ConversationDoesNotOpen_SaysWhy(string error, AgentEventKind expected)
     {
         var greeting = """{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true}}}""";
-        await using var session = Start(AcpAgentInfo.Gemini, $"{greeting}\n{{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{error}}}\n", string.Empty, "1");
+        await using var session = Start(s_older, $"{greeting}\n{{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{error}}}\n", string.Empty, "1");
 
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
 
         await ReadUntilAsync(session, expected);
         Assert.Contains("\"method\":\"session/load\"", File.ReadAllLines(_received)[1]);
+    }
+
+    // The answers of Antigravity 1.6.2 for a conversation it does not have.
+    [Fact]
+    public async Task SendAsync_ResumingDoesNotSayWhyItFailed_LoadsToFindOut()
+    {
+        var recording = """
+            {"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"resume":{}}}}}
+            {"jsonrpc":"2.0","id":2,"error":{"code":-32603,"message":"Failed to read session 1; retry, or load it with session/load"}}
+            {"jsonrpc":"2.0","id":3,"error":{"code":-32002,"message":"Session not found: 1"}}
+
+            """;
+        await using var session = Start(AcpAgentInfo.Antigravity, recording.ReplaceLineEndings("\n"), string.Empty, "1");
+
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+
+        await ReadUntilAsync(session, AgentEventKind.SessionLost);
+        var received = File.ReadAllLines(_received);
+        Assert.Contains("\"method\":\"session/resume\"", received[1]);
+        Assert.Contains("\"method\":\"session/load\"", received[2]);
     }
 
     [Fact]

@@ -26,15 +26,16 @@ public sealed class AcpAgentInfo
         "agent-full-access",
         "logout");
 
-    public static AcpAgentInfo Gemini { get; } = new AcpAgentInfo(
-        "gemini",
-        "Gemini",
-        "M8,1.5 C8.4,5.4 10.6,7.6 14.5,8 C10.6,8.4 8.4,10.6 8,14.5 C7.6,10.6 5.4,8.4 1.5,8 C5.4,7.6 7.6,5.4 8,1.5 Z",
-        "gemini",
-        ["--acp"],
-        "npm install -g @google/gemini-cli",
+    // It offers no mode that skips permissions, and does not list its command to sign out.
+    public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
+        "antigravity",
+        "Antigravity",
+        "M2.2,13.4 C5.4,13.4 5.2,2.6 8,2.6 C10.8,2.6 10.6,13.4 13.8,13.4",
+        "agy",
+        ["acp"],
+        OperatingSystem.IsWindows() ? "irm https://antigravity.google/cli/install.ps1 | iex" : "curl -fsSL https://antigravity.google/cli/install.sh | bash",
         new AgentSignInMethod("oauth-personal", "Sign in with Google"),
-        "yolo",
+        string.Empty,
         string.Empty);
 
     public static AcpAgentInfo Grok { get; } = new AcpAgentInfo(
