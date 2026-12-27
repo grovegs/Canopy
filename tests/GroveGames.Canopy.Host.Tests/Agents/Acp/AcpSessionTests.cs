@@ -103,12 +103,13 @@ public sealed class AcpSessionTests : IDisposable
     {
         await using var session = Start(AcpAgentInfo.Codex, ReadRecording("codex.jsonl"), "Run the game first.");
 
-        await session.SendAsync("hello", ["/game/a b.png"], TestContext.Current.CancellationToken);
+        var root = OperatingSystem.IsWindows() ? "C:/" : "/";
+        await session.SendAsync("hello", [$"{root}game/a b.png"], TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
 
         var received = File.ReadAllLines(_received);
         Assert.Contains("\"systemPrompt\":{\"mode\":\"append\",\"content\":[{\"type\":\"text\",\"text\":\"Run the game first.\"}]}", received[1]);
-        Assert.EndsWith("\"prompt\":[{\"type\":\"text\",\"text\":\"hello\"},{\"type\":\"resource_link\",\"uri\":\"file:///game/a%20b.png\",\"name\":\"a b.png\"}]}}", received[2]);
+        Assert.EndsWith($"\"prompt\":[{{\"type\":\"text\",\"text\":\"hello\"}},{{\"type\":\"resource_link\",\"uri\":\"file:///{root.TrimStart('/')}game/a%20b.png\",\"name\":\"a b.png\"}}]}}}}", received[2]);
     }
 
     [Fact]

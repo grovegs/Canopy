@@ -362,6 +362,9 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteEndObject();
             writer.WriteEndArray();
         });
+
+        // Otherwise the page is hidden, and the game stands still, soon after the display of this computer turns off.
+        channel.Send("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true));
         SendView(channel);
         _channel = channel;
 
