@@ -372,9 +372,11 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteEndArray();
         });
 
-        // Otherwise the page is hidden, and the game stands still, soon after the display of this computer turns off.
-        channel.Send("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true));
         SendView(channel);
+
+        // Otherwise the page is hidden, and the game stands still, soon after the display of this computer turns off.
+        // The page crashes now and then when it opens before the browser is done with this.
+        await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 
         if (!_isPaused)
