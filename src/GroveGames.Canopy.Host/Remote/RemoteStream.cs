@@ -26,6 +26,12 @@ internal static class RemoteStream
             await stream.AuthenticateAsServerAsync(options, cancellationToken).ConfigureAwait(false);
             return CreateConnection(stream);
         }
+        catch (NotSupportedException exception)
+        {
+            // How the stream says that the other side left in the meantime.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw new IOException("The connection is closed.", exception);
+        }
         catch
         {
             await stream.DisposeAsync().ConfigureAwait(false);
@@ -47,6 +53,12 @@ internal static class RemoteStream
             };
             await stream.AuthenticateAsClientAsync(options, cancellationToken).ConfigureAwait(false);
             return CreateConnection(stream);
+        }
+        catch (NotSupportedException exception)
+        {
+            // How the stream says that the other side left in the meantime.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw new IOException("The connection is closed.", exception);
         }
         catch
         {

@@ -69,7 +69,7 @@ public sealed class RemoteConnection : IAsyncDisposable
             // Half a message would garble all that follow, so a send that began is not cancelled.
             await _stream.WriteAsync(_sendBuffer.AsMemory(0, size), CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is WebSocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is WebSocketException or ObjectDisposedException or NotSupportedException)
         {
             throw new IOException("The connection is closed.", exception);
         }
@@ -96,7 +96,7 @@ public sealed class RemoteConnection : IAsyncDisposable
             await _stream.ReadExactlyAsync(_receiveBuffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
             return _receiveBuffer.AsMemory(0, length);
         }
-        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or NotSupportedException)
         {
             return default;
         }
@@ -113,7 +113,7 @@ public sealed class RemoteConnection : IAsyncDisposable
         {
             await _stream.DisposeAsync().ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException)
+        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or NotSupportedException)
         {
             // It was already gone.
         }
