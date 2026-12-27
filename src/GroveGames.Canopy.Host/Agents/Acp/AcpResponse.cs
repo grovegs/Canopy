@@ -16,8 +16,7 @@ internal readonly struct AcpResponse
     public string Error => _error ?? string.Empty;
     public bool NeedsSignIn => IsError && _errorCode == SignInRequiredCode;
 
-    // Codex has a code for a conversation it no longer has. Gemini only says it in words.
-    public bool IsSessionLost => IsError && (_errorCode == NotFoundCode || Error.Contains("session identifier", StringComparison.OrdinalIgnoreCase));
+    public bool IsSessionLost => IsError && _errorCode == NotFoundCode;
 
     private AcpResponse(JsonElement result, int errorCode, string? error)
     {
