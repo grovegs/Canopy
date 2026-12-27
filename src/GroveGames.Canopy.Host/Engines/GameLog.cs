@@ -11,6 +11,7 @@ internal sealed class GameLog : IDisposable
     private const int MaxLines = 500;
     private const int MaxErrors = 100;
     private const int MaxRepeats = 10;
+    private const int MaxShownErrors = 20;
 
     private readonly string _path;
     private readonly Lock _lock;
@@ -26,6 +27,33 @@ internal sealed class GameLog : IDisposable
         _path = path;
         _lock = new Lock();
         _counts = [];
+    }
+
+    // What is wrong with the game, for the user. Empty when nothing is.
+    public static string ReadErrors(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        if (!File.Exists(path))
+        {
+            return string.Empty;
+        }
+
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        var errors = new List<string>();
+        var isKept = false;
+
+        while (errors.Count < MaxShownErrors && reader.ReadLine() is { } line)
+        {
+            isKept = line.Length > 0 && char.IsWhiteSpace(line[0]) ? isKept : IsError(line) && !errors.Contains(line);
+
+            if (isKept)
+            {
+                errors.Add(line);
+            }
+        }
+
+        return string.Join('\n', errors);
     }
 
     public void Restart()

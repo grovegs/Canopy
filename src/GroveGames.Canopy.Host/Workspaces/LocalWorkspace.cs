@@ -39,6 +39,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private bool _isAsking;
     private bool _isStarted;
     private bool _isResizing;
+    private bool _isRunningCommand;
     private bool _disposed;
 
     public Project Project => _project;
@@ -164,12 +165,28 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
     public Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
     {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (_engine is not null && files.IsDefaultOrEmpty && text.TrimEnd() is ['/', .. var name] && _engine.Commands.Any(command => command.Name == name))
+        {
+            return Task.FromResult(TryRunCommand(_engine, name));
+        }
+
         return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true);
     }
 
-    public Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
+    // Those of the engine come first, also when the agent has one with the same name.
+    public async Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
     {
-        return _chat.GetCommandsAsync();
+        var commands = await _chat.GetCommandsAsync();
+
+        if (_engine is null)
+        {
+            return commands;
+        }
+
+        var own = _engine.Commands.Select(static command => new AgentCommand(command.Name, command.Description)).ToArray();
+        return [.. own, .. commands.Where(command => !own.Any(engineCommand => engineCommand.Name == command.Name))];
     }
 
     public Task<ImmutableArray<string>> FindFilesAsync(string text)
@@ -317,6 +334,54 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         if (_engine is not null && _engineSource is { } source)
         {
             ResizeEngine(_engine, source.Token);
+        }
+    }
+
+    // Works while the agent does too. Returns false when the message has to stay in the box.
+    private bool TryRunCommand(IEngine engine, string name)
+    {
+        if (_disposed || _isRunningCommand || _chat.Notice is not null)
+        {
+            return false;
+        }
+
+        _chat.StartCommand($"/{name}");
+
+        if (_engineSource is { } source)
+        {
+            RunCommand(engine, name, source.Token);
+        }
+        else
+        {
+            _chat.EndCommand($"{engine.Name} is not open.");
+        }
+
+        return true;
+    }
+
+    private async void RunCommand(IEngine engine, string name, CancellationToken cancellationToken)
+    {
+        _isRunningCommand = true;
+        string result;
+
+        try
+        {
+            result = await engine.RunAsync(_project.Directory, name, cancellationToken);
+        }
+        catch (IOException exception)
+        {
+            result = exception.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            result = $"{engine.Name} closed.";
+        }
+
+        _isRunningCommand = false;
+
+        if (!_disposed)
+        {
+            _chat.EndCommand(result);
         }
     }
 

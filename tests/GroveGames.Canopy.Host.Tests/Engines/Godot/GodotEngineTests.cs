@@ -193,6 +193,19 @@ public sealed class GodotEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Run_RestartAndErrors_StartTheGameAgainAndTellWhatIsWrong()
+    {
+        await OpenAsync();
+        _stream.SendKey(0x05, "b", true);
+        await WaitForLogAsync("key B true");
+        Assert.Equal("The game has no errors.", await _engine.RunAsync(_directory, "errors", Token));
+
+        Assert.Equal("The game starts again.", await _engine.RunAsync(_directory, "restart", Token));
+
+        await WaitForAsync(() => ReadLog() is var log && log.Contains("version 1") && !log.Contains("key B true"));
+    }
+
+    [Fact]
     public async Task Input_InTheGame_ArrivesInOrderWhereItWasMeant()
     {
         await _engine.ResizeAsync(_directory, new GameSize(320, 200), Token);

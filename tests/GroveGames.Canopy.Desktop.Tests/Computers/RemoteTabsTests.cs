@@ -202,6 +202,7 @@ public sealed class RemoteTabsTests
         private GameSize _size;
 
         public string Name => "Engine";
+        public ImmutableArray<EngineCommand> Commands => [new EngineCommand("play", "Run the game")];
         public string Icon => "M0,0 L16,16";
         public TestGame Game => _game;
         public GameSize Size => _size;
@@ -244,6 +245,11 @@ public sealed class RemoteTabsTests
         {
             _calls.Add("open " + Path.GetFileName(directory));
             return Task.FromResult(EngineResult.Open());
+        }
+
+        public Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
+        {
+            return Task.FromResult($"Engine ran {command}.");
         }
 
         public async Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)
@@ -500,6 +506,24 @@ public sealed class RemoteTabsTests
     }
 
     [Fact]
+    public Task EngineCommand_FromTheOtherComputer_RunsWithoutTheAgent()
+    {
+        return RunAsync(async (mac, notebook, agent, _) =>
+        {
+            await SelectTabAsync(notebook);
+            await WaitForAsync(() => FindButton(notebook, "Send") is not null);
+            Send(notebook, "jump higher");
+            await WaitForAsync(() => FindButton(notebook, "Stop") is not null);
+
+            Send(notebook, "/play");
+            await WaitForAsync(() => IsShown(notebook, "Engine ran play.") && IsShown(mac, "Engine ran play."));
+
+            Assert.Equal(["send jump higher"], agent.Session.Calls);
+            Assert.False(IsShown(mac, "Working on it…"));
+        });
+    }
+
+    [Fact]
     public Task Game_OnTheOtherComputer_IsShownAndPlayed()
     {
         return RunAsync(async (mac, notebook, _, engine) =>
@@ -665,7 +689,7 @@ public sealed class RemoteTabsTests
             }
 
             var remote = FindTab(notebook)!.View.Workspace;
-            Assert.Equal("compact", (await remote.GetCommandsAsync())[0].Name);
+            Assert.Equal(["play", "compact"], (await remote.GetCommandsAsync()).Select(static command => command.Name).Take(2));
             await File.WriteAllTextAsync(Path.Combine(remote.Info.Directory, "Goblin.cs"), string.Empty, TestContext.Current.CancellationToken);
             Assert.Equal(["Goblin.cs"], await remote.FindFilesAsync("goblin"));
 

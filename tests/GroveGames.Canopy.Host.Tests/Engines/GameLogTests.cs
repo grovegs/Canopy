@@ -59,6 +59,22 @@ public sealed class GameLogTests : IDisposable
     }
 
     [Fact]
+    public void ReadErrors_MixedLog_IsEveryErrorOnceWithItsDetails()
+    {
+        _log.Write("log: Ready");
+        _log.Write("   indented");
+
+        for (var i = 0; i < 3; i++)
+        {
+            _log.Write("error: No enemy");
+            _log.Write("   at enemy.js:3");
+        }
+
+        Assert.Equal("error: No enemy\n   at enemy.js:3", GameLog.ReadErrors(_path));
+        Assert.Empty(GameLog.ReadErrors(_path + ".missing"));
+    }
+
+    [Fact]
     public void Restart_AfterRepeats_StartsOver()
     {
         for (var i = 0; i < 20; i++)

@@ -213,6 +213,17 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Run_RestartAndErrors_StartTheGameAgainAndTellWhatIsWrong()
+    {
+        await OpenAsync();
+        Assert.Equal("The game has no errors.", await _engine.RunAsync(_directory, "errors", Token));
+        await WaitForLogAsync("saved null");
+
+        Assert.Equal("The game starts again.", await _engine.RunAsync(_directory, "restart", Token));
+        await WaitForLogAsync("saved 2");
+    }
+
+    [Fact]
     public async Task Open_AfterClosing_KeepsWhatTheGameSaved()
     {
         await OpenAsync();

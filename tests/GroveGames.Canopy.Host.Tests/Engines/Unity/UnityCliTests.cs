@@ -34,6 +34,15 @@ public sealed class UnityCliTests : IDisposable
         Assert.Equal(EngineStatus.Closed, result.Status);
     }
 
+    [Theory]
+    [InlineData("""{"success":true,"command":"recompile","data":{"status":"completed","failed":false,"errors":[]},"errors":[]}""", null)]
+    [InlineData("""{"success":false,"command":"recompile","data":{"status":"completed","failed":true,"errors":[{"type":"compile-error","raw":"Assets/Bad.cs(1,20): error CS0246: The type"}]},"errors":[{"code":"CS0246","message":"The type"}]}""", "Assets/Bad.cs(1,20): error CS0246: The type")]
+    [InlineData("""{"success":false,"command":"recompile","data":null,"errors":[{"code":"X","message":"Scripts still have compile errors"}]}""", "")]
+    public void ReadCompileErrors_Answer_NamesThem(string output, string? expected)
+    {
+        Assert.Equal(expected, UnityCli.ReadCompileErrors(output));
+    }
+
     [Fact]
     public void ReadClose_UnsavedScenes_NamesThem()
     {

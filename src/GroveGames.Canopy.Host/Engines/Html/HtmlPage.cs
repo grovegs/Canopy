@@ -318,6 +318,15 @@ internal sealed class HtmlPage : IGameStream
         });
     }
 
+    public void Reload()
+    {
+        if (_channel is { } channel)
+        {
+            _log.Restart();
+            channel.Send("Page.reload", 0, static (writer, _) => writer.WriteBoolean("ignoreCache"u8, true));
+        }
+    }
+
     public void ResetInput()
     {
         foreach (var usage in _pressedKeys.ToArray())
@@ -639,15 +648,6 @@ internal sealed class HtmlPage : IGameStream
         if (!e.FullPath.EndsWith(".meta", StringComparison.Ordinal))
         {
             _reloadTimer?.Change(s_reloadDelay, Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    private void Reload()
-    {
-        if (_channel is { } channel)
-        {
-            _log.Restart();
-            channel.Send("Page.reload", 0, static (writer, _) => writer.WriteBoolean("ignoreCache"u8, true));
         }
     }
 

@@ -7,4 +7,7 @@ public enum ChatMessageKind
 
     // Said by Canopy, for example that the agent stopped.
     Notice,
+
+    // How a command of the engine went.
+    Result,
 }
