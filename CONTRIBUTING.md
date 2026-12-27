@@ -75,7 +75,7 @@ Unreal, GameMaker, Defold, your own engine, another AI: all are welcome. Open an
 - say in `instructions.md` how the agent runs, stops and checks the game
 - turn everything the engine asks into a question in the tab, and never answer for the user
 
-`Html` is the smallest example. `Godot` shows a game that sends its picture over a socket, `Unity` one that shares it on the graphics card.
+`Html` is the easiest one to read first, because it needs no engine. `Godot` shows a game that sends its picture over a socket, `Unity` one that shares it on the graphics card.
 
 **An AI** has to be a command-line agent that people install and sign in to themselves, and that asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
 
