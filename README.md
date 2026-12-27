@@ -5,7 +5,7 @@
 # Canopy
 
 **Say what you want, play it, decide.**<br />
-Your game on the left, your AI agent on the right, and the engine out of sight.
+Your game on the left, your coding agent on the right, and the engine out of sight.
 
 [Install](docs/install.md) · [Contribute](CONTRIBUTING.md) · [Design](docs/design.md) · [Security](SECURITY.md)
 
@@ -16,7 +16,7 @@ Your game on the left, your AI agent on the right, and the engine out of sight.
 
 ![Canopy on a Mac: a running game on the left, and on the right the chat with the agent that is changing it](docs/images/desktop.png)
 
-Canopy is a desktop app for making games with AI agents. Every job gets a tab with its own agent, engine and running game. You can open the same tabs on another computer or a phone, and play from there.
+Canopy is a desktop app for making games with AI coding agents. Every job gets a tab with its own agent, engine and running game. You can open the same tabs on another computer or a phone, and play from there.
 
 > [!NOTE]
 > Canopy is young. There is no release yet, so for now you [build it yourself](docs/install.md), and some parts have only been tried in tests. [What works today](#what-works-today) says which.
@@ -55,7 +55,7 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 | Godot 4.6 and later       |           ✓           |               |               |
 | Access from other devices |           ✓           | not tried yet | not tried yet |
 
-- **Agents:** Claude Code comes first. Codex, Gemini and Grok connect over the [Agent Client Protocol](https://agentclientprotocol.com). All of them were tried against test servers so far, and Grok the least.
+- **Agents:** Claude Code comes first. Codex, Gemini and Grok connect over the [Agent Client Protocol](https://agentclientprotocol.com). All of them were tried against test servers so far, and Grok the least. Google now offers Gemini CLI to companies and for paid API keys only.
 - **Phones and tablets:** the iOS and Android apps work in simulators. They were not tried on real devices and are not in a store yet.
 - **Missing yours?** More engines and more agents are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-agent).
 - **Next:** what comes and in which order is in the [design document](docs/design.md).

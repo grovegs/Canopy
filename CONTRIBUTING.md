@@ -77,7 +77,7 @@ Unreal, GameMaker, Defold, your own engine, another coding agent: all are welcom
 
 `Html` is the easiest one to read first, because it needs no engine. `Godot` shows a game that sends its picture over a socket, `Unity` one that shares it on the graphics card.
 
-**An agent** is a command-line tool such as Claude Code or Codex, not a model such as Claude Opus or GPT. People install it and sign in to it themselves, and it asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
+**An agent** here is a coding agent for the command line, such as Claude Code or Codex, not a model such as Claude Opus or GPT. People install it and sign in to it themselves, and it asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
 
 ## Write the change
 

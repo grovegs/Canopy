@@ -31,6 +31,8 @@ Canopy runs a command-line agent that you install and sign in to. One is enough.
 | Gemini | `npm install -g @google/gemini-cli`             |
 | Grok   | `npm install -g @xai-official/grok`             |
 
+Gemini CLI works with a company license for Gemini Code Assist or a paid API key. Google moved personal accounts to Antigravity in June 2026, which Canopy does not support yet.
+
 Canopy finds the installed agents by itself. If you are not signed in yet, it offers to start the agent's own sign-in. Agents use your account with their maker, with its price and limits.
 
 ## 3. Prepare your engine
