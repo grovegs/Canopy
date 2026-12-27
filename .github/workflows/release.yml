@@ -70,6 +70,13 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       retention-days: 14
+      sign: true
+    secrets:
+      apple-certificate: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE }}
+      apple-certificate-password: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+      apple-api-key: ${{ secrets.APPLE_API_KEY }}
+      apple-api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
+      apple-api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
 
   publish:
     name: Publish to GitHub

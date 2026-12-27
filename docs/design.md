@@ -585,7 +585,9 @@ Canopy is an application, so it has its own workflows and takes only the format 
 | Linux, x64   | `.deb` for Debian and Ubuntu, `.tar.gz` for the rest | The `.deb` installs, Canopy opens its window and stays open, uninstalls |
 
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
-- Nothing is signed by a known publisher yet, so macOS and Windows warn when a downloaded Canopy is opened for the first time.
+- `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
+- The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
+- The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
 - On Windows and Linux the tests run too, HTML games in a real browser included. Agents, Godot and Unity games are not tried there.
 - Everything for macOS runs on Grove Games' own Mac. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows and Linux are built for pull requests and releases, not again on `main`.
 - Every job asks whether the repository is private. Once it is public, all of them run on GitHub's machines, which are free then, and nobody's pull request reaches that Mac. **Not tried yet:** the jobs for macOS and the format check on GitHub's machines.
