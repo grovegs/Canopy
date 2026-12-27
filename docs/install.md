@@ -1,8 +1,19 @@
 # Installing Canopy
 
-There is no release yet. When there is one, the [releases page](https://github.com/grovegs/Canopy/releases) will have a `.dmg` for macOS, a setup program for Windows, and a `.deb` and an archive for Linux. Until then, build Canopy from its source as shown here.
+## 1. Get Canopy
 
-## 1. Build it
+Download it from the [releases page](https://github.com/grovegs/Canopy/releases). Versions that end in `-dev` are for testing. So far there are only those.
+
+| System                | File                 | Then                                                                                                                     |
+| --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| macOS (Apple silicon) | `…-macos-arm64.dmg`  | Open it and drag Canopy to your applications                                                                             |
+| Windows (x64)         | `…-setup.exe`        | Run it. Windows warns, because the setup is not signed yet: choose **More info → Run anyway**. It needs no administrator |
+| Debian, Ubuntu (x64)  | `…-linux-x64.deb`    | `sudo apt install ./Canopy-*.deb`                                                                                        |
+| Other Linux (x64)     | `…-linux-x64.tar.gz` | Unpack it and start `Canopy`                                                                                             |
+
+`SHA256SUMS.txt` on the same page tells whether a download is intact. To update, install the newer version over the old one.
+
+### Or build it yourself
 
 You need [git](https://git-scm.com) and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
@@ -52,8 +63,10 @@ A folder with an `index.html`. Canopy uses Chrome, Edge, Brave or Chromium. A pa
 3. Add the Canopy package. In the Editor, open **Window → Package Manager → + → Install package from git URL** and enter:
 
     ```text
-    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy
+    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy#v0.1.0-dev
     ```
+
+    The end is the version. Use the one of your Canopy, and change both together. If you built Canopy yourself, leave out `#` and what follows.
 
 4. Close the Editor, and open the project folder in Canopy.
 
@@ -81,7 +94,7 @@ Delete the app. Settings, conversations and git worktrees are in `~/.canopy`. A 
 
 - **The agent is not found.** Run its command in a terminal, for example `claude --version`. If that works, restart Canopy.
 - **Unity does not open.** Run `unity --version` in a terminal, and check that the Editor version of your project is installed.
-- **The game view stays empty.** The engine opens once you are signed in to the agent. With Unity, the agent then starts the game: ask for it in the chat.
+- **The game view stays empty.** The engine opens once you are signed in to the agent. With Unity, the agent then starts the game: ask for it in the chat. If it stays empty while the game runs, the Canopy package in your project has another version than your Canopy.
 - **Another device cannot connect.** Check that both are on the same network, and that the firewall lets Canopy accept connections.
 
 Still stuck? [Open an issue](https://github.com/grovegs/Canopy/issues/new/choose).
