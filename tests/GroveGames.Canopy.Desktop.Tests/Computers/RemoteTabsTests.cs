@@ -515,7 +515,12 @@ public sealed class RemoteTabsTests
             Send(notebook, "jump higher");
             await WaitForAsync(() => FindButton(notebook, "Stop") is not null);
 
-            Send(notebook, "/play");
+            // The message stays in the box while the one before it is still on its way.
+            await WaitForAsync(() =>
+            {
+                Send(notebook, "/play");
+                return string.IsNullOrEmpty(notebook.GetLogicalDescendants().OfType<TextBox>().Single(box => box.IsShown()).Text);
+            });
             await WaitForAsync(() => IsShown(notebook, "Engine ran play.") && IsShown(mac, "Engine ran play."));
 
             Assert.Equal(["send jump higher"], agent.Session.Calls);
