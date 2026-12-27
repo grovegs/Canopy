@@ -304,7 +304,7 @@ public sealed class RemoteTabsTests
         ChooseInMenu(mac, $"Allow access to {ThisComputer.LabelInText}…");
         mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
         await WaitForAsync(() => IsShown(mac, "It works once"));
-        Click(mac, "Copy link for a new device");
+        Click(mac, "Copy link for a computer");
         await WaitForAsync(() => IsShown(mac, "Copied."));
         var link = await mac.Clipboard!.TryGetTextAsync();
         ChooseInMenu(notebook, "Connect to another computer…");

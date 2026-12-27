@@ -2,16 +2,20 @@
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// Where the user put the border between game and chat. It is the same in every tab, so nothing moves when they switch.
+// How game and chat share the screen. It is the same in every tab, so nothing moves when the user switches.
 internal sealed class PaneLayout
 {
     private const double DefaultGameShare = 0.6;
 
     private readonly string _path;
     private double _gameShare;
+    private PaneMode _mode;
 
     // The part of the width that the game has, from 0 to 1.
     public double GameShare => _gameShare;
+    public PaneMode Mode => _mode;
+
+    public event Action? ModeChanged;
 
     public PaneLayout(string dataDirectory)
     {
@@ -28,6 +32,17 @@ internal sealed class PaneLayout
 
         _gameShare = share;
         File.WriteAllBytes(_path, JsonSerializer.SerializeToUtf8Bytes(new SavedPaneLayout(share), PaneLayoutContext.Default.SavedPaneLayout));
+    }
+
+    public void SetMode(PaneMode mode)
+    {
+        if (_mode == mode)
+        {
+            return;
+        }
+
+        _mode = mode;
+        ModeChanged?.Invoke();
     }
 
     private double Load()

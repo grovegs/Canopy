@@ -23,6 +23,7 @@ internal sealed class WorkspacesPane : Panel
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
+    public event Action? StateChanged;
 
     // The text, the details, the label of the button and what it does.
     public event Action<string, string, string, Action>? ConfirmRequested;
@@ -166,6 +167,7 @@ internal sealed class WorkspacesPane : Panel
         var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces, _layout, _openLocalGame) { IsVisible = false });
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
+        workspace.StateChanged += () => StateChanged?.Invoke();
         _tabs.Add(tab);
         _strip.Children.Add(tab);
         Children.Add(tab.View);

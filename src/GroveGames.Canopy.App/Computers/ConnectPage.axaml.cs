@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Computers;
@@ -24,11 +25,25 @@ public sealed partial class ConnectPage : UserControl
         CancelButton.Click += (_, _) => Close();
     }
 
-    public void Open()
+    // A link that was opened is filled in, and connecting stays a decision of the user.
+    public void Open(string link = "")
     {
-        LinkBox.Text = string.Empty;
+        LinkBox.Text = link;
         ShowStatus(string.Empty);
-        LinkBox.Focus();
+
+        if (link.Length == 0)
+        {
+            LinkBox.Focus();
+        }
+    }
+
+    // On a phone the thumb reaches the lower half, and the keyboard pushes this up.
+    internal void UseThumbReach()
+    {
+        Body.VerticalAlignment = VerticalAlignment.Bottom;
+        Buttons.Orientation = Orientation.Vertical;
+        ConnectButton.Classes.Add("wide");
+        CancelButton.Classes.Add("wide");
     }
 
     // Leaving the page gives up, so the other computer does not let in someone who went away.

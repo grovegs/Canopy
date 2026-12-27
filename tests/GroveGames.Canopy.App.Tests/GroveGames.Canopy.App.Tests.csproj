@@ -25,5 +25,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GroveGames.Canopy.App\GroveGames.Canopy.App.csproj" />
+    <ProjectReference Include="..\..\src\GroveGames.Canopy.Server\GroveGames.Canopy.Server.csproj" />
   </ItemGroup>
 </Project>

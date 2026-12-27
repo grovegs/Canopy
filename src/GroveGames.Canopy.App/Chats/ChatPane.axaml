@@ -29,11 +29,11 @@
               <SelectableTextBlock x:Name="PermissionText" Margin="12,10" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
             </ScrollViewer>
           </Border>
-          <StackPanel Orientation="Horizontal" Spacing="8">
+          <WrapPanel x:Name="PermissionButtons" ItemSpacing="8" LineSpacing="8">
             <Button x:Name="AllowButton" Classes="accent" Content="Allow" />
             <Button x:Name="AlwaysAllowButton" Content="Always allow" />
             <Button x:Name="DenyButton" Content="Don't allow" />
-          </StackPanel>
+          </WrapPanel>
         </StackPanel>
       </Border>
       <Border Grid.Row="3" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">

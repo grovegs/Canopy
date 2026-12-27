@@ -7,7 +7,7 @@
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="2*" MinWidth="320" />
     </Grid.ColumnDefinitions>
-    <Border Background="{StaticResource SurfaceBrush}">
+    <Border x:Name="GameArea" Background="{StaticResource SurfaceBrush}">
       <Panel>
         <Panel x:Name="GameHost" />
         <Border x:Name="StatusPanel" Background="{StaticResource SurfaceBrush}">

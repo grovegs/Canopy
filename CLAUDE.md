@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-GroveGames.Canopy is a native desktop app for developing a game: the running game on the left, a chat with a CLI agent on the right (Claude, or Codex, Gemini and Grok over ACP). The mobile app is the same interface, connected to the desktop app. Unity, Godot and HTML games work, GroveEngine is next.
+GroveGames.Canopy is a native desktop app for developing a game: the running game on the left, a chat with a CLI agent on the right (Claude, or Codex, Gemini and Grok over ACP). The mobile apps are the same interface, connected to the desktop app. Unity, Godot and HTML games work, GroveEngine is next.
 
 **Read `docs/design.md` before any change.** It is the source of truth for architecture, naming, protocol and milestones. If an implementation needs to deviate from it, update the design doc in the same change and say why.
 
@@ -32,7 +32,8 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 
 ## Architecture rules
 
-- `Host` never references Avalonia.
+- `Host` never references Avalonia. `App` is the interface of every device and never references `Server` or `Desktop`.
+- The iOS and Android projects are not in `Canopy.slnx`, because they need workloads. Build them after a change in `App` (`docs/design.md` §8).
 - Add a project only when something forces a boundary, and an interface only for a second implementation or a test that cannot use the real thing. `docs/design.md` §4 lists what is planned and why.
 - Mobile connects to the desktop app, never to an engine.
 - Each tab is one project folder with its own agent, engine, game and conversation. A second tab on the same project gets a git worktree under `~/.canopy/worktrees`.

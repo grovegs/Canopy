@@ -85,6 +85,9 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
+  <Style Selector="TextBlock.attention">
+    <Setter Property="Foreground" Value="{StaticResource NoticeBrush}" />
+  </Style>
   <Style Selector="Separator">
     <Setter Property="Opacity" Value="0.25" />
   </Style>

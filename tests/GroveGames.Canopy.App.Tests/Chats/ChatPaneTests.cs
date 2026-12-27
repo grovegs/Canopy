@@ -213,6 +213,11 @@ public sealed class ChatPaneTests
         }
     }
 
+    private static bool IsAtEnd(ScrollViewer scroller)
+    {
+        return Math.Abs(scroller.Offset.Y + scroller.Viewport.Height - scroller.Extent.Height) < 1;
+    }
+
     private static void Send(Window window, string text)
     {
         window.GetLogicalDescendants().OfType<TextBox>().Single().Focus();
@@ -259,6 +264,23 @@ public sealed class ChatPaneTests
             Assert.Equal(["send daha yükseğe zıplasın"], agent.Session.Calls);
             Assert.Contains("daha yükseğe zıplasın", text);
             Assert.DoesNotContain(text, t => t.Contains("Reading"));
+        });
+    }
+
+    [Fact]
+    public Task Resize_AtTheEnd_KeepsTheLastMessageInSight()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "go");
+            agent.Session.Raise(AgentEvent.TextReceived(string.Join("\n\n", Enumerable.Range(0, 60).Select(static i => $"Line {i}"))));
+            agent.Session.Raise(AgentEvent.MessageCompleted());
+            var scroller = window.GetLogicalDescendants().OfType<ScrollViewer>().First(static s => s.Name == "Scroller");
+            await WaitForAsync(() => scroller.Offset.Y > 0 && IsAtEnd(scroller));
+
+            window.Height = 400;
+
+            await WaitForAsync(() => scroller.Viewport.Height < 350 && IsAtEnd(scroller));
         });
     }
 

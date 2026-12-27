@@ -177,4 +177,28 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 
         Assert.False(second.IsOn);
     }
+
+    [Fact]
+    public async Task Reconnect_WhileConnected_ConnectsAgain()
+    {
+        var computer = await PairAsync();
+        var statuses = new List<RemoteComputerStatus>();
+        computer.Changed += () =>
+        {
+            lock (statuses)
+            {
+                statuses.Add(computer.Status);
+            }
+        };
+
+        computer.Reconnect();
+
+        await WaitForAsync(() =>
+        {
+            lock (statuses)
+            {
+                return statuses is [RemoteComputerStatus.Connecting, .., RemoteComputerStatus.Connected];
+            }
+        });
+    }
 }

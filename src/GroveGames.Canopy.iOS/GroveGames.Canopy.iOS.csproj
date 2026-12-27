@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GroveGames.Canopy.iOS</RootNamespace>
+    <AssemblyName>Canopy</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationId>com.grovegames.canopy</ApplicationId>
+    <ApplicationTitle>Canopy</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GroveGames.Canopy.App\GroveGames.Canopy.App.csproj" />
+  </ItemGroup>
+</Project>

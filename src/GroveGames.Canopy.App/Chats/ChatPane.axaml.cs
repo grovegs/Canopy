@@ -23,6 +23,8 @@ public sealed partial class ChatPane : UserControl
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
+    private static readonly bool s_isPhone = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
+
     private readonly IWorkspace _workspace;
     private readonly SuggestionList _suggestions;
     private readonly ChatMenu _menu;
@@ -62,6 +64,7 @@ public sealed partial class ChatPane : UserControl
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
         MenuHost.Child = _menu;
+        Scroller.ScrollChanged += OnScrollChanged;
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);
@@ -248,6 +251,22 @@ public sealed partial class ChatPane : UserControl
         return Scroller.Offset.Y + Scroller.Viewport.Height >= Scroller.Extent.Height - 40;
     }
 
+    // The keyboard and a turned phone change the room, and the last message has to stay in sight.
+    private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportDelta == default)
+        {
+            return;
+        }
+
+        var end = Scroller.Offset.Y - e.OffsetDelta.Y + Scroller.Viewport.Height - e.ViewportDelta.Y;
+
+        if (end >= Scroller.Extent.Height - e.ExtentDelta.Y - 40)
+        {
+            Dispatcher.UIThread.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
+        }
+    }
+
     private async void ShowSaved(bool isShown)
     {
         HistoryView.IsVisible = isShown;
@@ -296,6 +315,13 @@ public sealed partial class ChatPane : UserControl
 
         Input.Text = string.Empty;
         ShowSaved(false);
+
+        if (s_isPhone)
+        {
+            // The keyboard would cover the reply.
+            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+        }
+
         _isSending = true;
         var isSent = await _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)]);
         _isSending = false;
@@ -338,6 +364,34 @@ public sealed partial class ChatPane : UserControl
         file.SetPath(added);
     }
 
+    // Phones lend a file to the app without a path that stays readable.
+    private async Task AddPickedFileAsync(IStorageFile picked)
+    {
+        var folder = Directory.CreateTempSubdirectory("canopy-");
+
+        try
+        {
+            var path = Path.Combine(folder.FullName, Path.GetFileName(picked.Name));
+
+            await using (var source = await picked.OpenReadAsync())
+            await using (var target = File.Create(path))
+            {
+                await source.CopyToAsync(target);
+            }
+
+            await AddFileAsync(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            FileError.Text = $"{picked.Name} could not be read.";
+            FileError.IsVisible = true;
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private AttachedFile ShowFile(string path)
     {
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
@@ -361,7 +415,12 @@ public sealed partial class ChatPane : UserControl
 
         foreach (var item in items ?? [])
         {
-            if (item.TryGetLocalPath() is { } path)
+            if (s_isPhone && item is IStorageFile picked)
+            {
+                isAny = true;
+                _ = AddPickedFileAsync(picked);
+            }
+            else if (item.TryGetLocalPath() is { } path)
             {
                 isAny = true;
                 _ = AddFileAsync(path);
@@ -428,7 +487,7 @@ public sealed partial class ChatPane : UserControl
         {
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && !s_isPhone)
         {
             e.Handled = true;
             await SendAsync();

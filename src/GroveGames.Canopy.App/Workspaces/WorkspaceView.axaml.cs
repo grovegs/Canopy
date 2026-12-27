@@ -10,6 +10,8 @@ namespace GroveGames.Canopy.App.Workspaces;
 // Shows one tab: its game on the left and its chat on the right.
 public sealed partial class WorkspaceView : UserControl
 {
+    private const double MinGameWidth = 240;
+    private const double MinChatWidth = 320;
     private const string RenameIcon = "M2.5,13.5 L3.3,10.3 L11,2.5 L13.5,5 L5.7,12.7 Z M9.5,4 L12,6.5";
     private const string SizeIcon = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
     private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
@@ -53,16 +55,16 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         Splitter.DragCompleted += OnBorderDragged;
+        layout.ModeChanged += ShowMode;
         workspace.StateChanged += ShowState;
         ShowState();
     }
 
     public void Show()
     {
-        PlaceBorder();
         IsVisible = true;
         _workspace.Start();
-        _game?.SetPaused(false);
+        ShowMode();
     }
 
     public void Hide()
@@ -110,10 +112,28 @@ public sealed partial class WorkspaceView : UserControl
         _workspaces.RemoveSize(size);
     }
 
-    private void PlaceBorder()
+    // Nobody sees the game behind a chat that fills the screen, so it sends no frames.
+    private void ShowMode()
     {
-        Layout.ColumnDefinitions[0].Width = new GridLength(_layout.GameShare, GridUnitType.Star);
-        Layout.ColumnDefinitions[2].Width = new GridLength(1 - _layout.GameShare, GridUnitType.Star);
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        var (hasGame, hasChat) = (_layout.Mode != PaneMode.Chat, _layout.Mode != PaneMode.Game);
+        var hasBoth = hasGame && hasChat;
+        GameArea.IsVisible = hasGame;
+        Splitter.IsVisible = hasBoth;
+        ChatHost.IsVisible = hasChat;
+        SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
+        SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
+        _game?.SetPaused(!hasGame);
+    }
+
+    private void SetColumn(int index, double share, double minWidth)
+    {
+        Layout.ColumnDefinitions[index].Width = new GridLength(share, GridUnitType.Star);
+        Layout.ColumnDefinitions[index].MinWidth = minWidth;
     }
 
     private void OnBorderDragged(object? sender, VectorEventArgs e)

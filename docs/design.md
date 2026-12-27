@@ -88,7 +88,7 @@ The picker is also where all of remote access is set up, so there is no settings
 ```
 
 - **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
-- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers "Copy link" for computers, and from N4 on a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
+- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
 
 Canopy chooses ports, addresses and frame rates itself.
 
@@ -128,19 +128,30 @@ Mobile shows the same game and chat in a layout of its own. It has no computer o
 
 ```
 src/
-├── GroveGames.Canopy.Host       net11.0       agents, game link, publishing, auth
-├── GroveGames.Canopy.Desktop    net11.0       Avalonia UI and the app itself
-└── GroveGames.Canopy.Unity      UPM package   frame sharing, input
-tests/                                         one test project per source project
-sandbox/                                       UnityApplication and DotnetBenchmark, when needed
-spikes/, archive/                              never referenced from src/
+├── GroveGames.Canopy.Host       net11.0           agents, engines, tabs, pairing and the remote protocol
+├── GroveGames.Canopy.Server     net11.0           lets other devices in
+├── GroveGames.Canopy.App        net11.0           the interface, on every device
+├── GroveGames.Canopy.Desktop    net11.0           the app on a computer
+├── GroveGames.Canopy.iOS        net11.0-ios       the app on an iPhone or iPad
+├── GroveGames.Canopy.Android    net11.0-android   the app on Android
+└── GroveGames.Canopy.Unity      UPM package       frame sharing, input
+tests/                                             one test project for each of the first four
+sandbox/                                           UnityApplication and DotnetBenchmark, when needed
+spikes/, archive/                                  never referenced from src/
 ```
 
-A project exists only when something forces a boundary. One more group is planned, and is split off when its reason arrives:
+A project exists only when something forces a boundary:
 
-| Project                               | Reason                                                                | When |
-| ------------------------------------- | --------------------------------------------------------------------- | ---- |
-| `GroveGames.Canopy.App`, iOS, Android | Mobile needs the UI without Host, whose agent process can't run there | N4   |
+| Project        | Reason                                                                       |
+| -------------- | ---------------------------------------------------------------------------- |
+| `Host`         | Must work without any UI                                                     |
+| `Server`       | ASP.NET Core does not exist for iOS and Android                              |
+| `App`          | Computers and phones share the chat, the game view and the tabs              |
+| `iOS, Android` | Each needs its own SDK. They hold only the start of the app and its settings |
+
+The phone apps reference Host too. They use its remote half and never start an agent or an engine.
+
+`iOS` and `Android` are not in `Canopy.slnx`, because they need workloads that a normal .NET SDK and CI do not have. §8 says how to build them.
 
 There is no Protocol project. A Unity package cannot reference a `net11.0` project, and what the two sides share is one 24-byte struct, so each side declares it. A test on the Host side checks the size.
 
@@ -345,6 +356,29 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 
 ## 8. Mobile
 
+### Layout
+
+- The first page lists the computers with their tabs. A tab then fills the screen.
+- Everything the user taps often is at the bottom, where the thumb is: **Tabs**, **Game** and **Chat** in a bar, the message box, permission requests, and the buttons of the connect page. Questions come up as a sheet from the bottom.
+- A phone shows the game or the chat. A dot marks the other one when it needs an answer. From 640 × 480 points on, a tablet or an open foldable shows both, like a computer.
+- The bar makes room for the keyboard. Return starts a new line, and sending closes the keyboard so that the reply is visible.
+- The camera of the phone opens the QR code of the computer. That fills in the connect page, and the user still taps Connect.
+- When the app leaves the screen it stops asking for frames. After more than 10 seconds away it connects again, because the system may have cut the connection without telling.
+
+### Building
+
+| App     | Needs                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------ |
+| iOS     | `dotnet workload install ios` and the Xcode version that it names (27.3 for .NET 11.0.101) |
+| Android | `dotnet workload install android`, the Android SDK with API 37, and JDK 21                 |
+
+With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build was not tried.
+
+- Android reports its insets unscaled before the window has its size, so they are read again after a resize. When it replaces the window, it tells that the old one left but not that the new one came.
+- Both simulators showed an HTML game from a Mac at 60 FPS (iPhone 16 Pro, and Android as a phone and as a tablet). Real devices were not tried.
+
+### Connection
+
 - Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
 - Video: **JPEG first**, because it is simple and needs no codec work. Then **H.264** with the platform encoder and decoder.
 - A slow client gets fewer frames. It never slows the desktop or the engine.
@@ -470,7 +504,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | #   | Question                                                                                                                                                                                                                                                                                                |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                   |
-| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total.                                                                                                                                                                                           |
+| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total. It needs Xcode 27.3 and a device build.                                                                                                                                                   |
 | Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
 | Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
 | Q9  | May Canopy be given to others with sign-in through a Claude subscription, or only with an API key? Ask Anthropic before a release.                                                                                                                                                                      |

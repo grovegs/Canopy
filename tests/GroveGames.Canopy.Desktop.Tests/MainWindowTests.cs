@@ -240,7 +240,7 @@ public sealed class MainWindowTests
         ChooseInMenu(window, $"Allow access to {ThisComputer.LabelInText}…");
         window.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
         await WaitForAsync(() => IsShown(window, "It works once"));
-        Click(window, "Copy link for a new device");
+        Click(window, "Copy link for a computer");
         await WaitForAsync(() => IsShown(window, "Copied."));
         return await window.Clipboard!.TryGetTextAsync() ?? string.Empty;
     }
