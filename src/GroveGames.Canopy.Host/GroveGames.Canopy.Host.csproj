@@ -13,6 +13,8 @@
     <InternalsVisibleTo Include="GroveGames.Canopy.Host.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Engines/Godot/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Godot.instructions.md" />
+    <EmbeddedResource Include="Engines/Godot/runner.gd" LogicalName="GroveGames.Canopy.Host.Engines.Godot.runner.gd" />
     <EmbeddedResource Include="Engines/Html/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Html.instructions.md" />
     <EmbeddedResource Include="Engines/Unity/hide.js" LogicalName="GroveGames.Canopy.Host.Engines.Unity.hide.js" />
     <EmbeddedResource Include="Engines/Unity/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Unity.instructions.md" />

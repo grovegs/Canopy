@@ -1,10 +1,10 @@
 ﻿using System.Text;
 using GroveGames.Canopy.Host.Projects;
 
-namespace GroveGames.Canopy.Host.Engines.Html;
+namespace GroveGames.Canopy.Host.Engines;
 
-// What the page writes to its console, for the agent. A page that never stops writing is cut off.
-internal sealed class HtmlLog : IDisposable
+// What the game writes, for the agent. A game that never stops writing is cut off.
+internal sealed class GameLog : IDisposable
 {
     private const int MaxLines = 2000;
 
@@ -13,7 +13,7 @@ internal sealed class HtmlLog : IDisposable
     private StreamWriter? _writer;
     private int _lines;
 
-    public HtmlLog(string path)
+    public GameLog(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
 
@@ -33,6 +33,11 @@ internal sealed class HtmlLog : IDisposable
 
     public void Write(string kind, string text)
     {
+        Write($"{kind}: {text}");
+    }
+
+    public void Write(string line)
+    {
         lock (_lock)
         {
             if (_writer is null || _lines > MaxLines)
@@ -40,7 +45,7 @@ internal sealed class HtmlLog : IDisposable
                 return;
             }
 
-            _writer.WriteLine(++_lines > MaxLines ? "The rest is left out." : $"{kind}: {text}");
+            _writer.WriteLine(++_lines > MaxLines ? "The rest is left out." : line);
         }
     }
 

@@ -540,6 +540,14 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         if (_isAgentAsked)
         {
             _isAgentAsked = false;
+
+            // An engine that asked while it was open waits for an answer. Otherwise it opens now.
+            if (_engine is not null && _engineSource is not null)
+            {
+                AnswerEngine(_engine, string.Empty);
+                return;
+            }
+
             StartEngine();
         }
     }
