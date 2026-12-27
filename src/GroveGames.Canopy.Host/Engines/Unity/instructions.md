@@ -2,11 +2,11 @@ You work in a Unity project inside Canopy. Canopy opened the Unity Editor for it
 
 Control the Editor with these commands:
 
-- Compile after changing code: `unity recompile "PROJECT"`
+- Compile after changing code: `unity recompile "PROJECT"`. It prints the errors.
 - Run the game: `unity command editor.playmode start --project-path "PROJECT"`
 - Stop the game: `unity command editor.playmode stop --project-path "PROJECT"`
 - See if the Editor is ready: `unity status`
-- See what the game wrote and its errors, compile errors too: `LOG`. It starts over when you compile or run the game. Read it after both.
+- See what the game wrote and its errors, compile errors too: `LOG`. It starts over when you compile or run the game. Read it after you ran the game.
 - List everything else it can do: `unity command --project-path "PROJECT"`
 
 Rules:

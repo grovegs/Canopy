@@ -26,6 +26,12 @@ internal static class RemoteStream
             await stream.AuthenticateAsServerAsync(options, cancellationToken).ConfigureAwait(false);
             return CreateConnection(stream);
         }
+        catch (NotSupportedException exception)
+        {
+            // How the stream says that the other side left in the meantime.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw new IOException("The connection is closed.", exception);
+        }
         catch
         {
             await stream.DisposeAsync().ConfigureAwait(false);
@@ -48,6 +54,12 @@ internal static class RemoteStream
             await stream.AuthenticateAsClientAsync(options, cancellationToken).ConfigureAwait(false);
             return CreateConnection(stream);
         }
+        catch (NotSupportedException exception)
+        {
+            // How the stream says that the other side left in the meantime.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw new IOException("The connection is closed.", exception);
+        }
         catch
         {
             await stream.DisposeAsync().ConfigureAwait(false);
@@ -57,7 +69,8 @@ internal static class RemoteStream
 
     private static SslStream Create(WebSocket socket)
     {
-        return new SslStream(WebSocketStream.Create(socket, WebSocketMessageType.Binary, s_closeTimeout));
+        var stream = WebSocketStream.Create(socket, WebSocketMessageType.Binary, s_closeTimeout);
+        return stream.CanRead && stream.CanWrite ? new SslStream(stream) : throw new IOException("The connection is closed.");
     }
 
     private static RemoteConnection CreateConnection(SslStream stream)

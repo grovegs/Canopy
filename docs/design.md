@@ -57,7 +57,7 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 - **While the agent works** the user can go on writing. A message then waits above the box as "Next" and goes out when the agent is done. "Edit" takes it back. More messages join the one that waits. Canopy keeps it, not the agent, so this works with every CLI and shows on every device.
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
-- **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one.
+- **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one. The commands of the engine come first (below).
 - **Files of the project:** an at sign lists files whose path has the typed text. It is a way to name a file, not to browse.
 - **Plan first** is one of the modes. The agent then changes nothing until the user agrees to its plan, and goes on by itself after that.
 - **Model and effort** are whatever the agent offers. The choice belongs to the project and counts from the next message.
@@ -202,6 +202,22 @@ An engine cannot open a folder twice, and two agents would overwrite each other.
 ### What is on disk
 
 In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `agents/<agent>.json` (what is chosen about the agent of a project), `files` (what other devices sent for the agent), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
+
+### Commands without the agent
+
+Running the game needs no intelligence, so a message that is only one of these goes to the engine and not to the agent. It costs no tokens, works while the agent does something else, and works from a phone too. The answer is a line in the chat that the agent does not see and that is not saved.
+
+| Command    | Engine      | Does                                                                      |
+| ---------- | ----------- | ------------------------------------------------------------------------- |
+| `/play`    | Unity       | Stops the game, compiles, and runs it from the start, or lists the errors |
+| `/stop`    | Unity       | Stops the game                                                            |
+| `/compile` | Unity       | Compiles and lists the errors                                             |
+| `/restart` | Godot, HTML | Starts the game again. It already does that by itself after every change  |
+| `/errors`  | All         | Lists what is wrong with the game, each error once                        |
+
+Each engine names its own in `IEngine.Commands`. They win over a command of the agent with the same name, so they avoid the known ones: Claude has a skill `/run`. Tried with Unity 6000.7.0f1: `/play` takes 4 s, and `unity command editor.playmode` writes nothing when it worked, so its exit code counts.
+
+There are still no buttons for this. The agent runs and compiles the game by itself while it works, and `unity recompile` gives it the errors in the same step.
 
 ### What the agent reads
 

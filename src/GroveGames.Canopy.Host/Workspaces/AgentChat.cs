@@ -8,6 +8,7 @@ namespace GroveGames.Canopy.Host.Workspaces;
 // The conversation of one project with its agent.
 internal sealed class AgentChat : IAsyncDisposable
 {
+    private const string RunningCommand = "Working on it…";
     private const string Thinking = "Thinking…";
 
     private readonly ImmutableArray<IAgent> _agents;
@@ -159,6 +160,27 @@ internal sealed class AgentChat : IAsyncDisposable
 
         await SendAsync(next);
         return true;
+    }
+
+    // Not part of the conversation: the agent does not see it, and it is not saved.
+    public void StartCommand(string command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        AddMessage(ChatMessageKind.User, command);
+        AddMessage(ChatMessageKind.Result, RunningCommand);
+    }
+
+    public void EndCommand(string result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        // It is gone when the user opened another chat.
+        if (_messages.FindLastIndex(static message => message.Kind == ChatMessageKind.Result && message.Text == RunningCommand) is >= 0 and var index)
+        {
+            _messages[index] = new ChatMessage(ChatMessageKind.Result, result);
+            MessagesChanged?.Invoke(index);
+        }
     }
 
     public bool TakeBack()

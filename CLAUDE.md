@@ -37,7 +37,8 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 - Add a project only when something forces a boundary, and an interface only for a second implementation or a test that cannot use the real thing. `docs/design.md` §4 lists what is planned and why.
 - Mobile connects to the desktop app, never to an engine.
 - Each tab is one project folder with its own agent, engine, game and conversation. A second tab on the same project gets a git worktree under `~/.canopy/worktrees`.
-- Canopy opens and closes a tab's engine through `IEngine`, and never closes one it did not open. No Play or Recompile buttons: the agent does that through the engine's CLI.
+- Canopy opens and closes a tab's engine through `IEngine`, and never closes one it did not open. No Play or Recompile buttons: the agent does that through the engine's CLI, and the user with a command such as `/play`.
+- What needs no intelligence does not go to the agent. It becomes automatic or one of `IEngine.Commands`, so it costs no tokens.
 - What an engine needs to ask is an `EngineResult.Question`, shown in the tab. Never accept for the user anything that changes or discards their files.
 - Only `Engines/<Name>/` in Host names an engine. The rest works with any that speaks the frame protocol.
 - Never delete a worktree, scene backup or anything else that may hold work the user has not saved elsewhere.

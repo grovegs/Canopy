@@ -97,6 +97,7 @@ public sealed class MainWindowTests
         private bool _isUnsaved;
 
         public string Name => "Engine";
+        public ImmutableArray<EngineCommand> Commands => [new EngineCommand("play", "Run the game")];
         public string Icon => "M0,0 L16,16";
         public List<string> Calls => _calls;
         public Queue<EngineResult> OpenResults => _openResults;
@@ -155,6 +156,11 @@ public sealed class MainWindowTests
         {
             _calls.Add($"open {Path.GetFileName(directory)} {answer}".TrimEnd());
             return Task.FromResult(_openResults.TryDequeue(out var result) ? result : EngineResult.Open());
+        }
+
+        public Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
+        {
+            return Task.FromResult($"Engine ran {command}.");
         }
 
         public Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)

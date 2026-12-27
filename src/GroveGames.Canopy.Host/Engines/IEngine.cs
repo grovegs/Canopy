@@ -1,14 +1,16 @@
-﻿using GroveGames.Canopy.Host.Games;
+﻿using System.Collections.Immutable;
+using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Engines;
 
-// Opens a project's engine out of sight and closes it again. Everything in between is up to the agent.
+// Opens a project's engine out of sight and closes it again. In between the agent works with it, or the user with a command.
 public interface IEngine
 {
     string Name { get; }
 
     // Path data of a line drawing, for a game without an icon of its own.
     string Icon { get; }
+    ImmutableArray<EngineCommand> Commands { get; }
     bool Supports(string directory);
     string GetInstructions(string directory);
 
@@ -23,6 +25,9 @@ public interface IEngine
 
     // The answer is the value of the choice the user made, or empty when nothing was asked yet.
     Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken);
+
+    // Runs one of the commands in an open engine and says how it went, in one line or with the errors of the game below it.
+    Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken);
 
     // Completes when an engine that Canopy opened is no longer in the known status: it is gone, asks something, or stopped asking.
     Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken);

@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -37,6 +38,13 @@ public sealed class UnityCli : IEngine
 
     // Unity can compile again at start and get further, so a dialog is only assumed when nothing follows.
     private static readonly TimeSpan s_dialogGrace = TimeSpan.FromSeconds(8);
+    private static readonly ImmutableArray<EngineCommand> s_commands =
+    [
+        new("play", "Compile and run the game from the start"),
+        new("stop", "Stop the game"),
+        new("compile", "Compile the scripts and show the errors"),
+        new("errors", "Show what is wrong with the game"),
+    ];
 
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
@@ -46,6 +54,7 @@ public sealed class UnityCli : IEngine
     public string Name => "Unity";
 
     // A plain cube, because the Unity logo is a trademark.
+    public ImmutableArray<EngineCommand> Commands => s_commands;
     public string Icon => "M8,1 L14,4.5 L14,11.5 L8,15 L2,11.5 L2,4.5 Z M2,4.5 L8,8 L14,4.5 M8,8 L8,15";
 
     public UnityCli(string dataDirectory, TimeProvider timeProvider)
@@ -187,6 +196,50 @@ public sealed class UnityCli : IEngine
         {
             Stop(hider);
         }
+    }
+
+    public async Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentException.ThrowIfNullOrEmpty(command);
+
+        var logPath = new Project(directory, _dataDirectory).ConsoleLogPath;
+
+        if (command == "errors")
+        {
+            return GameLog.ReadErrors(logPath) is { Length: > 0 } errors ? $"The game has errors:\n{errors}" : "The game has no errors.";
+        }
+
+        if (await FindEditorAsync(directory, false).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new IOException("Unity is not open.");
+        }
+
+        // Unity does not compile while the game runs.
+        if (!await TrySetPlayingAsync(directory, false, cancellationToken).ConfigureAwait(false))
+        {
+            throw new IOException("Unity did not stop the game.");
+        }
+
+        if (command == "stop")
+        {
+            return "The game stopped.";
+        }
+
+        var output = await RunAsync(["recompile", directory, "--json"], cancellationToken).ConfigureAwait(false);
+
+        if (ReadCompileErrors(output) is { } compileErrors)
+        {
+            // Unity names old errors only the first time.
+            return $"The scripts have errors:\n{(compileErrors.Length > 0 ? compileErrors : GameLog.ReadErrors(logPath))}".TrimEnd();
+        }
+
+        if (command == "compile")
+        {
+            return "The scripts compile without errors.";
+        }
+
+        return await TrySetPlayingAsync(directory, true, cancellationToken).ConfigureAwait(false) ? "The game is running." : throw new IOException("Unity did not start the game.");
     }
 
     public async Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)
@@ -352,6 +405,25 @@ public sealed class UnityCli : IEngine
         }
 
         return AskToForce(error);
+    }
+
+    // Null when the scripts compile, and empty when Unity does not say what is wrong with them.
+    internal static string? ReadCompileErrors(string output)
+    {
+        if (ReadError(output) is null)
+        {
+            return null;
+        }
+
+        using var document = Parse(output);
+
+        return document is not null
+            && document.RootElement.TryGetProperty("data"u8, out var data)
+            && data.ValueKind == JsonValueKind.Object
+            && data.TryGetProperty("errors"u8, out var errors)
+            && errors.ValueKind == JsonValueKind.Array
+            ? string.Join('\n', errors.EnumerateArray().Select(static error => error.TryGetProperty("raw"u8, out var raw) ? raw.ToString() : string.Empty).Distinct().Take(MaxLines))
+            : string.Empty;
     }
 
     internal static string? ReadError(string output)
@@ -702,11 +774,23 @@ public sealed class UnityCli : IEngine
         return RunAsync(["command", "eval", script, "--project-path", directory, "--timeout", timeoutSeconds, "--json"], cancellationToken);
     }
 
+    // The command writes nothing when it worked.
+    private async Task<bool> TrySetPlayingAsync(string directory, bool isPlaying, CancellationToken cancellationToken)
+    {
+        var result = await RunCommandAsync(["command", "editor.playmode", isPlaying ? "start" : "stop", "--project-path", directory, "--json"], cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
+    }
+
     private async Task<string> RunAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        return (await RunCommandAsync(arguments, cancellationToken).ConfigureAwait(false)).Output;
+    }
+
+    private Task<CommandResult> RunCommandAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo(_command!, arguments);
         startInfo.Environment["PATH"] = _path;
         startInfo.Environment["UNITY_DONOTSTARTBUGREPORTER"] = "1";
-        return (await CommandRunner.RunAsync(startInfo, cancellationToken).ConfigureAwait(false)).Output;
+        return CommandRunner.RunAsync(startInfo, cancellationToken);
     }
 }

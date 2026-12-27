@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using GroveGames.Canopy.Host.Engines.Unity;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
@@ -8,14 +9,17 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 // Games that are a web page, also inside a Unity project that only wraps the page for the stores.
 public sealed class HtmlEngine : IEngine
 {
+    private const string Restart = "restart";
     private const string WrapperNote = "- The page is wrapped in a Unity project for the stores. The game is only the page, and Canopy keeps Unity closed. Use Unity only when the person asks for something in the app around the page.";
     private static readonly string[] s_icons = ["icon.png", "favicon.png", "apple-touch-icon.png", "icon-512.png", "icon-192.png"];
+    private static readonly ImmutableArray<EngineCommand> s_commands = [new(Restart, "Start the game again"), new("errors", "Show what is wrong with the game")];
 
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, HtmlPage> _pages;
 
     public string Name => "HTML game";
+    public ImmutableArray<EngineCommand> Commands => s_commands;
     public string Icon => "M1,3 L15,3 L15,13 L1,13 Z M1,6 L15,6 M6,8 L4,9.5 L6,11 M10,8 L12,9.5 L10,11";
 
     public HtmlEngine(string dataDirectory, TimeProvider timeProvider)
@@ -73,6 +77,18 @@ public sealed class HtmlEngine : IEngine
     public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
     {
         return GetPage(directory).OpenAsync(cancellationToken);
+    }
+
+    public Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
+    {
+        if (command == Restart)
+        {
+            GetPage(directory).Reload();
+            return Task.FromResult("The game starts again.");
+        }
+
+        var errors = GameLog.ReadErrors(new Project(directory, _dataDirectory).EngineLogPath);
+        return Task.FromResult(errors.Length > 0 ? $"The game has errors:\n{errors}" : "The game has no errors.");
     }
 
     public Task<EngineResult> WaitAsync(string directory, EngineStatus known, CancellationToken cancellationToken)

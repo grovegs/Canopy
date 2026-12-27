@@ -120,6 +120,11 @@ internal sealed class GodotGame : IGameStream
     }
 
     // Does nothing when it runs already.
+    public void Restart()
+    {
+        _runs.Writer.TryWrite(true);
+    }
+
     public void RunAgain()
     {
         lock (_lock)
