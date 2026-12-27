@@ -574,11 +574,11 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 
 Canopy is an application, so it has its own workflows and takes only the format and test jobs from `grovegs/workflows`.
 
-| Workflow         | Starts                          | Does                                                                                                   |
-| ---------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `checks.yml`     | Pull requests, pushes to `main` | Format, tests and the installers. `Checks Passed` is the required check                                |
-| `installers.yml` | Called by the other two         | Native AOT build and installer for each system. An IL warning fails it                                 |
-| `release.yml`    | By hand                         | Development: installers to download from the run. Production, from `main` only: tag and GitHub release |
+| Workflow         | Starts                          | Does                                                                                                                   |
+| ---------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `checks.yml`     | Pull requests, pushes to `main` | Format, tests and the installers. `Checks Passed` is the required check                                                |
+| `installers.yml` | Called by the other two         | Native AOT build and installer for each system. An IL warning fails it                                                 |
+| `release.yml`    | By hand                         | Development: a `-dev` version as a GitHub pre-release, to test. Production, from `main` only: the release for everyone |
 
 | System       | Installer                                            | Checked in every pull request                                           |
 | ------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -586,6 +586,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 | Windows, x64 | Setup program for the current user, no admin         | Installs, Canopy opens its window and stays open, uninstalls            |
 | Linux, x64   | `.deb` for Debian and Ubuntu, `.tar.gz` for the rest | The `.deb` installs, Canopy opens its window and stays open, uninstalls |
 
+- Development and Production work as in our games and packages. Both build, sign and tag the same way, so what was tested is what gets released. Only Production becomes the latest release.
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
