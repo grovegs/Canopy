@@ -376,7 +376,7 @@ Canopy suggests the makers' own installers for Claude, Antigravity and Grok. The
 
 An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
 
-**Terms:** a product may run Claude Code if the binary is unmodified, no way to sign in is taken away, and every user signs in with their own account, a Claude subscription included, through Anthropic's own flow ([Anthropic's page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-27). Canopy works that way. The same page wants the maker of the product to accept the Commercial Terms, and allows the name Claude Code only in plain text and the logo only with permission (Q9).
+**Terms:** a product may run Claude Code if the binary is unmodified, no way to sign in is taken away, and every user signs in with their own account, a Claude subscription included, through Anthropic's own flow ([Anthropic's page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-27). Canopy works that way. The same page wants the maker of the product to accept the Commercial Terms, and allows the name Claude Code only in plain text and the logo only with permission.
 
 ### Other agents
 
@@ -561,12 +561,10 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total. It needs Xcode 27.3 and a device build.                                                                                                                                                   |
 | Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
 | Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
-| Q9  | Do the Commercial Terms of Anthropic also have to be accepted when the user installs Claude Code, as with Canopy? Ask Anthropic before a public release.                                                                                                                                                |
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
 | Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
 | Q13 | How does Godot run without a window on Windows and Linux? `--position` off the screen on Windows and a virtual display on Linux are candidates.                                                                                                                                                         |
 | Q14 | Unity on Windows and Linux: can the package send JPEGs from `AsyncGPUReadback` at 60 FPS, and does `-batchmode` or another way keep the Editor out of sight there while it still draws?                                                                                                                 |
-| Q15 | Unity licenses tasks of AI agents without the GUI separately (section 2.5 of the Editor terms, Build Server), and a hidden window counts as an Editor. Is an Editor that Canopy hides, with the user at the chat, covered by the normal seat? Ask Unity before a release.                               |
 
 ---
 
