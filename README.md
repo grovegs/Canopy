@@ -81,14 +81,12 @@ The interface is made with [Avalonia](https://avaloniaui.net), which lets one co
 
 ## License
 
-Canopy is open source under the [MIT license](LICENSE). The name and the logo are not part of it, see [trademarks](TRADEMARKS.md).
+Copyright © Grove Games. Canopy is open source under the [MIT license](LICENSE). The name and the logo are not part of it, see [trademarks](TRADEMARKS.md).
 
 <br />
 
 <div align="center">
 
 <a href="https://grove.gs"><img src="docs/images/grove-games.svg" width="48" alt="Grove Games" /></a>
-
-Made by [Grove Games](https://grove.gs)
 
 </div>
