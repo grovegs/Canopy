@@ -78,7 +78,8 @@ jobs:
 
       - name: 🧪 Test
         shell: pwsh
-        run: dotnet test --nologo
+        # One project at a time: without a graphics card the browser draws with the processor.
+        run: dotnet test --nologo -maxcpucount:1
 
       - name: 📦 Build Installer
         shell: pwsh
@@ -138,7 +139,8 @@ jobs:
 
       - name: 🧪 Test
         shell: bash
-        run: dotnet test --nologo
+        # One project at a time: without a graphics card the browser draws with the processor.
+        run: dotnet test --nologo -maxcpucount:1
 
       - name: 📦 Build Installer
         shell: bash

@@ -100,7 +100,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), "Timed out. " + describe?.Invoke());
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "Timed out. " + describe?.Invoke());
             await Task.Delay(10, Token);
         }
     }
