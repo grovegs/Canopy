@@ -34,6 +34,14 @@ public sealed class LoginShellTests
     }
 
     [Fact]
+    public void AddUserFolder_AnyPath_LooksThereFirst()
+    {
+        var folders = LoginShell.AddUserFolder("/a").Split(Path.PathSeparator);
+
+        Assert.Equal([Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"), "/a"], folders);
+    }
+
+    [Fact]
     public async Task GetPathAsync_ThisMachine_ContainsTheSystemTools()
     {
         var path = await LoginShell.GetPathAsync(TestContext.Current.CancellationToken);

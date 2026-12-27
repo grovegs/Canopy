@@ -26,12 +26,16 @@ Canopy runs a command-line agent that you install and sign in to. One is enough:
 
 | Agent       | Install                                                        |
 | ----------- | -------------------------------------------------------------- |
-| Claude Code | `npm install -g @anthropic-ai/claude-code`                     |
+| Claude Code | `curl -fsSL https://claude.ai/install.sh \| bash`              |
 | Codex       | `npm install -g @agentclientprotocol/codex-acp`                |
 | Antigravity | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
-| Grok Build  | `npm install -g @xai-official/grok`                            |
+| Grok Build  | `curl -fsSL https://x.ai/cli/unified/install.sh \| bash`       |
 
-`npm` comes with [Node.js](https://nodejs.org). On Windows, install Antigravity in PowerShell with `irm https://antigravity.google/cli/install.ps1 | iex`.
+`npm` comes with [Node.js](https://nodejs.org). On Windows, use these in PowerShell:
+
+- Claude Code: `irm https://claude.ai/install.ps1 | iex`
+- Antigravity: `irm https://antigravity.google/cli/install.ps1 | iex`
+- Grok Build: `irm https://x.ai/cli/unified/install.ps1 | iex`
 
 Canopy finds the installed agents by itself. If you are not signed in yet, it offers to start the agent's own sign-in. Agents use your account with their maker, with its price and limits.
 
