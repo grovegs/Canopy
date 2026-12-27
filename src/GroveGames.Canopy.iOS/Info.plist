@@ -32,7 +32,7 @@
     <array>
       <dict>
         <key>CFBundleURLName</key>
-        <string>gs.grove.canopy</string>
+        <string>com.grovegames.canopy</string>
         <key>CFBundleURLSchemes</key>
         <array>
           <string>canopy</string>

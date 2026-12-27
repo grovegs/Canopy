@@ -326,7 +326,7 @@ The surfaces cross the process boundary as **Mach ports**. `kIOSurfaceIsGlobal` 
 
 Details that matter to anyone writing an engine package:
 
-- **Socket:** each tab listens on `~/.canopy/projects/<key>/game.sock`, in a directory only the user can open, and takes surfaces on the Mach service `gs.grove.canopy.surfaces.<key>`. The game connects, and may come before or after Canopy. A tab serves one game at a time.
+- **Socket:** each tab listens on `~/.canopy/projects/<key>/game.sock`, in a directory only the user can open, and takes surfaces on the Mach service `com.grovegames.canopy.surfaces.<key>`. The game connects, and may come before or after Canopy. A tab serves one game at a time.
 - **Handshake:** Canopy first drops surfaces left by an earlier game, then sends `Welcome`. Only then may the game send its surfaces.
 - **Messages:** 24 bytes each, in both directions: a kind, three `uint` and two `float`. A new size means three new surfaces.
 - **Hidden tabs:** Canopy keeps the frames it gets, so the game runs out of free surfaces and stops copying. It keeps running.
@@ -601,6 +601,6 @@ Grove Games publishes one official Canopy, and the mobile app connects to the us
 | iOS     | TestFlight, then the App Store       | By Apple                                                                                                           |
 | Android | Google Play, and an APK on GitHub    | With our own key                                                                                                   |
 
-- The apps are `gs.grove.canopy` on every system. An id cannot change once an app is in a store. The Unity package keeps `com.grovegames.canopy`, like our other packages.
+- The apps are `com.grovegames.canopy` on every system, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
 - The App Store allows clients for the user's own computer on the local network (guideline 4.2.7, read on 2026-12-27), and similar apps are there. A connection from outside (N3c) goes beyond that text. The reviewer has no computer with Canopy, so the app needs a demo that works without one, a privacy policy, and consent that messages go to the maker of the chosen agent.

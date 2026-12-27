@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <ApplicationId>gs.grove.canopy</ApplicationId>
+    <ApplicationId>com.grovegames.canopy</ApplicationId>
     <ApplicationTitle>Canopy</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>

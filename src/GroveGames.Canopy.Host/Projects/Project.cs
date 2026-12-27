@@ -28,7 +28,7 @@ public sealed partial class Project
     public string GodotPath => Path.Combine(_dataDirectory, "godot");
     public string FilesPath => Path.Combine(_dataDirectory, "files");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");
-    public string SurfaceService => "gs.grove.canopy.surfaces." + _key;
+    public string SurfaceService => "com.grovegames.canopy.surfaces." + _key;
 
     public Project(string directory, string dataDirectory)
     {

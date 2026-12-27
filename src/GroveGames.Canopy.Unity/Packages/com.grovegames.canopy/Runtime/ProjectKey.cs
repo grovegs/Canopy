@@ -32,7 +32,7 @@ namespace GroveGames.Canopy.Unity
 
         public static string GetSurfaceService(string key)
         {
-            return "gs.grove.canopy.surfaces." + key;
+            return "com.grovegames.canopy.surfaces." + key;
         }
 
         private static string Resolve(string path)
