@@ -426,7 +426,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 | iOS     | `dotnet workload install ios` and the Xcode version that it names (27.3 for .NET 11.0.101) |
 | Android | `dotnet workload install android`, the Android SDK with API 37, and JDK 21                 |
 
-With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build works in the same way: tried with Xcode 26.3, where the default registrar fails because the SDK of iOS 26.2 lacks newer types. `ipa.sh` builds and signs it.
+With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build works in the same way: tried with Xcode 26.3, where the default registrar fails because the SDK of iOS 26.2 lacks newer types. The project sets these for a device, and `build-dotnet` of `grovegs/actions` builds and signs it.
 
 - Android reports its insets unscaled before the window has its size, so they are read again after a resize. When it replaces the window, it tells that the old one left but not that the new one came.
 - Both simulators showed an HTML game from a Mac at 60 FPS (iPhone 16 Pro, and Android as a phone and as a tablet). Real devices were not tried.

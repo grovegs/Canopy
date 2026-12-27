@@ -10,6 +10,7 @@
     <ApplicationId>com.grovegames.canopy</ApplicationId>
     <ApplicationTitle>Canopy</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' != ''">$(GITHUB_RUN_NUMBER)</ApplicationVersion>
     <!-- Apple accepts only numbers here, so 1.2.3-dev becomes 1.2.3. -->
     <ApplicationDisplayVersion>$(Version.Split('-')[0])</ApplicationDisplayVersion>
     <AppIcon>AppIcon</AppIcon>
@@ -19,6 +20,14 @@
     <ApplicationId>com.grovegames.canopy.dev</ApplicationId>
     <ApplicationTitle>Canopy Dev</ApplicationTitle>
     <AppIcon>AppIconDev</AppIcon>
+  </PropertyGroup>
+
+  <!-- With an Xcode older than the workload wants, only the dynamic registrar builds (docs/design.md §8). -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <MtouchLink>SdkOnly</MtouchLink>
+    <Registrar>dynamic</Registrar>
+    <MtouchExtraArgs>--registrar:dynamic</MtouchExtraArgs>
   </PropertyGroup>
 
   <ItemGroup>

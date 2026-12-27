@@ -52,13 +52,13 @@ jobs:
 
       - name: 📝 Generate Changelog
         id: generate-changelog
-        uses: grovegs/actions/.github/actions/generate-changelog@v1.14.1
+        uses: grovegs/actions/.github/actions/generate-changelog@v1.15.0
         with:
           include-prereleases: ${{ inputs.environment == 'Development' }}
 
       - name: 🆙 Bump Version
         id: bump-version
-        uses: grovegs/actions/.github/actions/bump-version@v1.14.1
+        uses: grovegs/actions/.github/actions/bump-version@v1.15.0
         with:
           version-type: ${{ inputs.version-type }}
           version-suffix: ${{ inputs.environment == 'Development' && 'dev' || '' }}
@@ -94,35 +94,32 @@ jobs:
 
       # In a folder of its own, because the workload would stay in the .NET that the other repositories use on that Mac.
       - name: 🔧 Setup .NET
-        uses: grovegs/actions/.github/actions/setup-dotnet@v1.14.1
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet-ios
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1.15.0
         with:
           global-json-file: global.json
-
-      - name: 🔧 Install iOS Workload
-        shell: bash
-        run: dotnet workload install ios
+          workloads: ios
+          install-dir: ${{ runner.temp }}/dotnet-ios
 
       - name: 📦 Build App
-        shell: bash
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD: ${{ github.run_number }}
-          CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_DEV }}
-        run: |
-          : "${PROFILE:?The secret IOS_PROVISIONING_PROFILE_DEV is missing}"
-          src/GroveGames.Canopy.iOS/ipa.sh ios
+        id: build
+        uses: grovegs/actions/.github/actions/build-dotnet@v1.15.0
+        with:
+          project: src/GroveGames.Canopy.iOS
+          configuration: Release
+          version: ${{ needs.prepare.outputs.version }}
+          platform: iOS
+          filename: Canopy-${{ needs.prepare.outputs.version }}-ios
+          ios-certificate: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          ios-certificate-password: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          ios-provisioning-profile: ${{ secrets.IOS_PROVISIONING_PROFILE_DEV }}
 
       - name: 🔧 Setup Firebase
-        uses: grovegs/actions/.github/actions/setup-firebase@v1.14.1
+        uses: grovegs/actions/.github/actions/setup-firebase@v1.15.0
 
       - name: 🧪 Publish to Firebase
-        uses: grovegs/actions/.github/actions/publish-firebase@v1.14.1
+        uses: grovegs/actions/.github/actions/publish-firebase@v1.15.0
         with:
-          file: ios/Canopy-${{ needs.prepare.outputs.version }}-ios.ipa
+          file: ${{ steps.build.outputs.file }}
           app-id: ${{ secrets.FIREBASE_APP_ID_IOS_DEV }}
           credentials: ${{ secrets.FIREBASE_CREDENTIALS_DEV }}
           release-notes: ${{ needs.prepare.outputs.changelog }}
@@ -152,26 +149,17 @@ jobs:
         run: shasum -a 256 Canopy-* > SHA256SUMS.txt
 
       - name: 🏷️ Create Tag
-        uses: grovegs/actions/.github/actions/create-tag@v1.14.1
+        uses: grovegs/actions/.github/actions/create-tag@v1.15.0
         with:
           version: ${{ needs.prepare.outputs.version }}
 
       # A pre-release never becomes the latest release, so nobody gets it without looking for it.
-      - name: 🧪 Publish Pre-release to GitHub
-        if: inputs.environment == 'Development'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          CHANGELOG: ${{ needs.prepare.outputs.changelog }}
-        run: gh release create "v${VERSION}" installers/* --prerelease --verify-tag --title "Canopy v${VERSION}" --notes "${CHANGELOG}"
-
       - name: 🚀 Publish to GitHub
-        if: inputs.environment == 'Production'
-        uses: grovegs/actions/.github/actions/publish-github@v1.14.1
+        uses: grovegs/actions/.github/actions/publish-github@v1.15.0
         with:
           title: Canopy v${{ needs.prepare.outputs.version }}
           version: v${{ needs.prepare.outputs.version }}
           changelog: ${{ needs.prepare.outputs.changelog }}
           github-token: ${{ github.token }}
           assets: installers/Canopy-${{ needs.prepare.outputs.version }}-macos-arm64.dmg installers/Canopy-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.deb installers/Canopy-${{ needs.prepare.outputs.version }}-linux-x64.tar.gz installers/SHA256SUMS.txt
+          prerelease: ${{ inputs.environment == 'Development' }}
