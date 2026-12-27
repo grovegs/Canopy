@@ -39,7 +39,8 @@ security import "$secrets/authority.cer" -k "$keychain" > /dev/null
 identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / { print $2; exit }')"
 
 if [ -z "$identity" ]; then
-  echo "The certificate is not a valid Developer ID Application certificate with its key." >&2
+  echo "The certificate is not a valid Developer ID Application certificate with its key. It holds:" >&2
+  security find-identity "$keychain" | grep -o '".*' | sort -u >&2 || true
   exit 1
 fi
 
