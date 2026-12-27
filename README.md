@@ -69,7 +69,7 @@ cd Canopy
 dotnet run --project src/GroveGames.Canopy.Desktop -- sandbox/HtmlGame
 ```
 
-Then write in the chat, for example "make the fox jump higher". To use Canopy with your own Unity or Godot project, see the [installation guide](docs/install.md).
+The game starts once you are signed in to Claude, which Canopy helps with. Then write in the chat, for example "make the fox jump higher". To use Canopy with your own Unity or Godot project, see the [installation guide](docs/install.md).
 
 ## Contributing
 

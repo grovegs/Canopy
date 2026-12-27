@@ -75,7 +75,7 @@ Delete the app. Settings, conversations and git worktrees are in `~/.canopy`. A 
 
 - **The agent is not found.** Run its command in a terminal, for example `claude --version`. If that works, restart Canopy.
 - **Unity does not open.** Run `unity --version` in a terminal, and check that the Editor version of your project is installed.
-- **The game view stays empty.** With Unity, the agent starts the game. Ask for it in the chat.
+- **The game view stays empty.** The engine opens once you are signed in to the agent. With Unity, the agent then starts the game: ask for it in the chat.
 - **Another device cannot connect.** Check that both are on the same network, and that the firewall lets Canopy accept connections.
 
 Still stuck? [Open an issue](https://github.com/grovegs/Canopy/issues/new/choose).
