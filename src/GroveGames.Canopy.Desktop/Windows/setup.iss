@@ -1,15 +1,25 @@
-; Installs for the current user only, so it needs no administrator. setup.ps1 passes Version, Source and Output.
+; Installs for the current user only, so it needs no administrator. setup.ps1 passes Version, Source and Output, and Development for Canopy Dev.
+#ifdef Development
+  #define Name "Canopy Dev"
+  #define Id "{{56D7DCB1-6EE0-48D7-AC11-10F0A79B4C93}"
+  #define Icon "CanopyDev.ico"
+#else
+  #define Name "Canopy"
+  #define Id "{{93454B4E-FFAA-4384-A1DF-B222D1C6D626}"
+  #define Icon "Canopy.ico"
+#endif
+
 [Setup]
-AppId={{93454B4E-FFAA-4384-A1DF-B222D1C6D626}
-AppName=Canopy
+AppId={#Id}
+AppName={#Name}
 AppVersion={#Version}
 AppPublisher=Grove Games
-DefaultDirName={autopf}\Canopy
+DefaultDirName={autopf}\{#Name}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-SetupIconFile=Canopy.ico
+SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\Canopy.exe
 WizardStyle=modern
 Compression=lzma2
@@ -21,7 +31,7 @@ OutputBaseFilename=Canopy-{#Version}-windows-x64-setup
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\Canopy"; Filename: "{app}\Canopy.exe"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\Canopy.exe"
 
 [Run]
-Filename: "{app}\Canopy.exe"; Description: "{cm:LaunchProgram,Canopy}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Canopy.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent

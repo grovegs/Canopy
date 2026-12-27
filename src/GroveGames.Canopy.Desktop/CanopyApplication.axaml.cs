@@ -20,6 +20,7 @@ public sealed class CanopyApplication : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Name = ProductName.Value;
     }
 
     public override void OnFrameworkInitializationCompleted()

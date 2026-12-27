@@ -292,7 +292,7 @@ public sealed partial class MainWindow : Window
             _computerPage.Show(_computer);
         }
 
-        Title = _computer is not null ? $"{_computer.Name} — Canopy" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — Canopy" : "Canopy";
+        Title = _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
     }
 
     private void UpdatePanes()

@@ -76,10 +76,13 @@ jobs:
           volume="$(mktemp -d)"
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "${volume}" "installers/Canopy-${VERSION}-macos-arm64.dmg"
           trap 'hdiutil detach -quiet "${volume}"' EXIT
-          codesign --verify --deep --strict "${volume}/Canopy.app"
-          test "$(plutil -extract CFBundleShortVersionString raw "${volume}/Canopy.app/Contents/Info.plist")" = "${VERSION%%-*}"
+          name="Canopy$([[ "${VERSION}" == *-dev ]] && echo " Dev" || true)"
+          app="${volume}/${name}.app"
+          codesign --verify --deep --strict "${app}"
+          test "$(plutil -extract CFBundleName raw "${app}/Contents/Info.plist")" = "${name}"
+          test "$(plutil -extract CFBundleShortVersionString raw "${app}/Contents/Info.plist")" = "${VERSION%%-*}"
           test "$(readlink "${volume}/Applications")" = /Applications
-          test "$(ls "${volume}/Canopy.app/Contents/Resources/Licenses" | wc -l)" -eq 5
+          test "$(ls "${app}/Contents/Resources/Licenses" | wc -l)" -eq 5
 
       - name: 🔎 Check Signature
         if: inputs.sign
@@ -95,7 +98,7 @@ jobs:
           volume="$(mktemp -d)"
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "${volume}" "${dmg}"
           trap 'hdiutil detach -quiet "${volume}"' EXIT
-          spctl --assess --verbose=2 --type execute "${volume}/Canopy.app"
+          spctl --assess --verbose=2 --type execute "${volume}"/Canopy*.app
 
       - name: 📤 Upload Installer
         uses: actions/upload-artifact@v7
@@ -139,7 +142,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $folder = Join-Path $env:LOCALAPPDATA 'Programs/Canopy'
+          $name = if ($env:VERSION.EndsWith('-dev')) { 'Canopy Dev' } else { 'Canopy' }
+          $folder = Join-Path $env:LOCALAPPDATA "Programs/$name"
 
           $setup = Start-Process "installers/Canopy-$env:VERSION-windows-x64-setup.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "The installer ended with $($setup.ExitCode)." }
@@ -149,7 +153,7 @@ jobs:
           $canopy = Start-Process (Join-Path $folder 'Canopy.exe') -PassThru
           if ($canopy.WaitForExit(10000)) { throw "Canopy closed by itself with $($canopy.ExitCode)." }
           $canopy.Refresh()
-          if ($canopy.MainWindowTitle -notlike '*Canopy*') { throw "Canopy opened no window." }
+          if ($canopy.MainWindowTitle -notlike "*$name*") { throw "Canopy opened no window." }
           Stop-Process -Id $canopy.Id
           $canopy.WaitForExit()
 
@@ -204,17 +208,19 @@ jobs:
           set -euo pipefail
 
           sudo apt-get install -y -qq "./installers/Canopy-${VERSION}-linux-x64.deb"
-          test "$(ls /usr/lib/canopy/Licenses | wc -l)" -eq 5
+          app="canopy$([[ "${VERSION}" == *-dev ]] && echo "-dev" || true)"
+          title="Canopy$([[ "${VERSION}" == *-dev ]] && echo " Dev" || true)"
+          test "$(ls "/usr/lib/${app}/Licenses" | wc -l)" -eq 5
           Xvfb :7 -screen 0 1400x850x24 > /dev/null 2>&1 &
           sleep 2
-          DISPLAY=:7 canopy &
+          DISPLAY=:7 "${app}" &
           canopy=$!
           sleep 10
           kill -0 "${canopy}"
-          DISPLAY=:7 xwininfo -root -tree | grep -q '"Canopy"'
+          DISPLAY=:7 xwininfo -root -tree | grep -q "\"${title}\""
           kill "${canopy}"
-          sudo apt-get remove -y -qq canopy
-          test ! -e /usr/bin/canopy
+          sudo apt-get remove -y -qq "${app}"
+          test ! -e "/usr/bin/${app}"
 
       - name: 📤 Upload Installer
         uses: actions/upload-artifact@v7

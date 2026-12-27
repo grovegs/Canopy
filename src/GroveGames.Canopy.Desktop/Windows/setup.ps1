@@ -19,4 +19,5 @@ dotnet publish $project -c Release -r win-x64 -o $source --nologo -v q "-p:Versi
 Remove-Item (Join-Path $source '*.pdb')
 
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-& $compiler /Qp "/DVersion=$Version" "/DSource=$source" "/DOutput=$Output" (Join-Path $PSScriptRoot 'setup.iss')
+$development = if ($Version.EndsWith('-dev')) { @('/DDevelopment') } else { @() }
+& $compiler /Qp @development "/DVersion=$Version" "/DSource=$source" "/DOutput=$Output" (Join-Path $PSScriptRoot 'setup.iss')
