@@ -22,16 +22,16 @@ This writes `Canopy.app` into the folder you name and replaces the one that is t
 
 ## 2. Install an agent
 
-Canopy runs a command-line agent that you install and sign in to. One is enough. These need [Node.js](https://nodejs.org):
+Canopy runs a command-line agent that you install and sign in to. One is enough:
 
-| Agent  | Install                                         |
-| ------ | ----------------------------------------------- |
-| Claude | `npm install -g @anthropic-ai/claude-code`      |
-| Codex  | `npm install -g @agentclientprotocol/codex-acp` |
-| Gemini | `npm install -g @google/gemini-cli`             |
-| Grok   | `npm install -g @xai-official/grok`             |
+| Agent       | Install                                                        |
+| ----------- | -------------------------------------------------------------- |
+| Claude Code | `npm install -g @anthropic-ai/claude-code`                     |
+| Codex       | `npm install -g @agentclientprotocol/codex-acp`                |
+| Antigravity | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` |
+| Grok Build  | `npm install -g @xai-official/grok`                            |
 
-Gemini CLI works with a company license for Gemini Code Assist or a paid API key. Google moved personal accounts to Antigravity in June 2026, which Canopy does not support yet.
+`npm` comes with [Node.js](https://nodejs.org). On Windows, install Antigravity in PowerShell with `irm https://antigravity.google/cli/install.ps1 | iex`.
 
 Canopy finds the installed agents by itself. If you are not signed in yet, it offers to start the agent's own sign-in. Agents use your account with their maker, with its price and limits.
 

@@ -48,14 +48,28 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 
 ## What works today
 
-|                           | macOS (Apple silicon) |    Windows    |     Linux     |
-| ------------------------- | :-------------------: | :-----------: | :-----------: |
-| HTML games                |           ✓           |       ✓       |       ✓       |
-| Unity 6                   |           ✓           |               |               |
-| Godot 4.6 and later       |           ✓           |               |               |
-| Access from other devices |           ✓           | not tried yet | not tried yet |
+### Game engines
 
-- **Agents:** Claude Code comes first. Codex, Gemini and Grok connect over the [Agent Client Protocol](https://agentclientprotocol.com). All of them were tried against test servers so far, and Grok the least. Google now offers Gemini CLI to companies and for paid API keys only.
+| Engine              | macOS (Apple silicon) | Windows | Linux |
+| ------------------- | :-------------------: | :-----: | :---: |
+| HTML games          |           ✓           |    ✓    |   ✓   |
+| Unity 6             |           ✓           |         |       |
+| Godot 4.6 and later |           ✓           |         |       |
+
+### Coding agents
+
+| Agent                                                             | Made by   | Tried so far                                                 |
+| ----------------------------------------------------------------- | --------- | ------------------------------------------------------------ |
+| [Claude Code](https://claude.com/product/claude-code)             | Anthropic | Chat, edits, commands and permissions, against a test server |
+| [Codex](https://github.com/openai/codex)                          | OpenAI    | The same                                                     |
+| [Antigravity](https://antigravity.google/product/antigravity-cli) | Google    | The same                                                     |
+| [Grok Build](https://x.ai/cli)                                    | xAI       | Starting it and choosing a model                             |
+
+You install the agent and sign in with your own account. All but Claude Code connect over the [Agent Client Protocol](https://agentclientprotocol.com).
+
+### Good to know
+
+- **Other devices:** reaching your tabs from another device works with a Mac. With Windows and Linux it was not tried yet.
 - **Phones and tablets:** the iOS and Android apps work in simulators. They were not tried on real devices and are not in a store yet.
 - **Missing yours?** More engines and more agents are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-agent).
 - **Next:** what comes and in which order is in the [design document](docs/design.md).
