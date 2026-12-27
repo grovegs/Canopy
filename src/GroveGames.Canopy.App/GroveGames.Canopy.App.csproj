@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DotnetBenchmark" />
     <InternalsVisibleTo Include="GroveGames.Canopy.App.Tests" />
     <InternalsVisibleTo Include="Canopy" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Desktop.Tests" />

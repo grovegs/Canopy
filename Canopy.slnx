@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/sandbox/">
+    <Project Path="sandbox/DotnetBenchmark/DotnetBenchmark.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/GroveGames.Canopy.Host/GroveGames.Canopy.Host.csproj" />
     <Project Path="src/GroveGames.Canopy.Server/GroveGames.Canopy.Server.csproj" />

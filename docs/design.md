@@ -136,7 +136,7 @@ src/
 ├── GroveGames.Canopy.Android    net11.0-android   the app on Android
 └── GroveGames.Canopy.Unity      UPM package       frame sharing, input
 tests/                                             one test project for each of the first four
-sandbox/                                           UnityApplication and DotnetBenchmark, when needed
+sandbox/                                           UnityApplication for the package, DotnetBenchmark for speed
 spikes/, archive/                                  never referenced from src/
 ```
 
@@ -314,6 +314,8 @@ The same design with a D3D11 shared handle and a keyed mutex, which Avalonia als
 `IAgent` checks the sign-in, signs in and starts a session. `IAgentSession` takes messages and answers, and gives a bounded stream of `AgentEvent`s: text, the current activity, a permission request, the end of a turn.
 
 **What the user sees:** their messages, the agent's replies, one line for what it is doing now, and a card when it needs permission. Tool output, costs and session details stay hidden. A permission card shows everything it approves: the whole command, or the file with its new content.
+
+**Speed.** The chat is drawn by the thread that also draws the game, which has 16.7 ms for a frame. So a reply that is being written changes only its last block, and long code only its last 40 lines. With 300 lines of code a new word took 8.0 ms before and 1.4 ms after (`sandbox/DotnetBenchmark`, M2 Pro). A frame of an HTML game takes 0.06 ms to receive, without allocating.
 
 **Options and commands.** `GetFeaturesAsync` gives what the user can choose about an agent as a list of options with choices, and its commands. Both have the shape they have in the Agent Client Protocol, and the UI shows it without knowing what a model is. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that. An agent can also change an option itself (`SettingChanged`), and then its session goes on.
 
