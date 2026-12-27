@@ -326,7 +326,7 @@ The surfaces cross the process boundary as **Mach ports**. `kIOSurfaceIsGlobal` 
 
 Details that matter to anyone writing an engine package:
 
-- **Socket:** each tab listens on `~/.canopy/projects/<key>/game.sock`, in a directory only the user can open, and takes surfaces on the Mach service `gs.grove.canopy.surfaces.<key>`. The game connects, and may come before or after Canopy. A tab serves one game at a time.
+- **Socket:** each tab listens on `~/.canopy/projects/<key>/game.sock`, in a directory only the user can open, and takes surfaces on the Mach service `com.grovegames.canopy.surfaces.<key>`. The game connects, and may come before or after Canopy. A tab serves one game at a time.
 - **Handshake:** Canopy first drops surfaces left by an earlier game, then sends `Welcome`. Only then may the game send its surfaces.
 - **Messages:** 24 bytes each, in both directions: a kind, three `uint` and two `float`. A new size means three new surfaces.
 - **Hidden tabs:** Canopy keeps the frames it gets, so the game runs out of free surfaces and stops copying. It keeps running.
@@ -588,7 +588,9 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Nothing is signed by a known publisher yet, so macOS and Windows warn when a downloaded Canopy is opened for the first time.
 - On Windows and Linux the tests run too, HTML games in a real browser included. Agents, Godot and Unity games are not tried there.
 - Everything for macOS runs on Grove Games' own Mac. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows and Linux are built for pull requests and releases, not again on `main`.
-- Move all of it to GitHub's machines before the repository becomes public. They are free then, and anyone's pull request would run on that Mac.
+- Every job asks whether the repository is private. Once it is public, all of them run on GitHub's machines, which are free then, and nobody's pull request reaches that Mac. **Not tried yet:** the jobs for macOS and the format check on GitHub's machines.
+- Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
+- A release has `SHA256SUMS.txt` next to the installers.
 
 ### Publishing
 
@@ -602,5 +604,6 @@ Grove Games publishes one official Canopy, and the mobile app connects to the us
 | iOS     | TestFlight, then the App Store       | By Apple                                                                                                           |
 | Android | Google Play, and an APK on GitHub    | With our own key                                                                                                   |
 
+- The apps are `com.grovegames.canopy` on every system, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
 - The App Store allows clients for the user's own computer on the local network (guideline 4.2.7, read on 2026-12-27), and similar apps are there. A connection from outside (N3c) goes beyond that text. The reviewer has no computer with Canopy, so the app needs a demo that works without one, a privacy policy, and consent that messages go to the maker of the chosen agent.

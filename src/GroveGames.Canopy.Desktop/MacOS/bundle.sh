@@ -10,6 +10,7 @@ rm -rf "$app/Contents/MacOS/Canopy.dSYM"
 rm -f "$app"/Contents/MacOS/*.pdb
 cp "$project/MacOS/Info.plist" "$app/Contents/Info.plist"
 cp "$project/MacOS/Canopy.icns" "$app/Contents/Resources"
+mv "$app/Contents/MacOS/Licenses" "$app/Contents/Resources"
 if [ -n "$VERSION" ]; then
   # macOS accepts only numbers here, so 1.2.3-dev becomes 1.2.3.
   plutil -replace CFBundleShortVersionString -string "${VERSION%%-*}" "$app/Contents/Info.plist"
