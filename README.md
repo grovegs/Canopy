@@ -12,7 +12,11 @@ With AI agents, that is no longer how we work. We say what we want, an agent mak
 
 Agents also changed the pace. While one is busy, there is time to start the next thing, so several jobs run at once: a feature here, a bug there, another game in between. Editors are not made for that. A Unity project opens in one Editor at a time, each Editor wants the screen and your attention, and it is up to you to remember which one waits for you.
 
-So we made the tool we were missing. Canopy keeps what a person still has to do, **say what you want, play it, decide**, and moves the rest out of sight. Every job gets a tab with its own agent, engine and running game, and the tab tells you when it needs you. You do not have to sit at your desk for it either: the same tabs open on another computer or a phone.
+Away from the desk it was harder still. You can write to an agent from anywhere, but you cannot see the game. You wait for a screenshot or a video, and neither tells you how a jump feels. A game has to be played to be judged.
+
+So we made the tool we were missing. Canopy keeps what a person still has to do, **say what you want, play it, decide**, and moves the rest out of sight. Every job gets a tab with its own agent, engine and running game, and the tab tells you when it needs you.
+
+The same tabs open on another computer or a phone. There you watch the game live while the agent works on it, and play it yourself: your taps, clicks and keys go into the game running on your computer.
 
 Canopy does not replace your engine. Your project stays a normal project, and you can open it in its editor whenever you like.
 
