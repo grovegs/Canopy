@@ -14,13 +14,14 @@ name="Canopy-$VERSION-$runtime"
 
 dotnet publish "$folder/.." -c Release -r "$runtime" -o "$root/$name" --nologo -v q "-p:Version=$VERSION"
 rm -f "$root/$name"/*.dbg "$root/$name"/*.pdb
-cp "$folder/canopy.desktop" "$root/$name"
+cp "$folder/canopy.desktop" "$folder/canopy.png" "$root/$name"
 tar -czf "$output/$name.tar.gz" -C "$root" "$name"
 
 package="$root/package"
-mkdir -p "$package/DEBIAN" "$package/usr/lib" "$package/usr/bin" "$package/usr/share/applications"
+mkdir -p "$package/DEBIAN" "$package/usr/lib" "$package/usr/bin" "$package/usr/share/applications" "$package/usr/share/icons/hicolor/256x256/apps"
 mv "$root/$name" "$package/usr/lib/canopy"
 mv "$package/usr/lib/canopy/canopy.desktop" "$package/usr/share/applications"
+mv "$package/usr/lib/canopy/canopy.png" "$package/usr/share/icons/hicolor/256x256/apps"
 ln -s ../lib/canopy/Canopy "$package/usr/bin/canopy"
 
 # Debian sorts a version with ~ before the one without it.

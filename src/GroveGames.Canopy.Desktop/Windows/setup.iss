@@ -9,6 +9,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=Canopy.ico
 UninstallDisplayIcon={app}\Canopy.exe
 WizardStyle=modern
 Compression=lzma2

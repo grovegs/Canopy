@@ -1,3 +1,5 @@
+<img src="icon/canopy.svg" width="96" alt="" />
+
 # Canopy
 
 A native desktop app for developing a game: the running game on the left, a chat with your AI agent on the right.
