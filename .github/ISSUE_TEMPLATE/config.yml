@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/grovegs/Canopy/security/advisories/new
+    about: Please report it in private, not in an issue.
+  - name: Installation help
+    url: https://github.com/grovegs/Canopy/blob/main/docs/install.md
+    about: What you need, and what to try when something does not work.

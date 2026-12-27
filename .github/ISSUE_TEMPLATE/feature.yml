@@ -1,0 +1,26 @@
+name: Idea
+description: Suggest something new or better
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: Canopy leaves three things to you - say what you want, play it, decide. [What fits](https://github.com/grovegs/Canopy/blob/main/CONTRIBUTING.md#what-fits) says how we choose.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do, and what is in the way?
+      description: Tell us about the situation first. The best solution may be another one.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: Yes, once we agree on how

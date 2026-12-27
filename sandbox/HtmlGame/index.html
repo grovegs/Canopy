@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Fireflies</title>
+        <style>
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+                overflow: hidden;
+                background: #0c1a1c;
+                touch-action: none;
+            }
+            canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+        </style>
+    </head>
+    <body>
+        <canvas id="view"></canvas>
+        <script>
+            // A small game to try Canopy with: jump over the logs and catch the fireflies.
+            const jumpSpeed = 900;
+            const gravity = 2400;
+            const runSpeed = 300;
+            const ground = 110;
+
+            const canvas = document.getElementById("view");
+            const context = canvas.getContext("2d");
+            let width,
+                height,
+                logs,
+                flies,
+                distance,
+                score,
+                best = 0,
+                y,
+                speed,
+                isOver,
+                last;
+
+            function resize() {
+                const scale = window.devicePixelRatio;
+                width = innerWidth;
+                height = innerHeight;
+                canvas.width = width * scale;
+                canvas.height = height * scale;
+                context.setTransform(scale, 0, 0, scale, 0, 0);
+            }
+
+            function start() {
+                logs = [700, 1180, 1720];
+                flies = [420, 520, 620, 940, 1440, 1540].map((x, i) => ({
+                    x,
+                    y: 70 + ((i * 53) % 110),
+                }));
+                distance = score = y = speed = 0;
+                isOver = false;
+                console.log("A new run starts.");
+            }
+
+            function jump() {
+                if (isOver) {
+                    start();
+                } else if (y === 0) {
+                    speed = jumpSpeed;
+                }
+            }
+
+            function update(time) {
+                distance += runSpeed * time;
+                speed -= gravity * time;
+                y = Math.max(0, y + speed * time);
+                if (y === 0) speed = 0;
+
+                const x = distance + playerX();
+                for (let i = 0; i < logs.length; i++) {
+                    if (logs[i] < distance - 100)
+                        logs[i] +=
+                            Math.max(width, 1200) + 300 + Math.random() * 500;
+                    if (Math.abs(logs[i] - x) < 42 && y < 34) end();
+                }
+                for (const fly of flies) {
+                    if (Math.hypot(fly.x - x, fly.y - y - 26) < 44) {
+                        score++;
+                        fly.x = distance + width + Math.random() * 900;
+                        fly.y = 60 + Math.random() * 130;
+                    } else if (fly.x < distance - 50) {
+                        fly.x += width + 300;
+                    }
+                }
+            }
+
+            function end() {
+                isOver = true;
+                best = Math.max(best, score);
+                console.log(`The run ended with a score of ${score}.`);
+            }
+
+            function playerX() {
+                return Math.min(260, width * 0.3);
+            }
+
+            function noise(i) {
+                const value = Math.sin(i * 127.1) * 43758.5453;
+                return value - Math.floor(value);
+            }
+
+            function drawTrees(depth, gap, size, color, trunk) {
+                const offset = distance * depth;
+                const base = height - ground + 6;
+                for (
+                    let i = Math.floor(offset / gap) - 1;
+                    i * gap - offset < width + gap;
+                    i++
+                ) {
+                    const x =
+                        i * gap - offset + noise(i + depth * 9) * gap * 0.5;
+                    const tall = size * (0.75 + noise(i * 3 + depth) * 0.5);
+                    context.fillStyle = trunk;
+                    context.fillRect(
+                        x - tall * 0.035,
+                        base - tall,
+                        tall * 0.07,
+                        tall,
+                    );
+                    context.fillStyle = color;
+                    for (const [dx, dy, r] of [
+                        [-0.2, 0.86, 0.2],
+                        [0.2, 0.84, 0.21],
+                        [0, 1.02, 0.25],
+                        [-0.05, 0.8, 0.2],
+                    ]) {
+                        context.beginPath();
+                        context.arc(
+                            x + dx * tall,
+                            base - dy * tall,
+                            r * tall,
+                            0,
+                            Math.PI * 2,
+                        );
+                        context.fill();
+                    }
+                }
+            }
+
+            function drawGlow(x, y, radius, color) {
+                const glow = context.createRadialGradient(
+                    x,
+                    y,
+                    0,
+                    x,
+                    y,
+                    radius,
+                );
+                glow.addColorStop(0, color);
+                glow.addColorStop(1, "transparent");
+                context.fillStyle = glow;
+                context.fillRect(
+                    x - radius,
+                    y - radius,
+                    radius * 2,
+                    radius * 2,
+                );
+            }
+
+            function drawPlayer(now) {
+                const x = playerX();
+                const base = height - ground - y;
+                const squash = y === 0 ? Math.sin(now / 70) * 2 : 4;
+                context.fillStyle = "#f4a259";
+                context.beginPath();
+                context.ellipse(
+                    x,
+                    base - 25 - squash / 2,
+                    24 - squash / 2,
+                    25 + squash / 2,
+                    0,
+                    0,
+                    Math.PI * 2,
+                );
+                context.fill();
+                context.beginPath();
+                context.moveTo(x - 21, base - 36);
+                context.lineTo(x - 17, base - 62 - squash);
+                context.lineTo(x - 2, base - 47);
+                context.moveTo(x + 21, base - 36);
+                context.lineTo(x + 17, base - 62 - squash);
+                context.lineTo(x + 2, base - 47);
+                context.fill();
+                for (const side of [-1, 1]) {
+                    context.fillStyle = "#fffaf0";
+                    context.beginPath();
+                    context.arc(
+                        x + 5 + side * 9,
+                        base - 31,
+                        7.5,
+                        0,
+                        Math.PI * 2,
+                    );
+                    context.fill();
+                    context.fillStyle = "#17211f";
+                    context.beginPath();
+                    context.arc(
+                        x + 7 + side * 9,
+                        base - 31 - (y > 0 ? 2 : 0),
+                        3.8,
+                        0,
+                        Math.PI * 2,
+                    );
+                    context.fill();
+                }
+            }
+
+            function draw(now) {
+                const sky = context.createLinearGradient(0, 0, 0, height);
+                sky.addColorStop(0, "#12343b");
+                sky.addColorStop(0.7, "#2f6f62");
+                sky.addColorStop(1, "#7fa66a");
+                context.fillStyle = sky;
+                context.fillRect(0, 0, width, height);
+
+                const moon = [width * 0.74, height * 0.17];
+                drawGlow(...moon, 220, "rgba(255, 244, 200, 0.35)");
+                context.fillStyle = "#fff4cf";
+                context.beginPath();
+                context.arc(...moon, 38, 0, Math.PI * 2);
+                context.fill();
+
+                drawTrees(0.15, 130, height * 0.4, "#2a6358", "#255a50");
+                drawTrees(0.35, 190, height * 0.34, "#1d4d45", "#18423b");
+                drawTrees(0.65, 300, height * 0.28, "#133a35", "#102f2b");
+
+                context.fillStyle = "#0c2422";
+                context.fillRect(0, height - ground, width, ground);
+                context.fillStyle = "#3f8f5a";
+                context.fillRect(0, height - ground, width, 9);
+
+                for (const log of logs) {
+                    const x = log - distance;
+                    context.fillStyle = "#6b4a34";
+                    context.beginPath();
+                    context.roundRect(x - 26, height - ground - 34, 52, 38, 10);
+                    context.fill();
+                    context.fillStyle = "#c69a6d";
+                    context.beginPath();
+                    context.arc(
+                        x + 9,
+                        height - ground - 15,
+                        13,
+                        0,
+                        Math.PI * 2,
+                    );
+                    context.fill();
+                    context.fillStyle = "#9a7350";
+                    context.beginPath();
+                    context.arc(x + 9, height - ground - 15, 6, 0, Math.PI * 2);
+                    context.fill();
+                }
+
+                for (const fly of flies) {
+                    const flyY =
+                        height -
+                        ground -
+                        fly.y +
+                        Math.sin(now / 300 + fly.x) * 6;
+                    drawGlow(
+                        fly.x - distance,
+                        flyY,
+                        30,
+                        "rgba(255, 232, 120, 0.75)",
+                    );
+                    context.fillStyle = "#fffbd6";
+                    context.beginPath();
+                    context.arc(fly.x - distance, flyY, 4.5, 0, Math.PI * 2);
+                    context.fill();
+                }
+
+                drawPlayer(now);
+
+                context.fillStyle = "#fffbe8";
+                context.font = "600 26px system-ui, sans-serif";
+                context.textAlign = "left";
+                context.fillText(`✦ ${score}`, 28, 46);
+
+                if (isOver) {
+                    context.textAlign = "center";
+                    context.font = "600 34px system-ui, sans-serif";
+                    context.fillText(
+                        score === 1 ? "1 firefly" : `${score} fireflies`,
+                        width / 2,
+                        height * 0.42,
+                    );
+                    context.font = "18px system-ui, sans-serif";
+                    context.fillText(
+                        `Best ${best}. Tap or press space to run again.`,
+                        width / 2,
+                        height * 0.42 + 34,
+                    );
+                }
+            }
+
+            function frame(now) {
+                // After a pause the game goes on from where it was.
+                const time = Math.min((now - (last ?? now)) / 1000, 0.05);
+                last = now;
+                if (!isOver) update(time);
+                draw(now);
+                requestAnimationFrame(frame);
+            }
+
+            addEventListener("resize", resize);
+            addEventListener("pointerdown", jump);
+            addEventListener("keydown", (event) => {
+                if (event.code === "Space" && !event.repeat) jump();
+            });
+            resize();
+            start();
+            requestAnimationFrame(frame);
+        </script>
+    </body>
+</html>

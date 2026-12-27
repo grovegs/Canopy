@@ -64,7 +64,7 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 
 ## Structure
 
-- `src/` holds the projects, `tests/GroveGames.Canopy.<Name>.Tests` their tests, and `sandbox/` the apps that try them out: `UnityApplication` for the Unity package, `DotnetBenchmark` for BenchmarkDotNet.
+- `src/` holds the projects, `tests/GroveGames.Canopy.<Name>.Tests` their tests, and `sandbox/` the apps that try them out: `UnityApplication` for the Unity package, `HtmlGame` for the game view without an engine, `DotnetBenchmark` for BenchmarkDotNet.
 - One top-level type per file, named after the type, in tests and sandboxes too.
 - Files sit at the project root. Add a folder only for a real group, and give it the matching namespace (`Agents/` is `GroveGames.Canopy.Host.Agents`).
 - What `netstandard2.1` lacks goes in `Polyfills/<Namespace>/`.

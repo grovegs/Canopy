@@ -1,42 +1,107 @@
-<img src="logo/canopy.svg" width="96" alt="" />
+<div align="center">
+
+<img src="logo/canopy.svg" width="112" alt="" />
 
 # Canopy
 
-A native desktop app for developing a game: the running game on the left, a chat with your AI agent on the right.
+**Say what you want, play it, decide.**<br />
+Your game on the left, your coding agent on the right, and the engine out of sight.
 
-- **Live game view:** the engine's picture through a shared GPU texture, with clicks going back into the game. The engine's editor stays hidden.
-- **Agent chat:** sign in to Claude and ask for changes. No logs, only the conversation and what needs your permission. More CLI agents will follow.
-- **Tabs:** each tab has its own project, agent and engine. Work on several games at once, or twice on the same one in separate git worktrees.
-- **No engine buttons:** Canopy opens and closes the engine with its tab, and the agent runs, stops and recompiles the game.
-- **Other computers:** open the tabs of your Mac on another computer, with its games and conversations. Off until you turn it on.
-- **Mobile:** the same interface, connected to the desktop app. Works in the simulators, not in any store yet.
+[Install](docs/install.md) · [Contribute](CONTRIBUTING.md) · [Design](docs/design.md) · [Security](SECURITY.md)
 
-Unity, Godot and HTML games come first, GroveEngine next. Built with .NET and [Avalonia](https://avaloniaui.net).
+[![Checks](https://github.com/grovegs/Canopy/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Canopy/actions/workflows/checks.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> Status: early. The desktop app has a working chat with Claude and shows a running Unity, Godot or HTML game on macOS. On Windows and Linux it shows HTML games. See [docs/design.md](docs/design.md).
+</div>
 
-## Run
+![Canopy on a Mac: a running game on the left, and on the right the chat with the agent that is changing it](docs/images/desktop.png)
+
+Canopy is a desktop app for making games with AI coding agents. Every job gets a tab with its own agent, engine and running game. You can open the same tabs on another computer or a phone, and play from there.
+
+> [!NOTE]
+> Canopy is young. There is no release yet, so for now you [build it yourself](docs/install.md), and some parts have only been tried in tests. [What works today](#what-works-today) says which.
+
+## Why
+
+Game engines are built around their editor: one person, one project, one window full of panels, and every change made by hand. With AI agents we no longer work like that.
+
+**The editor became the slow part.** We say what we want, an agent makes the change, and we play the game to see if it feels right. The editor is still needed, but as a tool of the agent, not as the place where we spend the day.
+
+**One job at a time is not enough.** While an agent is busy, there is time to start the next thing: a feature here, a bug there, another game in between. But a Unity project opens in one Editor at a time, every Editor wants your screen, and you have to remember which one is waiting for you.
+
+**Away from the desk you were blind.** You can write to an agent from anywhere, but you cannot see the game. You wait for a screenshot or a video, and neither tells you how a jump feels.
+
+So Canopy keeps what a person still has to do, and moves the rest out of the way. It does not replace your engine. Your project stays a normal project, and you can open it in its editor whenever you like.
+
+## What you get
+
+- **The real game, live.** You see the running game, not a recording, and your clicks, taps and keys go straight into it.
+- **A quiet chat.** You see the conversation and what needs your permission. No logs and no tool output.
+- **A tab for every job.** Work on several games at once, or twice on the same one: the second tab gets its own git worktree. A tab tells you when it needs you.
+- **No engine to look after.** Canopy opens the engine with the tab and closes it again. The agent runs the game, stops it and recompiles.
+- **Your agent, your account.** Canopy runs the command-line agent you installed, as it is. It never sees your credentials and never skips a permission.
+- **From your other devices, and only yours.** Pair a phone with a QR code, or another computer with a link. The connection is encrypted from device to device, and nothing listens until you turn it on. For now both need to be on the same network.
+
+<p align="center">
+  <img src="docs/images/phone.png" width="760" alt="Canopy on a phone: the list of tabs, a chat, and the game being played" />
+</p>
+
+## What works today
+
+### Game engines
+
+| Engine              | macOS (Apple silicon) | Windows | Linux |
+| ------------------- | :-------------------: | :-----: | :---: |
+| HTML games          |           ✓           |    ✓    |   ✓   |
+| Unity 6             |           ✓           |         |       |
+| Godot 4.6 and later |           ✓           |         |       |
+
+### Coding agents
+
+| Agent                                                             | Made by   | Tried so far                                                 |
+| ----------------------------------------------------------------- | --------- | ------------------------------------------------------------ |
+| [Claude Code](https://claude.com/product/claude-code)             | Anthropic | Chat, edits, commands and permissions, against a test server |
+| [Codex](https://github.com/openai/codex)                          | OpenAI    | The same                                                     |
+| [Antigravity](https://antigravity.google/product/antigravity-cli) | Google    | The same                                                     |
+| [Grok Build](https://x.ai/cli)                                    | xAI       | Starting it and choosing a model                             |
+
+You install the agent and sign in with your own account. All but Claude Code connect over the [Agent Client Protocol](https://agentclientprotocol.com).
+
+### Good to know
+
+- **Other devices:** reaching your tabs from another device works with a Mac. With Windows and Linux it was not tried yet.
+- **Phones and tablets:** the iOS and Android apps work in simulators. They were not tried on real devices and are not in a store yet.
+- **Missing yours?** More engines and more agents are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-agent).
+- **Next:** what comes and in which order is in the [design document](docs/design.md).
+
+## Try it
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), [Claude Code](https://code.claude.com/docs) and Chrome or Edge. The repository has a small game to play with:
 
 ```bash
-dotnet run --project src/GroveGames.Canopy.Desktop -- /path/to/project
+git clone https://github.com/grovegs/Canopy.git
+cd Canopy
+dotnet run --project src/GroveGames.Canopy.Desktop -- sandbox/HtmlGame
 ```
 
-`src/GroveGames.Canopy.Desktop/MacOS/bundle.sh` builds `Canopy.app` with Native AOT. The Release workflow builds the installers: a `.dmg` for macOS, a setup program for Windows, and a `.deb` and an archive for Linux.
+The game starts once you are signed in to Claude, which Canopy helps with. Then write in the chat, for example "make the fox jump higher". To use Canopy with your own Unity or Godot project, see the [installation guide](docs/install.md).
 
-## Repository
+## Contributing
 
-| Path                                    | What                                                |
-| --------------------------------------- | --------------------------------------------------- |
-| `docs/design.md`                        | Design document                                     |
-| `src/GroveGames.Canopy.Host`            | Agents and the game link, without any UI            |
-| `src/GroveGames.Canopy.Server`          | Lets other devices in                               |
-| `src/GroveGames.Canopy.App`             | The interface, shared by all apps                   |
-| `src/GroveGames.Canopy.Desktop`         | The desktop app                                     |
-| `src/GroveGames.Canopy.iOS`, `.Android` | The mobile apps, built on their own (design doc §8) |
-| `src/GroveGames.Canopy.Unity`           | Unity package `com.grovegames.canopy`               |
-| `spikes/`                               | Throwaway experiments and their results             |
-| `archive/`                              | The earlier phone PWA direction, for reference only |
+Bug reports, ideas, new engines, new agents and pull requests are welcome, also the ones you made with an agent. Start with the [contribution guide](CONTRIBUTING.md). Please report security problems [in private](SECURITY.md).
+
+## Thanks
+
+The interface is made with [Avalonia](https://avaloniaui.net), which lets one codebase run on five systems. Thank you to the people behind it, and to everyone whose work is listed in the [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-MIT © Grove Games
+Copyright © Grove Games. Canopy is open source under the [MIT license](LICENSE). The name and the logo are not part of it, see [trademarks](TRADEMARKS.md).
+
+<br />
+
+<div align="center">
+
+<a href="https://grove.gs"><img src="docs/images/grove-games.svg" width="48" alt="Grove Games" /></a>
+
+</div>
