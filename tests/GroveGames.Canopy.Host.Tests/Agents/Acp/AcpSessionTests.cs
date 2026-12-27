@@ -50,6 +50,13 @@ public sealed class AcpSessionTests : IDisposable
         return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
     }
 
+    // The shell may still be writing the next line, and Windows shares a file only with those who allow that.
+    private string[] ReadReceived()
+    {
+        using var reader = new StreamReader(new FileStream(_received, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd().TrimEnd('\n').Split('\n');
+    }
+
     private static string ReadRecording(string name)
     {
         return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Agents", "Acp", "Recordings", name));
@@ -99,7 +106,7 @@ public sealed class AcpSessionTests : IDisposable
         Assert.Equal(recording != "antigravity.jsonl", asked[^1].CanAlwaysAllow);
         Assert.Equal("Hello there.", GetText(second));
         Assert.False(second[^1].IsError);
-        Assert.Matches("\"id\":(0|\"1\"),\"result\":\\{\"outcome\":\\{\"outcome\":\"selected\",\"optionId\":\"(allow_once|proceed_once|allow)\"", File.ReadAllText(_received));
+        Assert.Matches("\"id\":(0|\"1\"),\"result\":\\{\"outcome\":\\{\"outcome\":\"selected\",\"optionId\":\"(allow_once|proceed_once|allow)\"", string.Join('\n', ReadReceived()));
     }
 
     [Fact]
@@ -111,7 +118,7 @@ public sealed class AcpSessionTests : IDisposable
         await session.SendAsync("hello", [$"{root}game/a b.png"], TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
 
-        var received = File.ReadAllLines(_received);
+        var received = ReadReceived();
         Assert.Contains("\"systemPrompt\":{\"mode\":\"append\",\"content\":[{\"type\":\"text\",\"text\":\"Run the game first.\"}]}", received[1]);
         Assert.EndsWith($"\"prompt\":[{{\"type\":\"text\",\"text\":\"hello\"}},{{\"type\":\"resource_link\",\"uri\":\"file:///{root.TrimStart('/')}game/a%20b.png\",\"name\":\"a b.png\"}}]}}}}", received[2]);
     }
@@ -126,7 +133,7 @@ public sealed class AcpSessionTests : IDisposable
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.PermissionRequested);
 
-        var received = File.ReadAllLines(_received);
+        var received = ReadReceived();
         Assert.DoesNotContain("systemPrompt", received[1]);
         Assert.EndsWith("\"prompt\":[{\"type\":\"text\",\"text\":\"/memory\"}]}}", received[2]);
         Assert.EndsWith("\"prompt\":[{\"type\":\"text\",\"text\":\"Run the game first.\"},{\"type\":\"text\",\"text\":\"hello\"}]}}", received[3]);
@@ -163,7 +170,7 @@ public sealed class AcpSessionTests : IDisposable
         var offer = await session.GetOfferAsync(TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal("grok-4.5", offer?.Options[0].Value);
-        Assert.EndsWith("\"method\":\"session/set_config_option\",\"params\":{\"sessionId\":\"11111111-2222-3333-4444-555555555555\",\"configId\":\"model\",\"value\":\"grok-4.5\"}}", File.ReadAllLines(_received)[^1]);
+        Assert.EndsWith("\"method\":\"session/set_config_option\",\"params\":{\"sessionId\":\"11111111-2222-3333-4444-555555555555\",\"configId\":\"model\",\"value\":\"grok-4.5\"}}", ReadReceived()[^1]);
     }
 
     // The agent does not wait until Canopy is ready to listen.
@@ -195,7 +202,7 @@ public sealed class AcpSessionTests : IDisposable
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
 
         await ReadUntilAsync(session, expected);
-        Assert.Contains("\"method\":\"session/load\"", File.ReadAllLines(_received)[1]);
+        Assert.Contains("\"method\":\"session/load\"", ReadReceived()[1]);
     }
 
     // The answers of Antigravity 1.6.2 for a conversation it does not have.
@@ -213,7 +220,7 @@ public sealed class AcpSessionTests : IDisposable
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
 
         await ReadUntilAsync(session, AgentEventKind.SessionLost);
-        var received = File.ReadAllLines(_received);
+        var received = ReadReceived();
         Assert.Contains("\"method\":\"session/resume\"", received[1]);
         Assert.Contains("\"method\":\"session/load\"", received[2]);
     }
@@ -230,7 +237,7 @@ public sealed class AcpSessionTests : IDisposable
         await session.InterruptAsync(TestContext.Current.CancellationToken);
         await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
 
-        var received = File.ReadAllText(_received);
+        var received = string.Join('\n', ReadReceived());
         Assert.Contains("\"id\":0,\"result\":{\"outcome\":{\"outcome\":\"cancelled\"}}", received);
     }
 

@@ -14,7 +14,7 @@ on:
           - minor
           - patch
       environment:
-        description: Development only builds installers to download from the run. Production, from main only, also creates the tag and the GitHub release.
+        description: Development releases a -dev version as a GitHub pre-release, to test. Production, from main only, releases the plain version for everyone.
         required: true
         default: Development
         type: choice
@@ -54,7 +54,7 @@ jobs:
         id: generate-changelog
         uses: grovegs/actions/.github/actions/generate-changelog@v1.14.1
         with:
-          include-prereleases: false
+          include-prereleases: ${{ inputs.environment == 'Development' }}
 
       - name: 🆙 Bump Version
         id: bump-version
@@ -81,7 +81,6 @@ jobs:
   publish:
     name: Publish to GitHub
     needs: [prepare, installers]
-    if: inputs.environment == 'Production'
     runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
     permissions:
       contents: write
@@ -107,7 +106,18 @@ jobs:
         with:
           version: ${{ needs.prepare.outputs.version }}
 
+      # A pre-release never becomes the latest release, so nobody gets it without looking for it.
+      - name: 🧪 Publish Pre-release to GitHub
+        if: inputs.environment == 'Development'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CHANGELOG: ${{ needs.prepare.outputs.changelog }}
+        run: gh release create "v${VERSION}" installers/* --prerelease --verify-tag --title "Canopy v${VERSION}" --notes "${CHANGELOG}"
+
       - name: 🚀 Publish to GitHub
+        if: inputs.environment == 'Production'
         uses: grovegs/actions/.github/actions/publish-github@v1.14.1
         with:
           title: Canopy v${{ needs.prepare.outputs.version }}

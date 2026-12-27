@@ -7,7 +7,7 @@
 **Say what you want, play it, decide.**<br />
 Your game on the left, your coding agent on the right, and the engine out of sight.
 
-[Install](docs/install.md) · [Contribute](CONTRIBUTING.md) · [Design](docs/design.md) · [Security](SECURITY.md)
+[Install](docs/install.md) · [Contribute](CONTRIBUTING.md) · [Design](docs/design.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
 [![Checks](https://github.com/grovegs/Canopy/actions/workflows/checks.yml/badge.svg)](https://github.com/grovegs/Canopy/actions/workflows/checks.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)

@@ -1,0 +1,22 @@
+# Privacy
+
+This is about the Canopy apps for desktop, phone and tablet, made by Grove Games.
+
+**Canopy collects nothing.** We run no server for it. It has no account, no analytics, no ads and no crash reports, and it does not look for updates. We never see your games, your chats or your devices.
+
+## What stays on your devices
+
+Canopy keeps its data in the `.canopy` folder in your home folder, readable by you only: open tabs, chats, files you attached, logs of your games and engines, and the devices you allowed. The mobile app keeps only the computers you added and its own key.
+
+To remove it, delete the app and that folder. Look into `.canopy/worktrees` and `recovered` first. They can hold work on your games that is nowhere else.
+
+## What leaves your devices
+
+- **To your agent.** Canopy hands your messages, attached files and answers to the agent you installed. The agent sends them, and what it reads in your project, to its maker, under your account and that maker's privacy policy. Canopy does not see your password or keys.
+- **Between your own devices.** When you turn on access from other devices, your tabs, chats and the picture of the game go from one to the other. The connection is encrypted and goes directly over your network, not through us.
+
+Engines, browsers and the games you make can send data of their own. That is between you and their makers.
+
+## Questions
+
+Write to [hello@grove.gs](mailto:hello@grove.gs). When this text changes, its [history](https://github.com/grovegs/Canopy/commits/main/PRIVACY.md) shows how.
