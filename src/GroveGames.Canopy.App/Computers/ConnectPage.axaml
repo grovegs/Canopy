@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.App.Computers.ConnectPage">
+  <StackPanel Width="440" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <TextBlock Text="Connect to another computer" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="In Canopy on the other computer, open the menu in front of the tabs, choose “Allow access” and copy a link. Then paste it here." />
+    <TextBox x:Name="LinkBox" PlaceholderText="canopy://pair?…" />
+    <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button x:Name="ConnectButton" Classes="accent" Content="Connect" />
+      <Button x:Name="CancelButton" Content="Cancel" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

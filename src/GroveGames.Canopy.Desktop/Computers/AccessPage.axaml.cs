@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using GroveGames.Canopy.App;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 

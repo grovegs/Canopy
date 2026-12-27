@@ -15,15 +15,11 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GroveGames.Canopy.Host\GroveGames.Canopy.Host.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <ProjectReference Include="..\GroveGames.Canopy.App\GroveGames.Canopy.App.csproj" />
+    <ProjectReference Include="..\GroveGames.Canopy.Server\GroveGames.Canopy.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

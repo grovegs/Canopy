@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using Avalonia.Controls;
+using GroveGames.Canopy.App;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 

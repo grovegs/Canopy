@@ -30,7 +30,7 @@ jobs:
     uses: grovegs/workflows/.github/workflows/package-tests.yml@v2.2.1
     with:
       runs-on: self-hosted
-      dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
+      dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Server.Tests", "tests/GroveGames.Canopy.App.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
       global-json-file: global.json
 
   installers:

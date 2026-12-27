@@ -6,11 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="GroveGames.Canopy.Host.Tests" />
+    <InternalsVisibleTo Include="GroveGames.Canopy.Server" />
+    <InternalsVisibleTo Include="GroveGames.Canopy.Server.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Engines/Godot/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Godot.instructions.md" />
