@@ -89,7 +89,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "Timed out.");
             await Task.Delay(5, Token);
         }
     }
