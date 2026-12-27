@@ -44,7 +44,7 @@ public sealed class AcpAgentInfo
         "M12.2,4.2 A5.6,5.6 0 1 0 13.4,6.6 M5.6,10.4 L14.2,1.8",
         "grok",
         ["agent", "stdio"],
-        "npm install -g @xai-official/grok",
+        OperatingSystem.IsWindows() ? "irm https://x.ai/cli/unified/install.ps1 | iex" : "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
         new AgentSignInMethod("grok.com", "Sign in with Grok"),
         string.Empty,
         "always-approve");

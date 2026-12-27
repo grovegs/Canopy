@@ -372,6 +372,8 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - In plan mode the agent asks through `ExitPlanMode`, whose input has the plan. After a yes the CLI reports the mode it returns to. A resumed conversation keeps plan mode, so leaving it takes `--permission-mode manual`.
 - The user's own permission settings apply. Canopy never skips permissions, and offers to accept edits without asking only when that is what the user's settings already say.
 
+Canopy suggests the makers' own installers for Claude, Antigravity and Grok. They need no Node.js, while npm 12 skips the scripts that the packages of Claude and Grok run. They put the agent into `~/.local/bin`, which is not always in the `PATH`, so Canopy looks there first. Codex needs `codex-acp`, which comes from npm only.
+
 An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
 
 **Terms:** Anthropic lets an end user sign in to the unmodified CLI with their own account, but does not let third-party products offer claude.ai login without approval. Its pages do not say which one an app like Canopy is, so this needs an answer before Canopy is given to others (Q9).

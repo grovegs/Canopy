@@ -36,7 +36,7 @@ public sealed class AcpAgent : IAgent
     public async Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
     {
         _path = await LoginShell.GetPathAsync(cancellationToken).ConfigureAwait(false);
-        _command = _configuredCommand ?? LoginShell.Find(_info.Command, _path);
+        _command = _configuredCommand ?? LoginShell.Find(_info.Command, LoginShell.AddUserFolder(_path));
         return _command is not null;
     }
 

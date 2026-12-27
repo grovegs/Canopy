@@ -49,6 +49,16 @@ public static class LoginShell
         return null;
     }
 
+    // The installers of the agents put them there, and not all of them add the folder to the PATH.
+    // It comes first, so a new installation wins over a broken one from npm.
+    public static string AddUserFolder(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return Path.Combine(home, ".local", "bin") + Path.PathSeparator + path;
+    }
+
     internal static string? ReadPath(string output)
     {
         var start = output.IndexOf(Marker, StringComparison.Ordinal);
