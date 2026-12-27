@@ -11,6 +11,9 @@ namespace GroveGames.Canopy.Host.Engines.Godot;
 // One run of the game, without a window. It ends by itself when Canopy is gone.
 internal sealed partial class GodotProcess : IAsyncDisposable
 {
+    // Godot 4.8 says this on every import, whatever is in the project.
+    private const string ImportNoise = "ERROR: Parameter \"singleton\" is null.";
+
     private const int MaxErrors = 6;
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_aliveInterval = TimeSpan.FromSeconds(1);
@@ -238,7 +241,7 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } text)
         {
             var line = ColorPattern().Replace(text, string.Empty);
-            isError = IsError(line, isError);
+            isError = line != ImportNoise && IsError(line, isError);
 
             if (isError)
             {
