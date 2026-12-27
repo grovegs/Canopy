@@ -69,7 +69,8 @@ internal static class RemoteStream
 
     private static SslStream Create(WebSocket socket)
     {
-        return new SslStream(WebSocketStream.Create(socket, WebSocketMessageType.Binary, s_closeTimeout));
+        var stream = WebSocketStream.Create(socket, WebSocketMessageType.Binary, s_closeTimeout);
+        return stream.CanRead && stream.CanWrite ? new SslStream(stream) : throw new IOException("The connection is closed.");
     }
 
     private static RemoteConnection CreateConnection(SslStream stream)
