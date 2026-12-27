@@ -53,6 +53,7 @@ public sealed partial class ChatPane : UserControl
         Header.Text = workspace.Info.Name;
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
+        Input.PropertyChanged += OnInputChanged;
         AddFileButton.Click += OnAddFileClick;
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragOverHandler(this, OnDragOver);
@@ -102,30 +103,31 @@ public sealed partial class ChatPane : UserControl
 
         // A button that took the focus would close the keyboard and move away from under the finger.
         AddFileButton.Focusable = _options.Focusable = SendButton.Focusable = StopButton.Focusable = false;
-        Input.TextChanged += (_, _) => ShowMessageBox();
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
     }
 
-    // One line until the user writes, so that more of the conversation is in sight.
+    // Only one button matters at a time: stop while the agent works, and send as soon as there is something to send.
     private void ShowMessageBox()
     {
+        var hasText = !string.IsNullOrWhiteSpace(Input.Text);
+        var hasMessage = hasText || Files.IsVisible;
+        SendButton.Classes.Set("accent", hasMessage);
+        SendButton.IsVisible = hasMessage || !_workspace.State.IsWorking;
+        Grid.SetColumn(StopButton, SendButton.IsVisible ? 2 : 3);
+
         if (!_isTouch)
         {
             return;
         }
 
-        var hasText = !string.IsNullOrWhiteSpace(Input.Text);
-        var hasMessage = hasText || Files.IsVisible;
+        // One line until the user writes, so that more of the conversation is in sight.
         var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
         Grid.SetRow(Input, isOpen ? 0 : 1);
         Grid.SetColumn(Input, isOpen ? 0 : 1);
         Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
         OptionsHost.IsVisible = isOpen;
-        SendButton.Classes.Set("accent", hasMessage);
-        SendButton.IsVisible = hasMessage || !_workspace.State.IsWorking;
-        Grid.SetColumn(StopButton, SendButton.IsVisible ? 2 : 3);
     }
 
     private void ShowState()
@@ -578,6 +580,14 @@ public sealed partial class ChatPane : UserControl
         {
             e.Handled = true;
             await SendAsync();
+        }
+    }
+
+    private void OnInputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBox.TextProperty)
+        {
+            ShowMessageBox();
         }
     }
 

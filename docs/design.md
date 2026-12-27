@@ -70,6 +70,8 @@ Text marked **(proposed)** is a suggestion that has not been decided or tested.
 
 **Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges.
 
+**Quiet until needed.** A tab shows its close button when it is selected or pointed at. Send turns green when there is something to send, and while the agent works an empty message box shows only Stop. Lines of the chat stay at a readable width on a wide screen.
+
 **Other computers.** Another notebook, a tablet or a phone can use this Canopy. The connection is to the whole computer, never to one tab. A picker in front of the tabs chooses the computer, and the window then shows all of its tabs:
 
 ```

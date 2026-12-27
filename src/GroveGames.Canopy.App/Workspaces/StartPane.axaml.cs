@@ -51,8 +51,9 @@ public sealed partial class StartPane : UserControl
         {
             var path = new TextBlock { Text = project.Directory, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
             path.Classes.Add("secondary");
-            var button = CreateButton(new StackPanel { Children = { new TextBlock { Text = project.Name }, path } }, () => ProjectChosen?.Invoke(project));
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            var button = CreateButton(new StackPanel { Spacing = 2, Children = { new TextBlock { Text = project.Name }, path } }, () => ProjectChosen?.Invoke(project));
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Classes.Add("row");
             RecentList.Children.Add(button);
         }
     }

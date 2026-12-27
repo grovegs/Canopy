@@ -27,7 +27,7 @@
       <Decorator x:Name="MenuHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
     </Border>
     <Border x:Name="ConfirmPanel" Grid.RowSpan="2" Background="#B0000000" IsVisible="False">
-      <Border Width="380" Padding="24" CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}">
+      <Border Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
@@ -39,7 +39,7 @@
       </Border>
     </Border>
     <Border x:Name="AllowPanel" Grid.RowSpan="2" Background="#B0000000" IsVisible="False">
-      <Border Width="380" Padding="24" CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}">
+      <Border Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock x:Name="AllowText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="AllowDetails" Classes="secondary" TextWrapping="Wrap" />

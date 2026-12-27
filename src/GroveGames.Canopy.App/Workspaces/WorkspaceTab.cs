@@ -37,7 +37,7 @@ internal sealed class WorkspaceTab : Border
         _title = new TextBlock { Background = Brushes.Transparent, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         _editor = new TextBox { Width = 200, MinHeight = 0, Padding = new Thickness(6, 2), IsVisible = false };
         var close = new Button { Content = "✕", FontSize = 10, Padding = new Thickness(6, 3) };
-        close.Classes.Add("quiet");
+        close.Classes.AddRange(["quiet", "close"]);
         close.Click += (_, _) => CloseRequested?.Invoke(this);
         Classes.Add("tab");
         Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _icon, _title, _editor, _dot, close } };
@@ -127,13 +127,14 @@ internal sealed class WorkspaceTab : Border
         }
     }
 
-    // Orange asks for an answer, gray only says that work goes on.
+    // Orange asks for an answer, green only says that work goes on.
     private void ShowActivity()
     {
         var state = _view.Workspace.State;
         _title.Text = state.Title;
         _dot.IsVisible = state.NeedsAnswer || state.IsWorking;
         _dot.Classes.Set("attention", state.NeedsAnswer);
+        _dot.Classes.Set("working", !state.NeedsAnswer);
     }
 
     private void ShowDetails()

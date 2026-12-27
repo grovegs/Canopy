@@ -19,7 +19,9 @@
         </Border>
       </Panel>
     </Border>
-    <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" MinWidth="4" Background="{StaticResource DividerBrush}" />
+    <Border Grid.Column="1" Width="1" Background="{StaticResource DividerBrush}" IsVisible="{Binding #Splitter.IsVisible}" />
+    <!-- Wider than the line it moves, so that it is easy to grab. -->
+    <GridSplitter x:Name="Splitter" Grid.Column="1" Width="9" MinWidth="9" Margin="-4,0" ZIndex="1" Background="Transparent" />
     <Border x:Name="ChatHost" Grid.Column="2" Background="{StaticResource SurfaceBrush}" />
   </Grid>
 </UserControl>
