@@ -57,7 +57,7 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 
 - **Agents:** Claude Code comes first. Codex, Gemini and Grok connect over the [Agent Client Protocol](https://agentclientprotocol.com). All of them were tried against test servers so far, and Grok the least.
 - **Phones and tablets:** the iOS and Android apps work in simulators. They were not tried on real devices and are not in a store yet.
-- **Missing yours?** More engines and more AIs are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-ai).
+- **Missing yours?** More engines and more agents are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-agent).
 - **Next:** what comes and in which order is in the [design document](docs/design.md).
 
 ## Try it
@@ -74,7 +74,7 @@ The game starts once you are signed in to Claude, which Canopy helps with. Then 
 
 ## Contributing
 
-Bug reports, ideas, new engines, new AIs and pull requests are welcome, also the ones you made with an agent. Start with the [contribution guide](CONTRIBUTING.md). Please report security problems [in private](SECURITY.md).
+Bug reports, ideas, new engines, new agents and pull requests are welcome, also the ones you made with an agent. Start with the [contribution guide](CONTRIBUTING.md). Please report security problems [in private](SECURITY.md).
 
 ## Thanks
 

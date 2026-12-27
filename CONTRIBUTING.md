@@ -7,7 +7,7 @@ Thank you for helping. This page says what fits Canopy, how to build it, and wha
 - **Report a bug.** [Open an issue](https://github.com/grovegs/Canopy/issues/new/choose) with the steps that lead to it. A bug we can repeat is a bug we can fix.
 - **Try what we could not.** Real phones, two real computers, Windows, Linux, bigger games. Tell us what happened, also when it simply worked.
 - **Fix something small.** Bugs, unclear texts and wrong documentation can go straight into a pull request.
-- **Bring your engine or your AI.** We want Canopy to work with more of both. See [Add an engine or an AI](#add-an-engine-or-an-ai).
+- **Bring your engine or your agent.** We want Canopy to work with more of both. See [Add an engine or an agent](#add-an-engine-or-an-agent).
 - **Suggest a feature.** Open an issue first and wait for an answer before you write the code. It would be a pity to turn down finished work.
 
 Security problems never go into an issue. See [SECURITY.md](SECURITY.md).
@@ -64,9 +64,9 @@ Some parts need more:
 | `tests/`, `sandbox/`                    | Tests, and small apps to try things with               |
 | `spikes/`, `archive/`                   | Old experiments. Read them, do not build on them       |
 
-## Add an engine or an AI
+## Add an engine or an agent
 
-Unreal, GameMaker, Defold, your own engine, another AI: all are welcome. Open an issue first, so that we can help and nobody does the same work twice. You do not need to finish it alone. A working start on one system is useful too.
+Unreal, GameMaker, Defold, your own engine, another coding agent: all are welcome. Open an issue first, so that we can help and nobody does the same work twice. You do not need to finish it alone. A working start on one system is useful too.
 
 **An engine** goes into `src/GroveGames.Canopy.Host/Engines/<Name>` and implements `IEngine`. Nothing outside that folder knows its name, except the line in `CanopyApplication` that adds it. It has to
 
@@ -77,7 +77,7 @@ Unreal, GameMaker, Defold, your own engine, another AI: all are welcome. Open an
 
 `Html` is the easiest one to read first, because it needs no engine. `Godot` shows a game that sends its picture over a socket, `Unity` one that shares it on the graphics card.
 
-**An AI** has to be a command-line agent that people install and sign in to themselves, and that asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
+**An agent** is a command-line tool such as Claude Code or Codex, not a model such as Claude Opus or GPT. People install it and sign in to it themselves, and it asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
 
 ## Write the change
 
