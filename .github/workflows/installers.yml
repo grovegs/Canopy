@@ -12,6 +12,22 @@ on:
         required: false
         default: 1
         type: number
+      sign:
+        description: Sign the macOS installer and have Apple notarize it
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      apple-certificate:
+        required: false
+      apple-certificate-password:
+        required: false
+      apple-api-key:
+        required: false
+      apple-api-key-id:
+        required: false
+      apple-api-issuer-id:
+        required: false
 
 permissions:
   contents: read
@@ -32,10 +48,23 @@ jobs:
           global-json-file: global.json
 
       - name: 📦 Build Installer
+        if: ${{ !inputs.sign }}
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
         run: src/GroveGames.Canopy.Desktop/MacOS/dmg.sh installers
+
+      - name: 🔏 Build Signed Installer
+        if: inputs.sign
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          CERTIFICATE: ${{ secrets.apple-certificate }}
+          CERTIFICATE_PASSWORD: ${{ secrets.apple-certificate-password }}
+          API_KEY: ${{ secrets.apple-api-key }}
+          API_KEY_ID: ${{ secrets.apple-api-key-id }}
+          API_ISSUER_ID: ${{ secrets.apple-api-issuer-id }}
+        run: src/GroveGames.Canopy.Desktop/MacOS/signed-dmg.sh installers
 
       - name: 🔎 Check Installer
         shell: bash
@@ -51,6 +80,22 @@ jobs:
           test "$(plutil -extract CFBundleShortVersionString raw "${volume}/Canopy.app/Contents/Info.plist")" = "${VERSION%%-*}"
           test "$(readlink "${volume}/Applications")" = /Applications
           test "$(ls "${volume}/Canopy.app/Contents/Resources/Licenses" | wc -l)" -eq 5
+
+      - name: 🔎 Check Signature
+        if: inputs.sign
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          dmg="installers/Canopy-${VERSION}-macos-arm64.dmg"
+          xcrun stapler validate "${dmg}"
+          spctl --assess --verbose=2 --type open --context context:primary-signature "${dmg}"
+          volume="$(mktemp -d)"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "${volume}" "${dmg}"
+          trap 'hdiutil detach -quiet "${volume}"' EXIT
+          spctl --assess --verbose=2 --type execute "${volume}/Canopy.app"
 
       - name: 📤 Upload Installer
         uses: actions/upload-artifact@v7
