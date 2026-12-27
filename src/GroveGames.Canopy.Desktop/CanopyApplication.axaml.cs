@@ -11,6 +11,7 @@ using GroveGames.Canopy.Host.Engines.Unity;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop;
 

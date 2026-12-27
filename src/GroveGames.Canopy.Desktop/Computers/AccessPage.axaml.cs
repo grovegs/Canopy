@@ -3,16 +3,19 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using GroveGames.Canopy.App;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
 // Lets other devices use this computer, and takes that back.
 public sealed partial class AccessPage : UserControl
 {
-    private const string LinkHint = "It works once, for 5 minutes. Both computers must be on the same network.";
+    private const string LinkHint = "It works once, for 5 minutes. Both devices must be on the same network.";
 
     private readonly RemoteAccess _access;
+    private readonly QrCodeView _code;
     private bool _isShowing;
 
     public event Action? Closed;
@@ -24,15 +27,19 @@ public sealed partial class AccessPage : UserControl
         _access = access;
         InitializeComponent();
         TitleText.Text = $"Allow access to {ThisComputer.LabelInText}";
-        BodyText.Text = "Use this Canopy from another computer. Whoever connects can do everything your agents can do here, so allow only devices that are yours.";
+        BodyText.Text = "Use this Canopy from another computer, a phone or a tablet. Whoever connects can do everything your agents can do here, so allow only devices that are yours.";
         AccessSwitch.IsCheckedChanged += OnSwitched;
+        CodeButton.Click += OnCodeClick;
         CopyButton.Click += OnCopyClick;
+        _code = new QrCodeView();
+        CodePanel.Child = _code;
         DoneButton.Click += (_, _) => Closed?.Invoke();
     }
 
     public void Open()
     {
         LinkText.Text = LinkHint;
+        CodePanel.IsVisible = false;
         ProblemText.IsVisible = false;
         Refresh();
     }
@@ -92,8 +99,21 @@ public sealed partial class AccessPage : UserControl
         }
 
         AccessSwitch.IsEnabled = true;
+        CodePanel.IsVisible = false;
         LinkText.Text = LinkHint;
         Refresh();
+    }
+
+    private void OnCodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (!_access.IsOn)
+        {
+            return;
+        }
+
+        _code.Show(_access.CreateLink().ToString());
+        CodePanel.IsVisible = true;
+        LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
     }
 
     private async void OnCopyClick(object? sender, RoutedEventArgs e)
@@ -103,6 +123,8 @@ public sealed partial class AccessPage : UserControl
             return;
         }
 
+        // Only the newest link works.
+        CodePanel.IsVisible = false;
         await clipboard.SetTextAsync(_access.CreateLink().ToString());
         LinkText.Text = $"Copied. On the other computer, choose “Connect to another computer” and paste it. {LinkHint}";
     }

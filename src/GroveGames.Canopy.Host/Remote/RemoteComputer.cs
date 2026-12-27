@@ -15,6 +15,8 @@ public sealed class RemoteComputer : IAsyncDisposable
     private readonly RemoteWorkspaces _workspaces;
     private volatile RemotePeer _peer;
     private volatile RemoteComputerStatus _status;
+    private volatile RemoteConnection? _connection;
+    private volatile TaskCompletionSource _retry;
     private Task _task;
     private bool _disposed;
 
@@ -40,6 +42,7 @@ public sealed class RemoteComputer : IAsyncDisposable
         _disposeSource = new CancellationTokenSource();
         _workspaces = new RemoteWorkspaces(context);
         _status = RemoteComputerStatus.Connecting;
+        _retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _task = Task.CompletedTask;
     }
 
@@ -54,6 +57,13 @@ public sealed class RemoteComputer : IAsyncDisposable
         await _disposeSource.CancelAsync().ConfigureAwait(false);
         await _task.ConfigureAwait(false);
         _disposeSource.Dispose();
+    }
+
+    // For a phone that was asleep. Its connection may be dead without a sign, and waiting for the next attempt would take long.
+    public void Reconnect()
+    {
+        _retry.TrySetResult();
+        _ = _connection?.DisposeAsync().AsTask();
     }
 
     // Right after pairing there is a connection already.
@@ -83,7 +93,7 @@ public sealed class RemoteComputer : IAsyncDisposable
                     if (result.Connection is null)
                     {
                         SetStatus(RemoteComputerStatus.Offline);
-                        await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
+                        await WaitAsync(delay, cancellationToken).ConfigureAwait(false);
                         delay = delay * 2 < s_maxDelay ? delay * 2 : s_maxDelay;
                         continue;
                     }
@@ -94,7 +104,9 @@ public sealed class RemoteComputer : IAsyncDisposable
 
                 delay = s_firstDelay;
                 SetStatus(RemoteComputerStatus.Connected);
+                _connection = connection;
                 await _workspaces.RunAsync(connection, cancellationToken).ConfigureAwait(false);
+                _connection = null;
                 cancellationToken.ThrowIfCancellationRequested();
                 connection = null;
                 SetStatus(RemoteComputerStatus.Connecting);
@@ -104,6 +116,16 @@ public sealed class RemoteComputer : IAsyncDisposable
         {
             // Canopy is closing, or the user removed the computer.
         }
+    }
+
+    private async Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _retry = retry;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await Task.WhenAny(Task.Delay(delay, _timeProvider, stop.Token), retry.Task).ConfigureAwait(false);
+        await stop.CancelAsync().ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private void Remember(string name, ImmutableArray<string> addresses)

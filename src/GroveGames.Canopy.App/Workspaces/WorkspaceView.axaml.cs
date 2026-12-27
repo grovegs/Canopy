@@ -1,0 +1,182 @@
+﻿using Avalonia.Controls;
+using Avalonia.Input;
+using GroveGames.Canopy.App.Chats;
+using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Workspaces;
+
+namespace GroveGames.Canopy.App.Workspaces;
+
+// Shows one tab: its game on the left and its chat on the right.
+public sealed partial class WorkspaceView : UserControl
+{
+    private const double MinGameWidth = 240;
+    private const double MinChatWidth = 320;
+    private const string RenameIcon = "M2.5,13.5 L3.3,10.3 L11,2.5 L13.5,5 L5.7,12.7 Z M9.5,4 L12,6.5";
+    private const string SizeIcon = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
+    private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
+
+    private readonly IWorkspace _workspace;
+    private readonly IWorkspaces _workspaces;
+    private readonly ChatMenu _menu;
+    private readonly GameSizeMenu _sizes;
+    private readonly PaneLayout _layout;
+    private readonly IGameView? _game;
+    private WorkspaceNotice? _notice;
+
+    public IWorkspace Workspace => _workspace;
+
+    public event Action? RenameRequested;
+    public event Action? CloseRequested;
+
+    internal WorkspaceView(IWorkspace workspace, IWorkspaces workspaces, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        _workspace = workspace;
+        _layout = layout;
+        InitializeComponent();
+        var chat = new ChatPane(workspace);
+        _workspaces = workspaces;
+        _menu = chat.Menu;
+        _sizes = new GameSizeMenu();
+        AddToMenu();
+        ChatHost.Child = chat;
+
+        if (openLocalGame?.Invoke(workspace) is { } local)
+        {
+            _game = AddGame(local);
+        }
+        else if (workspace.OpenGame() is { } stream)
+        {
+            _game = AddGame(new StreamGameView(stream));
+        }
+
+        Splitter.DragCompleted += OnBorderDragged;
+        layout.ModeChanged += ShowMode;
+        workspace.StateChanged += ShowState;
+        ShowState();
+    }
+
+    public void Show()
+    {
+        IsVisible = true;
+        _workspace.Start();
+        ShowMode();
+    }
+
+    public void Hide()
+    {
+        IsVisible = false;
+        _game?.SetPaused(true);
+    }
+
+    private void AddToMenu()
+    {
+        _menu.Add(new ChatMenuItem(RenameIcon, "Rename", () => RenameRequested?.Invoke()));
+
+        if (_workspace.Info.EngineName.Length > 0)
+        {
+            _sizes.SizeChosen += ChooseSize;
+            _sizes.AddChosen += AddSize;
+            _sizes.RemoveChosen += RemoveSize;
+            _menu.Add(new ChatMenuItem(SizeIcon, "Game size", ShowSizes, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
+        }
+
+        _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));
+    }
+
+    private void ShowSizes()
+    {
+        _sizes.Show(_workspaces.Sizes, _workspace.State.Size);
+        _menu.ShowPage("Game size", _sizes);
+    }
+
+    private void ChooseSize(GameSize size)
+    {
+        _menu.Close();
+        _workspace.Resize(size);
+    }
+
+    private void AddSize(GameSize size)
+    {
+        _workspaces.AddSize(size);
+        ChooseSize(size);
+    }
+
+    private void RemoveSize(GameSize size)
+    {
+        _menu.Close();
+        _workspaces.RemoveSize(size);
+    }
+
+    // Nobody sees the game behind a chat that fills the screen, so it sends no frames.
+    private void ShowMode()
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        var (hasGame, hasChat) = (_layout.Mode != PaneMode.Chat, _layout.Mode != PaneMode.Game);
+        var hasBoth = hasGame && hasChat;
+        GameArea.IsVisible = hasGame;
+        Splitter.IsVisible = hasBoth;
+        ChatHost.IsVisible = hasChat;
+        SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
+        SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
+        _game?.SetPaused(!hasGame);
+    }
+
+    private void SetColumn(int index, double share, double minWidth)
+    {
+        Layout.ColumnDefinitions[index].Width = new GridLength(share, GridUnitType.Star);
+        Layout.ColumnDefinitions[index].MinWidth = minWidth;
+    }
+
+    private void OnBorderDragged(object? sender, VectorEventArgs e)
+    {
+        var game = Layout.ColumnDefinitions[0].ActualWidth;
+        _layout.SetGameShare(game / (game + Layout.ColumnDefinitions[2].ActualWidth));
+    }
+
+    private IGameView AddGame(IGameView game)
+    {
+        game.RunningChanged += ShowPanel;
+        GameHost.Children.Add((Control)game);
+        return game;
+    }
+
+    private void ShowState()
+    {
+        ShowPanel();
+        var notice = _workspace.State.Engine;
+
+        if (notice == _notice)
+        {
+            return;
+        }
+
+        _notice = notice;
+        StatusText.Text = notice.Text;
+        StatusDetails.Text = notice.Details;
+        StatusDetails.IsVisible = notice.Details.Length > 0;
+        StatusActions.Children.Clear();
+
+        foreach (var action in notice.Actions)
+        {
+            var button = new Button { Content = action.Label };
+            button.Classes.Set("accent", action.IsPrimary);
+            button.Click += (_, _) => _workspace.Run(action.Id);
+            StatusActions.Children.Add(button);
+        }
+    }
+
+    // A question covers the running game, which stands still until it is answered.
+    private void ShowPanel()
+    {
+        StatusPanel.IsVisible = _workspace.State.IsAsking || _game is not { IsRunning: true };
+    }
+}

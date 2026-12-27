@@ -1,0 +1,234 @@
+﻿using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.Host.Workspaces;
+
+namespace GroveGames.Canopy.App.Workspaces;
+
+// The tabs of one computer. The window puts the strip into its title bar.
+internal sealed class WorkspacesPane : Panel
+{
+    private readonly IWorkspaces _workspaces;
+    private readonly PaneLayout _layout;
+    private readonly Func<IWorkspace, IGameView?>? _openLocalGame;
+    private readonly StartPane _start;
+    private readonly StackPanel _strip;
+    private readonly List<WorkspaceTab> _tabs;
+    private WorkspaceTab? _selected;
+    private ulong? _awaited;
+    private bool _isShown;
+
+    public Control Strip => _strip;
+    public IWorkspace? Selected => _selected?.View.Workspace;
+
+    public event Action? SelectionChanged;
+    public event Action? StateChanged;
+
+    // The text, the details, the label of the button and what it does.
+    public event Action<string, string, string, Action>? ConfirmRequested;
+
+    // Another computer has a name. Its folders cannot be chosen from here.
+    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null)
+    {
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(computerName);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        _workspaces = workspaces;
+        _layout = layout;
+        _openLocalGame = openLocalGame;
+        _start = new StartPane(computerName);
+        _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        _tabs = [];
+        IsVisible = false;
+        Children.Add(_start);
+        _start.ProjectChosen += Open;
+        _start.CopyRequested += OpenCopy;
+        _start.SwitchRequested += id => Select(Find(id));
+        workspaces.Changed += ShowTabs;
+        ShowTabs();
+    }
+
+    // Covered tabs keep running. The user comes back to them.
+    public void Show(bool isShown)
+    {
+        if (_isShown == isShown)
+        {
+            return;
+        }
+
+        _isShown = isShown;
+        IsVisible = isShown;
+        Select(_selected);
+    }
+
+    public void Select(IWorkspace? workspace)
+    {
+        Select(workspace is null ? null : Find(workspace.Info.Id));
+    }
+
+    public bool HandleShortcut(Key key)
+    {
+        if (key == Key.T)
+        {
+            Select((WorkspaceTab?)null);
+        }
+        else if (key == Key.W && _selected is not null)
+        {
+            AskToClose(_selected);
+        }
+        else if (key is >= Key.D1 and <= Key.D9 && key - Key.D1 < _tabs.Count)
+        {
+            Select(_tabs[key - Key.D1]);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    // No tab means the page for a new one.
+    private void Select(WorkspaceTab? selected)
+    {
+        _selected = selected;
+
+        foreach (var tab in _tabs)
+        {
+            tab.SetSelected(tab == selected);
+
+            if (tab != selected || !_isShown)
+            {
+                tab.View.Hide();
+            }
+        }
+
+        _start.IsVisible = selected is null;
+
+        if (selected is null)
+        {
+            _start.ShowProjects(_workspaces.Recent);
+        }
+        else if (_isShown)
+        {
+            selected.View.Show();
+        }
+
+        SelectionChanged?.Invoke();
+    }
+
+    private WorkspaceTab? Find(ulong id)
+    {
+        return _tabs.Find(tab => tab.View.Workspace.Info.Id == id);
+    }
+
+    private void ShowTabs()
+    {
+        var index = _selected is null ? 0 : _tabs.IndexOf(_selected);
+
+        foreach (var tab in _tabs.ToArray())
+        {
+            if (!_workspaces.All.Contains(tab.View.Workspace))
+            {
+                _tabs.Remove(tab);
+                _strip.Children.Remove(tab);
+                Children.Remove(tab.View);
+                tab.View.Hide();
+            }
+        }
+
+        foreach (var workspace in _workspaces.All)
+        {
+            if (!_tabs.Exists(tab => tab.View.Workspace == workspace))
+            {
+                Add(workspace);
+            }
+        }
+
+        if (_awaited is { } awaited && Find(awaited) is { } opened)
+        {
+            _awaited = null;
+            Select(opened);
+        }
+        else if (_selected is not null && !_tabs.Contains(_selected))
+        {
+            Select(_tabs.Count > 0 ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
+        }
+        else if (_selected is null && _start.IsShowingProjects)
+        {
+            _start.ShowProjects(_workspaces.Recent);
+        }
+    }
+
+    private void Add(IWorkspace workspace)
+    {
+        var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces, _layout, _openLocalGame) { IsVisible = false });
+        tab.Selected += Select;
+        tab.CloseRequested += AskToClose;
+        workspace.StateChanged += () => StateChanged?.Invoke();
+        _tabs.Add(tab);
+        _strip.Children.Add(tab);
+        Children.Add(tab.View);
+    }
+
+    private async void Open(RecentProject project)
+    {
+        var result = await _workspaces.OpenAsync(project.Directory);
+
+        if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
+        {
+            _start.ShowAlreadyOpen(project, result.Id);
+            return;
+        }
+
+        ShowOpened(result, $"{project.Name} did not open", "Its folder is gone, or the connection is lost.");
+    }
+
+    private async void OpenCopy(RecentProject project)
+    {
+        _start.ShowProgress($"Copying {project.Name}…");
+        ShowOpened(await _workspaces.OpenCopyAsync(project.Directory), "Canopy could not make a copy", "This needs a git repository with at least one commit.");
+    }
+
+    private void ShowOpened(WorkspaceOpenResult result, string failure, string reason)
+    {
+        if (result.Status == WorkspaceOpenStatus.Failed)
+        {
+            _start.ShowMessage(failure, reason);
+        }
+        else if (Find(result.Id) is { } tab)
+        {
+            Select(tab);
+        }
+        else
+        {
+            _awaited = result.Id;
+        }
+    }
+
+    private void AskToClose(WorkspaceTab tab)
+    {
+        var workspace = tab.View.Workspace;
+        var state = workspace.State;
+
+        if (!state.IsStarted)
+        {
+            Close(workspace);
+            return;
+        }
+
+        var details = workspace.Info.EngineName.Length > 0 ? $"{workspace.Info.EngineName} closes with it. The conversation is kept." : "The conversation is kept.";
+        ConfirmRequested?.Invoke($"Close {state.Title}?", state.IsWorking ? $"The agent is still working and will stop. {details}" : details, "Close", () => Close(workspace));
+    }
+
+    // The tab itself shows why it stays open.
+    private async void Close(IWorkspace workspace)
+    {
+        if (!await _workspaces.CloseAsync(workspace))
+        {
+            Select(workspace);
+        }
+    }
+}

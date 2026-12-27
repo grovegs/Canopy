@@ -4,14 +4,19 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using GroveGames.Canopy.App;
+using GroveGames.Canopy.App.Computers;
+using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
-using GroveGames.Canopy.Desktop.Workspaces;
+using GroveGames.Canopy.Desktop.Games;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
+using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop;
 
@@ -46,7 +51,7 @@ public sealed partial class MainWindow : Window
         _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
         _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
-        _here = new WorkspacesPane(_workspaces, string.Empty, _layout);
+        _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame);
         _panes = [];
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
         _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), timeProvider);
@@ -360,6 +365,12 @@ public sealed partial class MainWindow : Window
             _allowing = null;
             return isAllowed;
         });
+    }
+
+    // A Unity game on this Mac is shown without a copy.
+    private static IGameView? OpenLocalGame(IWorkspace workspace)
+    {
+        return OperatingSystem.IsMacOS() && workspace is LocalWorkspace { Link: { } link } local && local.OpenLinkPlayer() is { } player ? new GameView(link, player) : null;
     }
 
     private void OnMenuPanelPressed(object? sender, PointerPressedEventArgs e)

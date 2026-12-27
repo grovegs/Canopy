@@ -8,8 +8,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
+using GroveGames.Canopy.App;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
-using GroveGames.Canopy.Desktop.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
@@ -239,7 +240,7 @@ public sealed class MainWindowTests
         ChooseInMenu(window, $"Allow access to {ThisComputer.LabelInText}…");
         window.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
         await WaitForAsync(() => IsShown(window, "It works once"));
-        Click(window, "Copy link for a new device");
+        Click(window, "Copy link for a computer");
         await WaitForAsync(() => IsShown(window, "Copied."));
         return await window.Clipboard!.TryGetTextAsync() ?? string.Empty;
     }

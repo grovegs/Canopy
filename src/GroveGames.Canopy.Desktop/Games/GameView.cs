@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
+using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Desktop.Games;

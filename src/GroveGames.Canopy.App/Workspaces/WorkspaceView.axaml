@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.App.Workspaces.WorkspaceView">
+  <Grid x:Name="Layout">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="3*" MinWidth="240" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="2*" MinWidth="320" />
+    </Grid.ColumnDefinitions>
+    <Border x:Name="GameArea" Background="{StaticResource SurfaceBrush}">
+      <Panel>
+        <Panel x:Name="GameHost" />
+        <Border x:Name="StatusPanel" Background="{StaticResource SurfaceBrush}">
+          <StackPanel MaxWidth="420" Margin="16" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="StatusText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
+            <SelectableTextBlock x:Name="StatusDetails" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
+            <WrapPanel x:Name="StatusActions" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </Panel>
+    </Border>
+    <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" MinWidth="4" Background="{StaticResource DividerBrush}" />
+    <Border x:Name="ChatHost" Grid.Column="2" Background="{StaticResource SurfaceBrush}" />
+  </Grid>
+</UserControl>
