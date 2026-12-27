@@ -6,7 +6,7 @@ Control the Editor with these commands:
 - Run the game: `unity command editor.playmode start --project-path "PROJECT"`
 - Stop the game: `unity command editor.playmode stop --project-path "PROJECT"`
 - See if the Editor is ready: `unity status`
-- Read its log: `LOG`
+- See what the game wrote and its errors, compile errors too: `LOG`. It starts over when you compile or run the game. Read it after both.
 - List everything else it can do: `unity command --project-path "PROJECT"`
 
 Rules:

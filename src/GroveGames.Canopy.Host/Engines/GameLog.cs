@@ -1,17 +1,23 @@
-﻿using System.Text;
+﻿using System.Runtime.InteropServices;
+using System.Text;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines;
 
-// What the game writes, for the agent. A game that never stops writing is cut off.
+// What the game writes, for the agent, who pays for every line. A line that repeats, often once per frame, is written three times.
+// After the limit only errors go on.
 internal sealed class GameLog : IDisposable
 {
-    private const int MaxLines = 2000;
+    private const int MaxLines = 500;
+    private const int MaxErrors = 100;
+    private const int MaxRepeats = 3;
 
     private readonly string _path;
     private readonly Lock _lock;
+    private readonly Dictionary<string, int> _counts;
     private StreamWriter? _writer;
     private int _lines;
+    private bool _isKept;
 
     public GameLog(string path)
     {
@@ -19,6 +25,7 @@ internal sealed class GameLog : IDisposable
 
         _path = path;
         _lock = new Lock();
+        _counts = [];
     }
 
     public void Restart()
@@ -27,7 +34,9 @@ internal sealed class GameLog : IDisposable
         {
             _writer?.Dispose();
             _writer = new StreamWriter(PrivateFiles.Open(_path, FileMode.Create), Encoding.UTF8) { AutoFlush = true };
+            _counts.Clear();
             _lines = 0;
+            _isKept = false;
         }
     }
 
@@ -40,12 +49,30 @@ internal sealed class GameLog : IDisposable
     {
         lock (_lock)
         {
-            if (_writer is null || _lines > MaxLines)
+            if (_writer is null || _lines >= MaxLines + MaxErrors)
             {
                 return;
             }
 
-            _writer.WriteLine(++_lines > MaxLines ? "The rest is left out." : line);
+            // An indented line belongs to the one before it.
+            var isDetail = line.Length == 0 || char.IsWhiteSpace(line[0]);
+
+            if (!isDetail)
+            {
+                _isKept = (_lines < MaxLines || IsError(line)) && Count(line) <= MaxRepeats;
+            }
+
+            if (!_isKept)
+            {
+                return;
+            }
+
+            _writer.WriteLine(!isDetail && _counts[line] == MaxRepeats ? $"{line} (repeats)" : line);
+
+            if (++_lines == MaxLines)
+            {
+                _writer.WriteLine("From here on only errors.");
+            }
         }
     }
 
@@ -56,5 +83,16 @@ internal sealed class GameLog : IDisposable
             _writer?.Dispose();
             _writer = null;
         }
+    }
+
+    private static bool IsError(string line)
+    {
+        return line.Contains("error", StringComparison.OrdinalIgnoreCase) || line.Contains("exception", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private int Count(string line)
+    {
+        ref var count = ref CollectionsMarshal.GetValueRefOrAddDefault(_counts, line, out _);
+        return count = Math.Min(count + 1, MaxRepeats + 1);
     }
 }

@@ -203,6 +203,16 @@ An engine cannot open a folder twice, and two agents would overwrite each other.
 
 In `~/.canopy`, readable by the user only: `tabs.json` (open tabs and recent projects), `sizes.json` (the sizes to choose from and the one each project has), `layout.json` (the border between game and chat), `agents/<agent>.json` (what is chosen about the agent of a project), `files` (what other devices sent for the agent), `worktrees/`, and `projects/<key>/` with the socket, the conversation, earlier ones in `chats/`, the engine log and recovered scenes. The key is the first 16 hex digits of the SHA-256 of the project's real path. An engine package computes the same key to find its own tab.
 
+### What the agent reads
+
+The agent finds out what the game does by reading a file, and pays for every line of it. So Canopy keeps that file short, the same way for every engine:
+
+- It holds only what the game writes and its errors, and starts over with every run. For Unity, the package writes `console.log`, with compile errors and the first lines of a stack.
+- A line that repeats is written three times. A game that fails in every frame would otherwise write it 60 times a second.
+- After 500 lines only errors go on, up to 100 more.
+
+The log of the Unity Editor stays in `engine.log`, which the agent is not told about. In one run with 700 log lines it had 543 KB, and `console.log` 8 KB. It also has the user's **Unity access token** in it, which has no place in a conversation.
+
 ### 5.1 Running Unity out of sight
 
 Only on macOS for now: the picture reaches Canopy through an IOSurface, and hiding the Editor is done with macOS. Elsewhere the tab says so. A picture sent as JPEGs, as Godot does, would work everywhere (Q14).
@@ -321,6 +331,7 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
 - A signed-out session answers with `error: authentication_failed`, which leads back to the sign-in screen.
 - `AskUserQuestion` is turned off, so the agent asks in plain text.
+- `ListAgents`, `ReportFindings`, `ScheduleWakeup` and `Workflow` are turned off too. Canopy has nothing that shows or starts them, and their descriptions were 3,800 of the 12,650 tokens that Claude Code 2.1.358 sends before the first word (estimated from the size of the request to a mock API). A name that a version does not know is ignored.
 - An `initialize` control request answers with the models, their effort levels, the commands and the permission mode of the user's settings, without a message to the model. Canopy lists only the built-in commands that make sense in a chat, but others work when typed. `--resume` accepts another `--model` and `--effort`.
 - `@"/path/with spaces.png"` in a message makes the CLI read the file right away, images too. A path alone outside the project makes it ask for permission first.
 - In plan mode the agent asks through `ExitPlanMode`, whose input has the plan. After a yes the CLI reports the mode it returns to. A resumed conversation keeps plan mode, so leaving it takes `--permission-mode manual`.
