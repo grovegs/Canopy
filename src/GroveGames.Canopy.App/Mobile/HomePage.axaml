@@ -1,17 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.App.Mobile.HomePage">
-  <Grid RowDefinitions="*,Auto" MaxWidth="560" Margin="16,8">
+  <Grid RowDefinitions="*,Auto" MaxWidth="560" Margin="8,8,8,12">
     <ScrollViewer>
-      <StackPanel Spacing="12" Margin="0,0,0,12">
-        <TextBlock Text="Canopy" FontSize="28" FontWeight="SemiBold" />
-        <StackPanel x:Name="Computers" Spacing="20" />
+      <StackPanel Spacing="20" Margin="0,16,0,12">
+        <TextBlock Text="Canopy" FontSize="32" FontWeight="Bold" Margin="12,0" />
+        <StackPanel x:Name="Computers" Spacing="28" />
       </StackPanel>
     </ScrollViewer>
-    <StackPanel x:Name="Intro" Spacing="8" Margin="0,0,0,24" VerticalAlignment="Bottom">
-      <TextBlock Text="Your games run on your computer. See them, play them and talk to your agent from here." FontSize="18" TextWrapping="Wrap" />
+    <StackPanel x:Name="Intro" Spacing="8" Margin="12,0,12,24" VerticalAlignment="Bottom">
+      <TextBlock Text="Your games run on your computer. See them, play them and talk to your agent from here." FontSize="20" TextWrapping="Wrap" />
       <TextBlock Classes="secondary" TextWrapping="Wrap" Text="In Canopy on your computer, open the menu in front of the tabs, choose “Allow access” and copy a link." />
     </StackPanel>
-    <Button x:Name="ConnectButton" Grid.Row="1" Classes="wide" />
+    <Button x:Name="ConnectButton" Grid.Row="1" Classes="wide" Margin="8,0" />
   </Grid>
 </UserControl>

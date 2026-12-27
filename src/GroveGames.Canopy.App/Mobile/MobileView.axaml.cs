@@ -46,7 +46,7 @@ public sealed partial class MobileView : UserControl
 
         _computers = computers;
         _timeProvider = timeProvider;
-        _layout = new PaneLayout(dataDirectory);
+        _layout = new PaneLayout(dataDirectory, isTouch: true);
         _home = new HomePage();
         _connectPage = new ConnectPage(computers) { IsVisible = false };
         _connectPage.UseThumbReach();
@@ -63,7 +63,7 @@ public sealed partial class MobileView : UserControl
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
         _home.ConnectChosen += () => ShowConnect(string.Empty);
-        _home.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => Remove(computer));
+        _home.RemoveChosen += computer => Confirm(computer.Name, "Its tabs keep running there. To use it from here again you need a new link.", "Remove this computer", () => Remove(computer));
         _connectPage.Closed += GoHome;
         _connectPage.Connected += _ => GoHome();
         _computerPage.RemoveRequested += Remove;

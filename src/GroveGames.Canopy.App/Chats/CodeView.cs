@@ -64,7 +64,9 @@ internal sealed class CodeView : Border
 
     private static SelectableTextBlock CreatePart()
     {
-        return new SelectableTextBlock { FontFamily = CodeFont, FontSize = 12 };
+        var text = new SelectableTextBlock { FontFamily = CodeFont };
+        text.Classes.Add("code");
+        return text;
     }
 
     // Where a full part ends. Zero when there is not enough text for one and a line after it.

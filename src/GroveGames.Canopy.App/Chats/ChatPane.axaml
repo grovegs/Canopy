@@ -5,7 +5,10 @@
     <Grid ColumnDefinitions="*,Auto" Margin="20,12,12,8">
       <DockPanel HorizontalAlignment="Left">
         <Path x:Name="AgentIcon" Width="16" Height="16" Margin="0,0,8,0" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
-        <TextBlock x:Name="Header" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="Header" Classes="secondary" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="HeaderDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="False" />
+        </StackPanel>
       </DockPanel>
       <Decorator x:Name="MenuHost" Grid.Column="1" />
     </Grid>
@@ -36,7 +39,7 @@
           </WrapPanel>
         </StackPanel>
       </Border>
-      <Border Grid.Row="3" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">
+      <Border x:Name="MessageBox" Grid.Row="3" Classes="card" Margin="12,0,12,12" Padding="8" CornerRadius="18">
         <StackPanel>
           <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
           <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto" Margin="8,0,0,4" IsVisible="False">
@@ -46,16 +49,16 @@
           </Grid>
           <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
           <Decorator x:Name="SuggestionsHost" />
-          <TextBox x:Name="Input" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Describe a change to your game" />
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
-            <Button x:Name="AddFileButton" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
+          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBox x:Name="Input" Grid.ColumnSpan="4" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" PlaceholderText="Describe a change to your game" />
+            <Button x:Name="AddFileButton" Grid.Row="1" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
               <Path Data="M7,1 V13 M1,7 H13" />
             </Button>
-            <Decorator x:Name="OptionsHost" Grid.Column="1" HorizontalAlignment="Left" />
-            <Button x:Name="StopButton" Grid.Column="2" Classes="round" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
+            <Decorator x:Name="OptionsHost" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" />
+            <Button x:Name="StopButton" Grid.Row="1" Grid.Column="2" Classes="round" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
               <Rectangle Width="11" Height="11" RadiusX="2.5" RadiusY="2.5" Fill="{Binding $parent[Button].Foreground}" />
             </Button>
-            <Button x:Name="SendButton" Grid.Column="3" Classes="round accent" AutomationProperties.Name="Send" ToolTip.Tip="Send">
+            <Button x:Name="SendButton" Grid.Row="1" Grid.Column="3" Classes="round accent" AutomationProperties.Name="Send" ToolTip.Tip="Send">
               <Path Data="M6,13 V1 M1,6 L6,1 L11,6" />
             </Button>
           </Grid>

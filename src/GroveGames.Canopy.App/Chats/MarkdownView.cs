@@ -70,15 +70,9 @@ internal sealed class MarkdownView : StackPanel
             return code;
         }
 
-        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
+        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap };
+        text.Classes.Add(block.Kind == MarkdownBlockKind.Heading ? "heading" : "paragraph");
         AddInlines(text.Inlines!, block.Text);
-
-        if (block.Kind == MarkdownBlockKind.Heading)
-        {
-            text.FontWeight = FontWeight.SemiBold;
-            text.FontSize = 16;
-        }
-
         return text;
     }
 
@@ -116,7 +110,7 @@ internal sealed class MarkdownView : StackPanel
             if (marker == "`")
             {
                 run.FontFamily = CodeView.CodeFont;
-                run.FontSize = 12.5;
+                run.Classes.Add("code");
             }
             else
             {

@@ -38,7 +38,7 @@ public sealed partial class WorkspaceView : UserControl
         _workspace = workspace;
         _layout = layout;
         InitializeComponent();
-        var chat = new ChatPane(workspace);
+        var chat = new ChatPane(workspace, layout.IsTouch);
         _workspaces = workspaces;
         _menu = chat.Menu;
         _sizes = new GameSizeMenu();

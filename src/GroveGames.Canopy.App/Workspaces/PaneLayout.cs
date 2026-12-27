@@ -8,6 +8,7 @@ internal sealed class PaneLayout
     private const double DefaultGameShare = 0.6;
 
     private readonly string _path;
+    private readonly bool _isTouch;
     private double _gameShare;
     private PaneMode _mode;
 
@@ -15,13 +16,17 @@ internal sealed class PaneLayout
     public double GameShare => _gameShare;
     public PaneMode Mode => _mode;
 
+    // A finger needs more room than a pointer, and the keyboard takes half of the screen.
+    public bool IsTouch => _isTouch;
+
     public event Action? ModeChanged;
 
-    public PaneLayout(string dataDirectory)
+    public PaneLayout(string dataDirectory, bool isTouch = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
 
         _path = Path.Combine(dataDirectory, "layout.json");
+        _isTouch = isTouch;
         _gameShare = Load();
     }
 

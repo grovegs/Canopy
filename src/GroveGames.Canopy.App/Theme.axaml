@@ -75,6 +75,20 @@
   <Style Selector="SelectableTextBlock.notice">
     <Setter Property="Foreground" Value="{StaticResource NoticeBrush}" />
   </Style>
+  <Style Selector="SelectableTextBlock.paragraph">
+    <Setter Property="LineHeight" Value="21" />
+  </Style>
+  <Style Selector="SelectableTextBlock.heading">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LineHeight" Value="21" />
+  </Style>
+  <Style Selector="SelectableTextBlock.code">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Run.code">
+    <Setter Property="FontSize" Value="12.5" />
+  </Style>
   <Style Selector="Button">
     <Setter Property="CornerRadius" Value="8" />
   </Style>
@@ -84,6 +98,15 @@
   <Style Selector="Button.quiet">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Ellipse.working">
+    <Setter Property="Fill" Value="#2FBF6B" />
+  </Style>
+  <Style Selector="Ellipse.attention">
+    <Setter Property="Fill" Value="{StaticResource NoticeBrush}" />
+  </Style>
+  <Style Selector="Ellipse.offline">
+    <Setter Property="Fill" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="TextBlock.attention">
     <Setter Property="Foreground" Value="{StaticResource NoticeBrush}" />

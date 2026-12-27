@@ -391,6 +391,8 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 
 - The first page lists the computers with their tabs. A tab then fills the screen.
 - Everything the user taps often is at the bottom, where the thumb is: **Tabs**, **Game** and **Chat** in a bar, the message box, permission requests, and the buttons of the connect page. Questions come up as a sheet from the bottom.
+- Text is larger than on a computer, and lists are plain rows instead of boxes. A row says what the tab does now, and a dot at its end is green while the agent works and orange when it needs an answer.
+- The message box is one line until the user writes, then a second line has the options of the agent. Opening a tab does not open the keyboard.
 - A phone shows the game or the chat. A dot marks the other one when it needs an answer. From 640 × 480 points on, a tablet or an open foldable shows both, like a computer.
 - The bar makes room for the keyboard. Return starts a new line, and sending closes the keyboard so that the reply is visible.
 - The camera of the phone opens the QR code of the computer. That fills in the connect page, and the user still taps Connect.

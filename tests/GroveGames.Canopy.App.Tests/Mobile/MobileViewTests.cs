@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -128,6 +129,27 @@ public sealed class MobileViewTests
     }
 
     [Fact]
+    public Task MessageBox_WhileWriting_TakesASecondLine()
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input");
+            var send = window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "SendButton");
+            Assert.False(input.IsFocused);
+            Assert.Equal(Grid.GetRow(send), Grid.GetRow(input));
+
+            input.Text = "jump higher";
+            await WaitForAsync(() => Grid.GetRow(input) < Grid.GetRow(send));
+            Assert.Contains("accent", send.Classes);
+
+            input.Text = string.Empty;
+            await WaitForAsync(() => Grid.GetRow(input) == Grid.GetRow(send));
+            Assert.DoesNotContain("accent", send.Classes);
+        });
+    }
+
+    [Fact]
     public Task Leave_NewWindowInsteadOfReturn_ShowsTheTabAgain()
     {
         return RunAsync((window, view, _, _) =>
@@ -165,10 +187,10 @@ public sealed class MobileViewTests
     {
         return RunAsync(async (window, _, _, _) =>
         {
-            Click(window, "✕");
+            Click(window.GetLogicalDescendants().OfType<Button>().Single(static button => AutomationProperties.GetName(button) == "More about Studio Mac"));
             Assert.NotNull(FindTab(window));
 
-            Click(window, "Remove");
+            Click(window, "Remove this computer");
 
             await WaitForAsync(() => FindTab(window) is null);
             Assert.NotNull(Find(window, "Connect to your computer"));

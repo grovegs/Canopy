@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -28,6 +29,8 @@ public sealed partial class ChatPane : UserControl
     private readonly IWorkspace _workspace;
     private readonly SuggestionList _suggestions;
     private readonly ChatMenu _menu;
+    private readonly AgentOptionsButton _options;
+    private readonly bool _isTouch;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private string _agentIcon;
@@ -37,11 +40,12 @@ public sealed partial class ChatPane : UserControl
 
     internal ChatMenu Menu => _menu;
 
-    public ChatPane(IWorkspace workspace)
+    public ChatPane(IWorkspace workspace, bool isTouch = false)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
         _workspace = workspace;
+        _isTouch = isTouch;
         _agentIcon = string.Empty;
         _firstNew = NothingNew;
         InitializeComponent();
@@ -55,7 +59,8 @@ public sealed partial class ChatPane : UserControl
         DragDrop.AddDropHandler(this, OnDrop);
         _suggestions = new SuggestionList(workspace, Input);
         SuggestionsHost.Child = _suggestions;
-        OptionsHost.Child = new AgentOptionsButton(workspace);
+        _options = new AgentOptionsButton(workspace);
+        OptionsHost.Child = _options;
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
         TakeBackButton.Click += OnTakeBackClick;
@@ -68,6 +73,12 @@ public sealed partial class ChatPane : UserControl
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);
+
+        if (isTouch)
+        {
+            UseTouch();
+        }
+
         workspace.StateChanged += ShowState;
         workspace.MessagesChanged += OnMessagesChanged;
         ShowMessages(0);
@@ -81,6 +92,42 @@ public sealed partial class ChatPane : UserControl
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
+    private void UseTouch()
+    {
+        Header.Classes.Remove("secondary");
+        Header.FontWeight = FontWeight.SemiBold;
+        MessageBox.CornerRadius = new CornerRadius(28);
+        _menu.Classes.Remove("quiet");
+        _menu.Classes.Add("round");
+
+        // A button that took the focus would close the keyboard and move away from under the finger.
+        AddFileButton.Focusable = _options.Focusable = SendButton.Focusable = StopButton.Focusable = false;
+        Input.TextChanged += (_, _) => ShowMessageBox();
+        Input.GotFocus += (_, _) => ShowMessageBox();
+        Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
+        _options.Flyout!.Closed += (_, _) => ShowMessageBox();
+    }
+
+    // One line until the user writes, so that more of the conversation is in sight.
+    private void ShowMessageBox()
+    {
+        if (!_isTouch)
+        {
+            return;
+        }
+
+        var hasText = !string.IsNullOrWhiteSpace(Input.Text);
+        var hasMessage = hasText || Files.IsVisible;
+        var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
+        Grid.SetRow(Input, isOpen ? 0 : 1);
+        Grid.SetColumn(Input, isOpen ? 0 : 1);
+        Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
+        OptionsHost.IsVisible = isOpen;
+        SendButton.Classes.Set("accent", hasMessage);
+        SendButton.IsVisible = hasMessage || !_workspace.State.IsWorking;
+        Grid.SetColumn(StopButton, SendButton.IsVisible ? 2 : 3);
+    }
+
     private void ShowState()
     {
         var state = _workspace.State;
@@ -91,6 +138,14 @@ public sealed partial class ChatPane : UserControl
         Activity.Text = state.Activity;
         Activity.IsVisible = state.IsWorking;
         StopButton.IsVisible = state.IsWorking;
+        ShowMessageBox();
+
+        if (_isTouch)
+        {
+            Header.Text = state.Title;
+            HeaderDetails.Text = _workspace.Info.Name;
+            HeaderDetails.IsVisible = state.Title != _workspace.Info.Name;
+        }
 
         if (!state.IsWorking)
         {
@@ -100,7 +155,8 @@ public sealed partial class ChatPane : UserControl
         WaitingRow.IsVisible = state.Waiting is not null;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
-        if (!wasShown && ChatView.IsVisible)
+        // The keyboard comes when the user wants to write.
+        if (!wasShown && ChatView.IsVisible && !_isTouch)
         {
             Input.Focus();
         }
@@ -428,6 +484,7 @@ public sealed partial class ChatPane : UserControl
         file.RemoveRequested += RemoveFile;
         Files.Children.Add(file);
         Files.IsVisible = true;
+        ShowMessageBox();
         return file;
     }
 
@@ -436,6 +493,7 @@ public sealed partial class ChatPane : UserControl
         file.Cancel();
         Files.Children.Remove(file);
         Files.IsVisible = Files.Children.Count > 0;
+        ShowMessageBox();
     }
 
     private bool AddFiles(IEnumerable<IStorageItem>? items)

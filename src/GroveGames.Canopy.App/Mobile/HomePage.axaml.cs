@@ -1,16 +1,22 @@
 ﻿using System.Collections.Immutable;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Mobile;
 
 // Every computer and what is open on it.
 public sealed partial class HomePage : UserControl
 {
+    private const string AddIcon = "M8,2 V14 M2,8 H14";
+    private const string MoreIcon = "M3,8 H3.01 M8,8 H8.01 M13,8 H13.01";
+
     // No workspace means a project that is not open yet.
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action<RemoteComputer>? RemoveChosen;
@@ -46,42 +52,79 @@ public sealed partial class HomePage : UserControl
         };
     }
 
-    private static Control CreateTab(IWorkspace workspace, Action action)
+    // Says what the user would want to know before opening the tab.
+    private static string Describe(IWorkspace workspace)
     {
-        var (info, state) = (workspace.Info, workspace.State);
-        var status = state.NeedsAnswer ? "Needs an answer" : state.IsWorking ? "Working…" : info.EngineName;
-        var icon = new Avalonia.Controls.Shapes.Path { Width = 18, Height = 18, Stretch = Stretch.Uniform, StrokeThickness = 1.3, StrokeJoin = PenLineJoin.Round, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        icon.Classes.Add("icon");
-
-        if (info.EngineIcon.Length > 0)
-        {
-            icon.Data = Geometry.Parse(info.EngineIcon);
-        }
-
-        var details = new TextBlock { Text = status.Length > 0 ? $"{info.Name}  ·  {status}" : info.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-        details.Classes.Add(state.NeedsAnswer ? "attention" : "secondary");
-        var text = new StackPanel { Spacing = 2, Children = { new TextBlock { Text = state.Title, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
-        return CreateRow(new DockPanel { Children = { icon, text } }, action);
+        var state = workspace.State;
+        var status = state.NeedsAnswer ? "Needs an answer" : !state.IsWorking ? string.Empty : state.Activity.Length > 0 ? state.Activity : "Working…";
+        var name = state.Title == workspace.Info.Name ? workspace.Info.EngineName : workspace.Info.Name;
+        return name.Length == 0 || status.Length == 0 ? name + status : $"{name}  ·  {status}";
     }
 
-    private static Button CreateRow(object content, Action action)
+    private static Button CreateTab(IWorkspace workspace, Action action)
     {
-        var button = new Button { Content = content, Padding = new Thickness(14, 12), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var state = workspace.State;
+        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = state.Title, FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis } } };
+
+        if (Describe(workspace) is { Length: > 0 } details)
+        {
+            var line = new TextBlock { Text = details, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            line.Classes.Add(state.NeedsAnswer ? "attention" : "secondary");
+            text.Children.Add(line);
+        }
+
+        var dot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(12, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = state.NeedsAnswer || state.IsWorking };
+        dot.Classes.Add(state.NeedsAnswer ? "attention" : "working");
+        return CreateRow(workspace.Info.EngineIcon, text, dot, action);
+    }
+
+    private static Button CreateRow(string icon, Control text, Control? end, Action action)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MinHeight = 28, Children = { text } };
+        Grid.SetColumn(text, 1);
+
+        if (icon.Length > 0)
+        {
+            var drawing = CreateDrawing(icon, 1.4);
+            drawing.Margin = new Thickness(0, 0, 14, 0);
+            row.Children.Add(drawing);
+        }
+
+        if (end is not null)
+        {
+            Grid.SetColumn(end, 2);
+            row.Children.Add(end);
+        }
+
+        var button = new Button { Content = row };
+        button.Classes.Add("row");
         button.Click += (_, _) => action();
         return button;
     }
 
+    private static Path CreateDrawing(string data, double thickness)
+    {
+        var drawing = new Path { Data = Geometry.Parse(data), Width = 20, Height = 20, Stretch = Stretch.Uniform, StrokeThickness = thickness, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
+        drawing.Classes.Add("icon");
+        return drawing;
+    }
+
     private StackPanel CreateComputer(RemoteComputer computer)
     {
-        var state = new TextBlock { Text = Describe(computer), Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
-        state.Classes.Add("secondary");
-        var remove = new Button { Content = "✕", FontSize = 12, Padding = new Thickness(12, 8) };
-        remove.Classes.Add("quiet");
-        remove.Click += (_, _) => RemoveChosen?.Invoke(computer);
-        Grid.SetColumn(state, 1);
-        Grid.SetColumn(remove, 2);
-        var name = new TextBlock { Text = computer.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var panel = new StackPanel { Spacing = 6, Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { name, state, remove } } } };
+        var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        dot.Classes.Add(computer.Status == RemoteComputerStatus.Connected ? "working" : "offline");
+        var status = Describe(computer);
+        var name = new TextBlock { Text = status.Length > 0 ? $"{computer.Name}  ·  {status}" : computer.Name, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        name.Classes.Add("secondary");
+        var drawing = CreateDrawing(MoreIcon, 2.6);
+        (drawing.Width, drawing.Height, drawing.Stretch) = (16, 16, Stretch.None);
+        var more = new Button { Content = drawing };
+        more.Classes.AddRange(["round", "quiet"]);
+        AutomationProperties.SetName(more, $"More about {computer.Name}");
+        more.Click += (_, _) => RemoveChosen?.Invoke(computer);
+        Grid.SetColumn(name, 1);
+        Grid.SetColumn(more, 2);
+        var panel = new StackPanel { Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0, 0, 4), Children = { dot, name, more } } } };
 
         if (!computer.Workspaces.IsLoaded)
         {
@@ -93,7 +136,9 @@ public sealed partial class HomePage : UserControl
             panel.Children.Add(CreateTab(workspace, () => Chosen?.Invoke(computer, workspace)));
         }
 
-        panel.Children.Add(CreateRow("Open a game…", () => Chosen?.Invoke(computer, null)));
+        var open = new TextBlock { Text = "Open a game", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
+        open.Classes.Add("secondary");
+        panel.Children.Add(CreateRow(AddIcon, open, null, () => Chosen?.Invoke(computer, null)));
         return panel;
     }
 }
