@@ -152,7 +152,7 @@ src/
 ├── GroveGames.Canopy.Android    net11.0-android   the app on Android
 └── GroveGames.Canopy.Unity      UPM package       frame sharing, input
 tests/                                             one test project for each of the first four
-sandbox/                                           UnityApplication for the package, DotnetBenchmark for speed
+sandbox/                                           UnityApplication for the package, HtmlGame for a game without an engine, DotnetBenchmark for speed
 spikes/, archive/                                  never referenced from src/
 ```
 
