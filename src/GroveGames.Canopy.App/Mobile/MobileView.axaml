@@ -53,52 +53,19 @@
       <Setter Property="Padding" Value="12" />
       <Setter Property="CornerRadius" Value="16" />
     </Style>
-    <Style Selector="Button.segment">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="0,6" />
-      <Setter Property="CornerRadius" Value="26" />
-    </Style>
-    <Style Selector="Button.segment.selected">
-      <Setter Property="Background" Value="{StaticResource ButtonBackground}" />
-      <Setter Property="Foreground" Value="White" />
-    </Style>
   </UserControl.Styles>
   <Panel>
-    <Grid x:Name="Screen" RowDefinitions="*,Auto">
-      <Panel x:Name="Pages" />
-      <Border x:Name="Bar" Grid.Row="1" Padding="12,0,12,4" IsVisible="False">
-        <UniformGrid Rows="1" MaxWidth="480">
-          <Button x:Name="TabsButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M2,3 H14 V6 H2 Z M2,10 H14 V13 H2 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Tabs" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Panel>
-          </Button>
-          <Button x:Name="GameButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M3,2 L14,8 L3,14 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Game" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-              <Ellipse x:Name="GameDot" Width="8" Height="8" Margin="18,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{StaticResource NoticeBrush}" IsVisible="False" />
-            </Panel>
-          </Button>
-          <Button x:Name="ChatButton" Classes="segment">
-            <Panel>
-              <StackPanel Spacing="3">
-                <Path Classes="icon" Width="20" Height="20" Stretch="Uniform" Data="M2,3 H14 V11 H7 L4,14 V11 H2 Z" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
-                <TextBlock Text="Chat" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-              <Ellipse x:Name="ChatDot" Width="8" Height="8" Margin="18,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{StaticResource NoticeBrush}" IsVisible="False" />
-            </Panel>
-          </Button>
-        </UniformGrid>
-      </Border>
+    <Grid x:Name="Screen" RowDefinitions="Auto,*">
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*" Margin="12,8" IsVisible="False">
+        <Button x:Name="BackButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back">
+          <Path Data="M7,1 L1,7 L7,13" />
+        </Button>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock x:Name="BarTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="BarDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Grid>
+      <Panel x:Name="Pages" Grid.Row="1" />
     </Grid>
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">

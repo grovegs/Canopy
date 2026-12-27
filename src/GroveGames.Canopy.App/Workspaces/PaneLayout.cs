@@ -21,6 +21,10 @@ internal sealed class PaneLayout
 
     public event Action? ModeChanged;
 
+    // Where there is no room for both, the chat leads to its game and back to the list.
+    public event Action? GameRequested;
+    public event Action? BackRequested;
+
     public PaneLayout(string dataDirectory, bool isTouch = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -48,6 +52,16 @@ internal sealed class PaneLayout
 
         _mode = mode;
         ModeChanged?.Invoke();
+    }
+
+    public void RequestGame()
+    {
+        GameRequested?.Invoke();
+    }
+
+    public void RequestBack()
+    {
+        BackRequested?.Invoke();
     }
 
     private double Load()

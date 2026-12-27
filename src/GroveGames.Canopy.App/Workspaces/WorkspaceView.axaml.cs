@@ -18,6 +18,7 @@ public sealed partial class WorkspaceView : UserControl
 
     private readonly IWorkspace _workspace;
     private readonly IWorkspaces _workspaces;
+    private readonly ChatPane _chat;
     private readonly ChatMenu _menu;
     private readonly GameSizeMenu _sizes;
     private readonly PaneLayout _layout;
@@ -39,6 +40,9 @@ public sealed partial class WorkspaceView : UserControl
         _layout = layout;
         InitializeComponent();
         var chat = new ChatPane(workspace, layout.IsTouch);
+        chat.GameRequested += layout.RequestGame;
+        chat.BackRequested += layout.RequestBack;
+        _chat = chat;
         _workspaces = workspaces;
         _menu = chat.Menu;
         _sizes = new GameSizeMenu();
@@ -125,6 +129,7 @@ public sealed partial class WorkspaceView : UserControl
         GameArea.IsVisible = hasGame;
         Splitter.IsVisible = hasBoth;
         ChatHost.IsVisible = hasChat;
+        _chat.ShowGameButton(!hasGame);
         SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
         SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
         _game?.SetPaused(!hasGame);

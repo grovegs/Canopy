@@ -17,6 +17,8 @@ public sealed partial class MobileView : UserControl
 {
     private const double MinWidthForBoth = 640;
     private const double MinHeightForBoth = 480;
+    private const double EdgeWidth = 28;
+    private const double SwipeLength = 80;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
 
     private readonly RemoteComputers _computers;
@@ -31,11 +33,13 @@ public sealed partial class MobileView : UserControl
     private Action? _confirmed;
     private TopLevel? _top;
     private long _leftAt;
-    private bool _isChatShown;
+    private Point? _swipeStart;
+    private bool _isGameShown;
     private bool _isConnecting;
     private bool _isAway;
     private bool _isTyping;
 
+    private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
     private bool HasRoomForBoth => Bounds.Width >= MinWidthForBoth && Bounds.Height >= MinHeightForBoth;
 
     public MobileView(RemoteComputers computers, string dataDirectory, TimeProvider timeProvider)
@@ -52,13 +56,12 @@ public sealed partial class MobileView : UserControl
         _connectPage.UseThumbReach();
         _computerPage = new ComputerPage { IsVisible = false };
         _panes = [];
-        _isChatShown = true;
         InitializeComponent();
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage]);
-        TabsButton.Click += (_, _) => GoBack();
-        GameButton.Click += (_, _) => ShowChat(false);
-        ChatButton.Click += (_, _) => ShowChat(true);
+        BackButton.Click += (_, _) => GoBack();
+        _layout.BackRequested += () => GoBack();
+        _layout.GameRequested += () => ShowGame(true);
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
@@ -70,6 +73,7 @@ public sealed partial class MobileView : UserControl
         computers.Changed += () => Dispatcher.UIThread.Post(Refresh);
         SizeChanged += OnSizeChanged;
         Pages.AddHandler(PointerPressedEvent, OnPagePressed, RoutingStrategies.Tunnel);
+        Pages.AddHandler(PointerReleasedEvent, OnPageReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         Refresh();
     }
 
@@ -116,6 +120,12 @@ public sealed partial class MobileView : UserControl
         if (_home.IsVisible)
         {
             return false;
+        }
+
+        if (IsOnGame)
+        {
+            ShowGame(false);
+            return true;
         }
 
         GoHome();
@@ -182,6 +192,7 @@ public sealed partial class MobileView : UserControl
     {
         _computer = computer;
         _workspace = workspace;
+        _isGameShown = false;
         _panes[computer].Select(workspace);
         Refresh();
     }
@@ -203,9 +214,9 @@ public sealed partial class MobileView : UserControl
         _connectPage.Open(link);
     }
 
-    private void ShowChat(bool isShown)
+    private void ShowGame(bool isShown)
     {
-        _isChatShown = isShown;
+        _isGameShown = isShown;
         Refresh();
     }
 
@@ -216,7 +227,7 @@ public sealed partial class MobileView : UserControl
         _connectPage.IsVisible = _isConnecting;
         _computerPage.IsVisible = _computer is not null && !isReady;
         _home.IsVisible = _computer is null && !_isConnecting;
-        _layout.SetMode(HasRoomForBoth ? PaneMode.Both : _isChatShown ? PaneMode.Chat : PaneMode.Game);
+        _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
 
         foreach (var (computer, pane) in _panes)
         {
@@ -236,15 +247,23 @@ public sealed partial class MobileView : UserControl
         ShowBar();
     }
 
-    // The keyboard needs the room of the bar. A dot shows that the side the user does not see asks something.
+    // A chat has its own way back. The game says which chat it belongs to and when that needs an answer.
     private void ShowBar()
     {
-        Bar.IsVisible = _computer is not null && !_isTyping;
-        GameButton.IsVisible = ChatButton.IsVisible = _workspace is not null && !HasRoomForBoth;
-        GameButton.Classes.Set("selected", !_isChatShown);
-        ChatButton.Classes.Set("selected", _isChatShown);
-        GameDot.IsVisible = _isChatShown && _workspace is { State.IsAsking: true };
-        ChatDot.IsVisible = !_isChatShown && _workspace is { State.Permission: not null };
+        var isOnGame = IsOnGame;
+        Bar.IsVisible = _computer is not null && (isOnGame || _workspace is null || !_computer.Workspaces.IsLoaded);
+
+        if (!Bar.IsVisible)
+        {
+            return;
+        }
+
+        var needsAnswer = isOnGame && _workspace!.State.Permission is not null;
+        BarTitle.Text = isOnGame ? _workspace!.State.Title : _computer!.Name;
+        BarDetails.Text = needsAnswer ? "The agent needs an answer" : isOnGame ? _workspace!.Info.Name : string.Empty;
+        BarDetails.IsVisible = BarDetails.Text.Length > 0 && BarDetails.Text != BarTitle.Text;
+        BarDetails.Classes.Set("attention", needsAnswer);
+        BarDetails.Classes.Set("secondary", !needsAnswer);
     }
 
     private void UpdatePanes()
@@ -291,7 +310,8 @@ public sealed partial class MobileView : UserControl
         }
 
         _workspace = pane.Selected;
-        ShowBar();
+        _isGameShown = false;
+        Refresh();
     }
 
     private void OnTabChanged()
@@ -352,9 +372,29 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
+    // iOS has no key that goes back, so a swipe from the left edge does. In the game that touch is for the game.
+    private void OnPageReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_swipeStart is not { } start)
+        {
+            return;
+        }
+
+        _swipeStart = null;
+        var moved = e.GetPosition(this) - start;
+
+        if (moved.X >= SwipeLength && Math.Abs(moved.Y) < moved.X / 2)
+        {
+            GoBack();
+        }
+    }
+
     // iOS has no key that closes the keyboard, so a tap on the conversation does.
     private void OnPagePressed(object? sender, PointerPressedEventArgs e)
     {
+        var position = e.GetPosition(this);
+        _swipeStart = position.X <= EdgeWidth && !IsOnGame ? position : null;
+
         if (_isTyping && e.Source is Visual pressed && pressed.FindAncestorOfType<TextBox>(includeSelf: true) is null && pressed.FindAncestorOfType<Button>(includeSelf: true) is null)
         {
             _top?.FocusManager?.Focus(null);

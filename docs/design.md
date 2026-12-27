@@ -392,11 +392,12 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 ### Layout
 
 - The first page lists the computers with their tabs. A tab then fills the screen.
-- Everything the user taps often is at the bottom, where the thumb is: **Tabs**, **Game** and **Chat** in a bar, the message box, permission requests, and the buttons of the connect page. Questions come up as a sheet from the bottom.
+- The way in is always the same: the list, a chat, the game of that chat. A tap on a row opens its chat. A line above the message box says whether the game runs or its engine asks something, and leads to it. The page of the game has the name of its chat on top, and says there when the agent needs an answer. Nothing else switches between chats and games, because it would not be clear whose game it shows.
+- A button at the top left leads one step back. So do the back key of Android and a swipe from the left edge, except in the game, where that touch belongs to the game.
+- What the user does often is at the bottom, where the thumb is: the message box, permission requests, and the buttons of the connect page. Questions come up as a sheet from the bottom.
 - Text is larger than on a computer, and lists are plain rows instead of boxes. A row says what the tab does now, and a dot at its end is green while the agent works and orange when it needs an answer.
-- The message box is one line until the user writes, then a second line has the options of the agent. Opening a tab does not open the keyboard.
-- A phone shows the game or the chat. A dot marks the other one when it needs an answer. From 640 × 480 points on, a tablet or an open foldable shows both, like a computer.
-- The bar makes room for the keyboard. Return starts a new line, and sending closes the keyboard so that the reply is visible.
+- The message box is one line until the user writes, then a second line has the options of the agent. Opening a chat does not open the keyboard. Return starts a new line, and sending closes the keyboard so that the reply is visible.
+- From 640 × 480 points on, a tablet or an open foldable shows game and chat together, like a computer.
 - The camera of the phone opens the QR code of the computer. That fills in the connect page, and the user still taps Connect.
 - When the app leaves the screen it stops asking for frames. After more than 10 seconds away it connects again, because the system may have cut the connection without telling.
 

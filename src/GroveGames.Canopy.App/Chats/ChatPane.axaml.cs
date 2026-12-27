@@ -37,8 +37,12 @@ public sealed partial class ChatPane : UserControl
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
+    private bool _isGameElsewhere;
 
     internal ChatMenu Menu => _menu;
+
+    public event Action? GameRequested;
+    public event Action? BackRequested;
 
     public ChatPane(IWorkspace workspace, bool isTouch = false)
     {
@@ -93,8 +97,29 @@ public sealed partial class ChatPane : UserControl
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
+    // The game has its own page when it does not fit next to the chat.
+    internal void ShowGameButton(bool isShown)
+    {
+        _isGameElsewhere = isShown && _workspace.Info.EngineName.Length > 0;
+        ShowGame();
+    }
+
+    private void ShowGame()
+    {
+        var state = _workspace.State;
+        GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
+        GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
+        GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
+        GameDot.Classes.Set("attention", state.IsAsking);
+        GameDot.Classes.Set("working", !state.IsAsking);
+    }
+
     private void UseTouch()
     {
+        LeaveButton.IsVisible = true;
+        LeaveButton.Click += (_, _) => BackRequested?.Invoke();
+        GameButton.Click += (_, _) => GameRequested?.Invoke();
+        HeaderRow.Margin = new Thickness(12, 8);
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.SemiBold;
         MessageBox.CornerRadius = new CornerRadius(28);
@@ -121,6 +146,8 @@ public sealed partial class ChatPane : UserControl
         {
             return;
         }
+
+        ShowGame();
 
         // One line until the user writes, so that more of the conversation is in sight.
         var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
@@ -183,6 +210,15 @@ public sealed partial class ChatPane : UserControl
     {
         ChatView.IsVisible = notice is null;
         StartView.IsVisible = notice is not null;
+
+        // The engine can ask something before there is an agent.
+        var gameHost = notice is null ? GameHost : StartGameHost;
+
+        if (gameHost.Child is null)
+        {
+            (notice is null ? StartGameHost : GameHost).Child = null;
+            gameHost.Child = GameButton;
+        }
 
         if (notice is null || notice == _notice)
         {

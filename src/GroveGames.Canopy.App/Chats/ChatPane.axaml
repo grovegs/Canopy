@@ -2,28 +2,43 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
-    <Grid ColumnDefinitions="*,Auto" Margin="20,12,12,8">
-      <DockPanel HorizontalAlignment="Left">
+    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto" Margin="20,12,12,8">
+      <Button x:Name="LeaveButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back to the list" IsVisible="False">
+        <Path Data="M7,1 L1,7 L7,13" />
+      </Button>
+      <DockPanel Grid.Column="1" HorizontalAlignment="Left">
         <Path x:Name="AgentIcon" Width="16" Height="16" Margin="0,0,8,0" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="Header" Classes="secondary" TextTrimming="CharacterEllipsis" />
           <TextBlock x:Name="HeaderDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="False" />
         </StackPanel>
       </DockPanel>
-      <Decorator x:Name="MenuHost" Grid.Column="1" />
+      <Decorator x:Name="MenuHost" Grid.Column="2" />
     </Grid>
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
       <SelectableTextBlock x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="StartActions" Spacing="8" Margin="0,8,0,0" />
+      <Decorator x:Name="StartGameHost" HorizontalAlignment="Center" />
     </StackPanel>
 
     <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto" IsVisible="False">
       <ScrollViewer x:Name="Scroller">
         <StackPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,16" Spacing="16" />
       </ScrollViewer>
-      <TextBlock x:Name="Activity" Grid.Row="1" Margin="20,0,20,8" Foreground="{StaticResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" IsVisible="False" />
+      <StackPanel Grid.Row="1">
+        <TextBlock x:Name="Activity" Classes="secondary" Margin="20,0,20,8" TextTrimming="CharacterEllipsis" IsVisible="False" />
+        <Decorator x:Name="GameHost">
+          <Button x:Name="GameButton" Classes="quiet" Margin="12,0,12,4" Padding="8,10" AutomationProperties.Name="Show the game" IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Ellipse x:Name="GameDot" Width="8" Height="8" VerticalAlignment="Center" />
+              <TextBlock x:Name="GameText" VerticalAlignment="Center" />
+              <Path Classes="icon" Data="M1,1 L6,6 L1,11" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Decorator>
+      </StackPanel>
       <Border x:Name="PermissionCard" Grid.Row="2" Classes="card" MaxWidth="776" Margin="12,0,12,8" IsVisible="False">
         <StackPanel Spacing="10">
           <TextBlock x:Name="PermissionTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
