@@ -67,6 +67,9 @@
       </Grid>
       <Panel x:Name="Pages" Grid.Row="1" />
     </Grid>
+    <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
+      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+    </Border>
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <StackPanel Margin="20" Spacing="12">

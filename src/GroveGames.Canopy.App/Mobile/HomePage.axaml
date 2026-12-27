@@ -3,15 +3,23 @@
              x:Class="GroveGames.Canopy.App.Mobile.HomePage">
   <Grid RowDefinitions="*,Auto" MaxWidth="560" Margin="8,8,8,12">
     <ScrollViewer>
-      <StackPanel Spacing="20" Margin="0,16,0,12">
-        <TextBlock Text="Canopy" FontSize="32" FontWeight="Bold" Margin="12,0" />
-        <StackPanel x:Name="Computers" Spacing="28" />
+      <StackPanel Margin="0,8,0,12">
+        <TextBlock x:Name="TitleText" Text="Canopy" FontSize="32" FontWeight="Bold" Margin="12,8" />
+        <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="12,8" CornerRadius="16" HorizontalAlignment="Left">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="ComputerText" FontSize="28" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+            <Path Grid.Column="1" Classes="icon" Data="M1,5 L5,1 L9,5 M1,11 L5,15 L9,11" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+            <Ellipse x:Name="WaitingDot" Grid.Column="2" Classes="attention" Width="10" Height="10" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+        <TextBlock x:Name="StatusText" Classes="secondary" Margin="12,0,12,8" />
+        <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>
     <StackPanel x:Name="Intro" Spacing="8" Margin="12,0,12,24" VerticalAlignment="Bottom">
       <TextBlock Text="Your games run on your computer. See them, play them and talk to your agent from here." FontSize="20" TextWrapping="Wrap" />
       <TextBlock Classes="secondary" TextWrapping="Wrap" Text="In Canopy on your computer, open the menu in front of the tabs, choose “Allow access” and copy a link." />
     </StackPanel>
-    <Button x:Name="ConnectButton" Grid.Row="1" Classes="wide" Margin="8,0" />
+    <Button x:Name="ConnectButton" Grid.Row="1" Classes="wide accent" Content="Connect to your computer" Margin="8,0" />
   </Grid>
 </UserControl>

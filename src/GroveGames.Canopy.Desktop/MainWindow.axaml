@@ -13,8 +13,9 @@
       <Grid ColumnDefinitions="Auto,Auto,Auto,*">
         <Button x:Name="ComputerButton" Classes="quiet" Margin="0,0,8,0" ToolTip.Tip="Computers">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse x:Name="AccessDot" Width="7" Height="7" Fill="{StaticResource NoticeBrush}" IsVisible="False" />
+            <Ellipse x:Name="AccessRing" Width="8" Height="8" Stroke="{StaticResource WorkingBrush}" StrokeThickness="1.5" ToolTip.Tip="Other devices can use this computer" IsVisible="False" />
             <TextBlock x:Name="ComputerText" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+            <Ellipse x:Name="WaitingDot" Classes="attention" Width="7" Height="7" ToolTip.Tip="Another computer needs an answer" IsVisible="False" />
             <TextBlock Text="▾" />
           </StackPanel>
         </Button>

@@ -246,7 +246,7 @@ public sealed class MobileViewTests
 
             Click(window, "Back to the list");
             Assert.False(ShowsChat(window));
-            Assert.NotNull(Find(window, "Connect to another computer"));
+            Assert.NotNull(Find(window, "Open a game"));
             Assert.False(view.GoBack());
         });
     }
@@ -307,10 +307,10 @@ public sealed class MobileViewTests
         return RunAsync((window, _, _, _) =>
         {
             Click(window, "Open a game");
-            Assert.Null(Find(window, "Connect to another computer"));
+            Assert.Null(Find(window, "Open a game"));
 
             Click(window, "Back");
-            Assert.NotNull(Find(window, "Connect to another computer"));
+            Assert.NotNull(Find(window, "Open a game"));
             return Task.CompletedTask;
         });
     }
@@ -380,8 +380,45 @@ public sealed class MobileViewTests
 
             await workspaces.CloseAsync(workspaces.All[0]);
 
-            await WaitForAsync(() => Find(window, "Connect to another computer") is not null);
+            await WaitForAsync(() => Find(window, "Open a game") is not null);
             Assert.False(ShowsChat(window));
+        });
+    }
+
+    [Fact]
+    public Task Computers_MoreThanOne_AreShownOneAtATime()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            var context = SynchronizationContext.Current!;
+
+            await using (var workspaces = new LocalWorkspaces([new TestAgent()], [new TestEngine()], static _ => null, root, TimeProvider.System))
+            await using (var access = new RemoteAccess(root, "Work PC", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), TimeProvider.System))
+            {
+                workspaces.Restore(Directory.CreateDirectory(Path.Combine(root, "Other")).FullName);
+                await access.TurnOnAsync(TestContext.Current.CancellationToken);
+                view.OpenLink(access.CreateLink().ToString());
+                Click(window, "Connect");
+                await WaitForAsync(() => Find(window, "Other") is not null);
+                Assert.Null(FindTab(window));
+
+                Click(window, "Work PC");
+                Click(window, "Studio Mac");
+                Assert.NotNull(FindTab(window));
+                Assert.Null(Find(window, "Other"));
+
+                Click(FindTab(window)!);
+                view.GoBack();
+                Assert.NotNull(FindTab(window));
+
+                Click(window, "Studio Mac");
+                Assert.NotNull(Find(window, "Work PC"));
+                Assert.True(view.GoBack());
+                Assert.Null(Find(window, "Work PC"));
+            }
+
+            Directory.Delete(root, recursive: true);
         });
     }
 
@@ -390,6 +427,7 @@ public sealed class MobileViewTests
     {
         return RunAsync(async (window, _, _, _) =>
         {
+            Click(window, "Studio Mac");
             Click(window, "More about Studio Mac");
             Assert.NotNull(FindTab(window));
 

@@ -92,7 +92,9 @@ The picker is also where all of remote access is set up, so there is no settings
 ```
 
 - **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
-- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a dot.
+- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
+
+The tabs of the other computers are out of sight, so an orange dot at the picker says when one of them needs an answer.
 
 Canopy chooses ports, addresses and frame rates itself.
 
@@ -391,7 +393,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 
 ### Layout
 
-- The first page lists the computers with their tabs. A tab then fills the screen.
+- The first page lists the tabs of one computer, whose name is on top. A tap on the name brings up all computers with their state, "Connect to another computer", and a way to remove one. It is the picker of the desktop: what is opened from the list is always on the computer whose list it was. The last choice is remembered, and an orange dot next to the name says that another computer needs an answer.
 - The way in is always the same: the list, a chat, the game of that chat. A tap on a row opens its chat. A line above the message box says whether the game runs or its engine asks something, and leads to it. The page of the game has the name of its chat on top, and says there when the agent needs an answer. Nothing else switches between chats and games, because it would not be clear whose game it shows.
 - A button at the top left leads one step back. So do the back key of Android and a swipe from the left edge, except in the game, where that touch belongs to the game.
 - What the user does often is at the bottom, where the thumb is: the message box, permission requests, and the buttons of the connect page. Questions come up as a sheet from the bottom.

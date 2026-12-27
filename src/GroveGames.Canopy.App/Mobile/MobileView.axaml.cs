@@ -25,9 +25,12 @@ public sealed partial class MobileView : UserControl
     private readonly TimeProvider _timeProvider;
     private readonly PaneLayout _layout;
     private readonly HomePage _home;
+    private readonly ComputersSheet _sheet;
+    private readonly string _shownPath;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
+    private string _shownId;
     private RemoteComputer? _computer;
     private IWorkspace? _workspace;
     private Action? _confirmed;
@@ -39,6 +42,8 @@ public sealed partial class MobileView : UserControl
     private bool _isAway;
     private bool _isTyping;
 
+    // The computer whose tabs are listed. The last one the user chose, for as long as it is there.
+    private RemoteComputer? Shown => _computers.All.FirstOrDefault(computer => computer.Fingerprint == _shownId) ?? _computers.All.FirstOrDefault();
     private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
     private bool HasRoomForBoth => Bounds.Width >= MinWidthForBoth && Bounds.Height >= MinHeightForBoth;
 
@@ -52,6 +57,9 @@ public sealed partial class MobileView : UserControl
         _timeProvider = timeProvider;
         _layout = new PaneLayout(dataDirectory, isTouch: true);
         _home = new HomePage();
+        _sheet = new ComputersSheet { Margin = new Thickness(8, 16) };
+        _shownPath = Path.Combine(dataDirectory, "computer");
+        _shownId = File.Exists(_shownPath) ? File.ReadAllText(_shownPath) : string.Empty;
         _connectPage = new ConnectPage(computers) { IsVisible = false };
         _connectPage.UseThumbReach();
         _computerPage = new ComputerPage { IsVisible = false };
@@ -59,6 +67,7 @@ public sealed partial class MobileView : UserControl
         InitializeComponent();
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage]);
+        ComputersHost.Child = _sheet;
         BackButton.Click += (_, _) => GoBack();
         _layout.BackRequested += () => GoBack();
         _layout.GameRequested += () => ShowGame(true);
@@ -66,9 +75,13 @@ public sealed partial class MobileView : UserControl
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
         _home.ConnectChosen += () => ShowConnect(string.Empty);
-        _home.RemoveChosen += computer => Confirm(computer.Name, "Its tabs keep running there. To use it from here again you need a new link.", "Remove this computer", () => Remove(computer));
+        _home.ComputersRequested += () => ShowComputers(true);
+        ComputersPanel.PointerPressed += OnComputersPanelPressed;
+        _sheet.Chosen += ShowComputer;
+        _sheet.ConnectChosen += () => ShowConnect(string.Empty);
+        _sheet.RemoveChosen += computer => Confirm(computer.Name, "Its tabs keep running there. To use it from here again you need a new link.", "Remove this computer", () => Remove(computer));
         _connectPage.Closed += GoHome;
-        _connectPage.Connected += _ => GoHome();
+        _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += Remove;
         computers.Changed += () => Dispatcher.UIThread.Post(Refresh);
         SizeChanged += OnSizeChanged;
@@ -114,6 +127,12 @@ public sealed partial class MobileView : UserControl
         if (ConfirmPanel.IsVisible)
         {
             EndConfirm(false);
+            return true;
+        }
+
+        if (ComputersPanel.IsVisible)
+        {
+            ShowComputers(false);
             return true;
         }
 
@@ -203,7 +222,34 @@ public sealed partial class MobileView : UserControl
         _isConnecting = false;
         _computer = null;
         _workspace = null;
+        ComputersPanel.IsVisible = false;
         Refresh();
+    }
+
+    private void ShowComputer(RemoteComputer computer)
+    {
+        _shownId = computer.Fingerprint;
+        File.WriteAllText(_shownPath, _shownId);
+        GoHome();
+    }
+
+    private void ShowComputers(bool isShown)
+    {
+        ComputersPanel.IsVisible = isShown;
+        ShowHome();
+    }
+
+    private void ShowHome()
+    {
+        if (_home.IsVisible)
+        {
+            _home.Show(_computers.All, Shown);
+        }
+
+        if (ComputersPanel.IsVisible)
+        {
+            _sheet.Show(_computers.All, Shown);
+        }
     }
 
     private void ShowConnect(string link)
@@ -239,11 +285,7 @@ public sealed partial class MobileView : UserControl
             _computerPage.Show(_computer!);
         }
 
-        if (_home.IsVisible)
-        {
-            _home.Show(_computers.All);
-        }
-
+        ShowHome();
         ShowBar();
     }
 
@@ -316,11 +358,7 @@ public sealed partial class MobileView : UserControl
 
     private void OnTabChanged()
     {
-        if (_home.IsVisible)
-        {
-            _home.Show(_computers.All);
-        }
-
+        ShowHome();
         ShowBar();
     }
 
@@ -361,7 +399,7 @@ public sealed partial class MobileView : UserControl
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
-        ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
+        ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
         ShowBar();
     }
 
@@ -398,6 +436,14 @@ public sealed partial class MobileView : UserControl
         if (_isTyping && e.Source is Visual pressed && pressed.FindAncestorOfType<TextBox>(includeSelf: true) is null && pressed.FindAncestorOfType<Button>(includeSelf: true) is null)
         {
             _top?.FocusManager?.Focus(null);
+        }
+    }
+
+    private void OnComputersPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ComputersPanel)
+        {
+            ShowComputers(false);
         }
     }
 
