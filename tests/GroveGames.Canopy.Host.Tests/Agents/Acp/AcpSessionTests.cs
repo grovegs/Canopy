@@ -21,7 +21,8 @@ public sealed class AcpSessionTests : IDisposable
         done
         """;
 
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    // The first shell on a busy Windows machine takes more than ten seconds.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private readonly string _root;
     private readonly string _received;

@@ -8,7 +8,8 @@ public sealed class ClaudeSessionTests
 {
     // Git brings one to Windows.
     private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    // The first shell on a busy Windows machine takes more than ten seconds.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
     private static ClaudeSession Start(string script)
     {
