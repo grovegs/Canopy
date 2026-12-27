@@ -360,7 +360,7 @@ A command goes to the agent as the text of the message, and `@path` too, because
 
 Canopy starts the `claude` program the user installed, unmodified. Verified on 2.1.358 by driving the real CLI against a local mock API:
 
-- `auth status` prints JSON with `loggedIn`. A broken installation prints plain text, and counts as not installed.
+- `auth status` prints JSON with `loggedIn`. A broken installation prints plain text. The chat then says that Claude is installed but does not start, because "not installed" would send the user looking in the wrong place.
 - `auth login --claudeai` or `--console` works without a terminal. The CLI opens the browser and keeps the credentials, so **Canopy never sees them**.
 - `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` is the chat. `--permission-prompt-tool stdio`, which `--help` does not explain, sends each permission request as a `can_use_tool` control request and waits for the answer.
 - `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
@@ -396,7 +396,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Gemini CLI 0.74.1 against a 
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 
-**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
+**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another AI" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
 
 ---
 
@@ -562,7 +562,6 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q13 | How does Godot run without a window on Windows and Linux? `--position` off the screen on Windows and a virtual display on Linux are candidates.                                                                                                                                                         |
 | Q14 | Unity on Windows and Linux: can the package send JPEGs from `AsyncGPUReadback` at 60 FPS, and does `-batchmode` or another way keep the Editor out of sight there while it still draws?                                                                                                                 |
 | Q15 | Unity licenses tasks of AI agents without the GUI separately (section 2.5 of the Editor terms, Build Server), and a hidden window counts as an Editor. Is an Editor that Canopy hides, with the user at the chat, covered by the normal seat? Ask Unity before a release.                               |
-| Q11 | How are the installers signed? macOS needs a "Developer ID Application" certificate and notarization; the "Apple Distribution" one Grove Games has is only for the App Store. Windows needs a code signing certificate.                                                                                 |
 
 ---
 
@@ -583,7 +582,22 @@ Canopy is an application, so it has its own workflows and takes only the format 
 | Linux, x64   | `.deb` for Debian and Ubuntu, `.tar.gz` for the rest | The `.deb` installs, Canopy opens its window and stays open, uninstalls |
 
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
-- Nothing is signed by a known publisher yet (Q11), so macOS and Windows warn when a downloaded Canopy is opened for the first time.
+- Nothing is signed by a known publisher yet, so macOS and Windows warn when a downloaded Canopy is opened for the first time.
 - On Windows and Linux the tests run too, HTML games in a real browser included. Agents, Godot and Unity games are not tried there.
 - Everything for macOS runs on Grove Games' own Mac. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows and Linux are built for pull requests and releases, not again on `main`.
 - Move all of it to GitHub's machines before the repository becomes public. They are free then, and anyone's pull request would run on that Mac.
+
+### Publishing
+
+Grove Games publishes one official Canopy, and the mobile app connects to the user's own computer. Nobody has to publish a version of their own, and there is no server that costs money or holds data. Whoever does publish one uses another name, logo and account.
+
+| System  | Where                                | Signed                                                                                                             |
+| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `.dmg` on GitHub                     | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
+| Windows | Microsoft Store, and setup on GitHub | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
+| Linux   | `.deb` and `.tar.gz` on GitHub       | Not needed. Checksums tell whether the download is intact                                                          |
+| iOS     | TestFlight, then the App Store       | By Apple                                                                                                           |
+| Android | Google Play, and an APK on GitHub    | With our own key                                                                                                   |
+
+- macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
+- The App Store allows clients for the user's own computer on the local network (guideline 4.2.7, read on 2026-12-27), and similar apps are there. A connection from outside (N3c) goes beyond that text. The reviewer has no computer with Canopy, so the app needs a demo that works without one, a privacy policy, and consent that messages go to the maker of the chosen agent.
