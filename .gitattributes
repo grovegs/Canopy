@@ -35,6 +35,7 @@
 *.jpeg     binary
 *.gif      binary
 *.ico      binary
+*.icns     binary
 *.svg      text
 
 # Archives

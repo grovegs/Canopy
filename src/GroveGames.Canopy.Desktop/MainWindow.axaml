@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="GroveGames.Canopy.Desktop.MainWindow"
         Title="Canopy"
+        Icon="avares://Canopy/Linux/canopy.png"
         Width="1280"
         Height="760"
         MinWidth="640"
