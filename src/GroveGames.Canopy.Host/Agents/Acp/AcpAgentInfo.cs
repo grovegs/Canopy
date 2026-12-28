@@ -13,6 +13,9 @@ public sealed class AcpAgentInfo
     private readonly AgentSignInMethod _signInMethod;
     private readonly string _skipMode;
     private readonly string _skipCommand;
+    private readonly string _chatDirectory;
+    private readonly string _chatExtension;
+    private readonly string _lockError;
 
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
@@ -23,7 +26,10 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "npm.cmd install -g @agentclientprotocol/codex-acp" : "npm install -g --prefix ~/.local @agentclientprotocol/codex-acp",
         new AgentSignInMethod("chat-gpt", "Sign in with ChatGPT"),
         "agent-full-access",
-        "logout");
+        "logout",
+        Path.Combine(GetHome("CODEX_HOME", ".codex"), "thread-writer-locks"),
+        ".lock",
+        "already has an active writer");
 
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
         "antigravity",
@@ -34,7 +40,9 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "irm https://antigravity.google/cli/install.ps1 | iex" : "curl -fsSL https://antigravity.google/cli/install.sh | bash",
         new AgentSignInMethod("oauth-personal", "Sign in with Google"),
         string.Empty,
-        string.Empty);
+        string.Empty,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli", "conversations"),
+        ".db");
 
     public static AcpAgentInfo Grok { get; } = new AcpAgentInfo(
         "grok",
@@ -45,7 +53,10 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "irm https://x.ai/cli/unified/install.ps1 | iex" : "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
         new AgentSignInMethod("grok.com", "Sign in with Grok"),
         string.Empty,
-        "always-approve");
+        "always-approve",
+        Path.Combine(GetHome("GROK_HOME", ".grok"), "agent-host", "session-leases"),
+        ".lock",
+        "is open in another grok process");
 
     public string Id => _id;
     public string Name => _name;
@@ -57,8 +68,11 @@ public sealed class AcpAgentInfo
 
     public string SkipMode => _skipMode;
     public string SkipCommand => _skipCommand;
+    public string ChatDirectory => _chatDirectory;
+    public string ChatExtension => _chatExtension;
+    public string LockError => _lockError;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand)
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -73,5 +87,13 @@ public sealed class AcpAgentInfo
         _signInMethod = signInMethod;
         _skipMode = skipMode;
         _skipCommand = skipCommand;
+        _chatDirectory = chatDirectory;
+        _chatExtension = chatExtension;
+        _lockError = lockError;
+    }
+
+    private static string GetHome(string variable, string folder)
+    {
+        return Environment.GetEnvironmentVariable(variable) is { Length: > 0 } home ? home : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
     }
 }

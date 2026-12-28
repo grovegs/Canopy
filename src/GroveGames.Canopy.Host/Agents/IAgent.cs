@@ -11,6 +11,7 @@ public interface IAgent
 
     string InstallCommand { get; }
     ImmutableArray<AgentSignInMethod> SignInMethods { get; }
+    bool LocksChats { get; }
 
     Task<bool> IsInstalledAsync(CancellationToken cancellationToken);
     Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken);
@@ -18,5 +19,7 @@ public interface IAgent
     Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken);
 
     Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken);
+    Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken);
+    Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken);
     Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken);
 }

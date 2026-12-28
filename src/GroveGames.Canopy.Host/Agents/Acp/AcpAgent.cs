@@ -20,6 +20,7 @@ public sealed class AcpAgent : IAgent
     public string Icon => _info.Icon;
     public string InstallCommand => _info.InstallCommand;
     public ImmutableArray<AgentSignInMethod> SignInMethods => [_info.SignInMethod];
+    public bool LocksChats => _info.LockError.Length > 0;
 
     public AcpAgent(AcpAgentInfo info, string? command, TimeProvider timeProvider)
     {
@@ -96,6 +97,28 @@ public sealed class AcpAgent : IAgent
         cancellationToken.ThrowIfCancellationRequested();
 
         return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory)), _info, options));
+    }
+
+    public async Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        return (await FindProgramAsync(sessionId, cancellationToken).ConfigureAwait(false))?.Name;
+    }
+
+    public async Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(holder);
+
+        var found = await FindProgramAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        return found is null || (found.Name == holder && await found.CloseAsync(_timeProvider, cancellationToken).ConfigureAwait(false));
+    }
+
+    private Task<HoldingProgram?> FindProgramAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sessionId);
+
+        return _info.ChatDirectory.Length > 0 && Path.GetFileName(sessionId) == sessionId
+            ? HoldingProgram.FindByFileAsync(Path.Combine(_info.ChatDirectory, sessionId + _info.ChatExtension), _info.Name, cancellationToken)
+            : Task.FromResult<HoldingProgram?>(null);
     }
 
     private static string GetKey(string directory, string model)

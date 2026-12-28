@@ -36,6 +36,11 @@ public readonly struct AgentEvent
         return new AgentEvent(AgentEventKind.SessionLost, string.Empty, string.Empty, string.Empty, true, false);
     }
 
+    public static AgentEvent SessionInUse()
+    {
+        return new AgentEvent(AgentEventKind.SessionInUse, string.Empty, string.Empty, string.Empty, true, false);
+    }
+
     public static AgentEvent TextReceived(string text)
     {
         return new AgentEvent(AgentEventKind.TextReceived, string.Empty, string.Empty, text, false, false);
