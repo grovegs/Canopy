@@ -64,6 +64,7 @@ public sealed class MobileViewTests
         public string Icon => "M1,8 H15";
         public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
+        public bool LocksChats => true;
 
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
         {

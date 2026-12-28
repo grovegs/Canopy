@@ -82,6 +82,7 @@ public sealed class RemoteTabsTests
         public string Icon => "M1,8 H15";
         public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
+        public bool LocksChats => true;
         public TestSession Session => _session;
 
         public TestAgent()

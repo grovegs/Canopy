@@ -1,10 +1,11 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 
 namespace GroveGames.Canopy.Host.Processes;
 
-internal sealed class FileHolder
+internal sealed class HoldingProgram
 {
     private const string Bundle = ".app/";
     private const string BundlePrograms = ".app/Contents/MacOS/";
@@ -20,7 +21,7 @@ internal sealed class FileHolder
     public string Name => _name;
     public bool IsApp => _isApp;
 
-    private FileHolder(int processId, int programId, string name, bool isApp)
+    private HoldingProgram(int processId, int programId, string name, bool isApp)
     {
         _processId = processId;
         _programId = programId;
@@ -28,10 +29,9 @@ internal sealed class FileHolder
         _isApp = isApp;
     }
 
-    public static async Task<FileHolder?> FindAsync(string path, string programName, CancellationToken cancellationToken)
+    public static async Task<HoldingProgram?> FindByFileAsync(string path, string agentName, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        ArgumentException.ThrowIfNullOrEmpty(programName);
 
         if (OperatingSystem.IsWindows() || !File.Exists(path))
         {
@@ -40,14 +40,34 @@ internal sealed class FileHolder
 
         try
         {
-            var holders = await CommandRunner.RunAsync(new ProcessStartInfo("lsof", ["-t", "--", path]), cancellationToken).ConfigureAwait(false);
+            var result = await CommandRunner.RunAsync(new ProcessStartInfo("lsof", ["-t", "--", path]), cancellationToken).ConfigureAwait(false);
+            var processIds = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => int.TryParse(line, CultureInfo.InvariantCulture, out var id) ? id : 0);
+            return await FindByProcessAsync([.. processIds], agentName, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    public static async Task<HoldingProgram?> FindByProcessAsync(ImmutableArray<int> processIds, string agentName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(agentName);
+
+        if (OperatingSystem.IsWindows() || processIds.IsEmpty)
+        {
+            return null;
+        }
+
+        try
+        {
             var processes = await CommandRunner.RunAsync(new ProcessStartInfo("ps", ["-axo", "pid=,ppid=,tty=,comm="]), cancellationToken).ConfigureAwait(false);
 
-            foreach (var line in holders.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var processId in processIds)
             {
-                if (int.TryParse(line, CultureInfo.InvariantCulture, out var processId) && Read(processes.Output, processId, Environment.ProcessId, programName) is { } holder)
+                if (Read(processes.Output, processId, Environment.ProcessId, agentName) is { } program)
                 {
-                    return holder;
+                    return program;
                 }
             }
         }
@@ -58,10 +78,10 @@ internal sealed class FileHolder
         return null;
     }
 
-    public static FileHolder? Read(string processes, int processId, int ownId, string programName)
+    public static HoldingProgram? Read(string processes, int processId, int ownId, string agentName)
     {
         ArgumentNullException.ThrowIfNull(processes);
-        ArgumentException.ThrowIfNullOrEmpty(programName);
+        ArgumentException.ThrowIfNullOrEmpty(agentName);
 
         var rows = new Dictionary<int, (int ParentId, string Terminal, string Path)>();
 
@@ -102,11 +122,11 @@ internal sealed class FileHolder
 
         if (!holder.Terminal.StartsWith('?'))
         {
-            return new FileHolder(processId, processId, $"{programName} in a terminal", false);
+            return new HoldingProgram(processId, processId, $"{agentName} in a terminal", false);
         }
 
-        var name = GetAppName(appPath) ?? $"{programName} in the background";
-        return appId == 0 ? new FileHolder(processId, processId, name, false) : new FileHolder(processId, appId, name, true);
+        var name = GetAppName(appPath) ?? $"{agentName} in the background";
+        return appId == 0 ? new HoldingProgram(processId, processId, name, false) : new HoldingProgram(processId, appId, name, true);
     }
 
     public async Task<bool> CloseAsync(TimeProvider timeProvider, CancellationToken cancellationToken)

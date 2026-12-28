@@ -74,6 +74,7 @@ public sealed class ChatPaneTests
         private readonly List<string> _closed;
         private bool _isInstalled;
         private bool _canClose;
+        private bool _locksChats;
         private AgentStatus _status;
 
         public string Id => _name.ToLowerInvariant();
@@ -81,6 +82,7 @@ public sealed class ChatPaneTests
         public string Icon => "M1,8 H15";
         public string InstallCommand => "install test";
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
+        public bool LocksChats => _locksChats;
         public TestSession Session => _session;
         public List<string?> Resumed => _resumed;
         public List<string> Settings => _settings;
@@ -98,7 +100,13 @@ public sealed class ChatPaneTests
             _holders = [];
             _closed = [];
             _canClose = true;
+            _locksChats = true;
             _status = status;
+        }
+
+        public void ShareChats()
+        {
+            _locksChats = false;
         }
 
         public void RefuseToClose()
@@ -838,7 +846,7 @@ public sealed class ChatPaneTests
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
         {
             agent.RefuseToClose();
-            await HoldAsync(window, agent, "ChatGPT", "ChatGPT");
+            await HoldAsync(window, agent, "ChatGPT");
 
             Click(window, "Close ChatGPT");
 
@@ -872,6 +880,53 @@ public sealed class ChatPaneTests
             Click(window, "Try again");
 
             await WaitForAsync(() => agent.Session.Calls.Count == 3);
+        });
+    }
+
+    private static async Task OpenElsewhereAsync(Window window, TestAgent agent)
+    {
+        agent.ShareChats();
+        Send(window, "first");
+        await WaitForAsync(() => agent.Session.Calls.Count == 1);
+        agent.Session.Raise(AgentEvent.SessionStarted("7"));
+        agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+        await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
+        agent.Holders.Enqueue("Terminal");
+        Send(window, "second");
+        await WaitForAsync(() => VisibleText(window).Any(static text => text.Contains("has this chat open")));
+    }
+
+    [Fact]
+    public Task Send_ChatIsOpenElsewhere_AsksBeforeItSends()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await OpenElsewhereAsync(window, agent);
+            Assert.Equal(["send first", "dispose"], agent.Session.Calls);
+            Assert.Contains(VisibleText(window), static text => text.Contains("remembers only the messages of one"));
+
+            Click(window, "Close Terminal");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal("send second", agent.Session.Calls[^1]);
+            Assert.Equal(["Terminal 7"], agent.Closed);
+        });
+    }
+
+    [Fact]
+    public Task Send_UserContinuesAnyway_DoesNotAskAgainForTheSameProgram()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await OpenElsewhereAsync(window, agent);
+            agent.Holders.Enqueue("Terminal");
+
+            Click(window, "Continue here anyway");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal("send second", agent.Session.Calls[^1]);
+            Assert.Empty(agent.Closed);
+            Assert.Empty(agent.Holders);
         });
     }
 

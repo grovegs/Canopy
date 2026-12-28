@@ -3,7 +3,7 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Tests.Processes;
 
-public sealed class FileHolderTests
+public sealed class HoldingProgramTests
 {
     private const string Processes = """
             1     0 ??       /sbin/launchd
@@ -29,7 +29,7 @@ public sealed class FileHolderTests
     [InlineData(600, 600, "ChatGPT", false)]
     public void Read_ProcessOfAProgram_NamesWhatTheUserKnows(int processId, int programId, string name, bool isApp)
     {
-        var holder = FileHolder.Read(Processes, processId, 400, "Codex");
+        var holder = HoldingProgram.Read(Processes, processId, 400, "Codex");
 
         Assert.NotNull(holder);
         Assert.Equal((processId, programId, name, isApp), (holder.ProcessId, holder.ProgramId, holder.Name, holder.IsApp));
@@ -40,35 +40,35 @@ public sealed class FileHolderTests
     [InlineData(999)]
     public void Read_OwnOrUnknownProcess_IsNull(int processId)
     {
-        Assert.Null(FileHolder.Read(Processes, processId, 400, "Codex"));
+        Assert.Null(HoldingProgram.Read(Processes, processId, 400, "Codex"));
     }
 
     [Fact]
     public void Read_AnotherCanopy_IsNamed()
     {
-        Assert.Equal("Canopy", FileHolder.Read(Processes, 401, 7, "Codex")?.Name);
+        Assert.Equal("Canopy", HoldingProgram.Read(Processes, 401, 7, "Codex")?.Name);
     }
 
     [Fact]
-    public async Task FindAsync_FileNobodyHolds_IsNull()
+    public async Task FindByFileAsync_FileNobodyHolds_IsNull()
     {
         var path = Path.GetTempFileName();
 
-        var holder = await FileHolder.FindAsync(path, "Codex", TestContext.Current.CancellationToken);
+        var holder = await HoldingProgram.FindByFileAsync(path, "Codex", TestContext.Current.CancellationToken);
 
         File.Delete(path);
         Assert.Null(holder);
     }
 
     [Fact]
-    public async Task FindAsync_FileOfItsOwnChild_IsNull()
+    public async Task FindByFileAsync_FileOfItsOwnChild_IsNull()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no lsof.");
         var path = Path.GetTempFileName();
         using var process = Process.Start(new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'; echo open; read -r line"]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
         await process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken);
 
-        var holder = await FileHolder.FindAsync(path, "Codex", TestContext.Current.CancellationToken);
+        var holder = await HoldingProgram.FindByFileAsync(path, "Codex", TestContext.Current.CancellationToken);
 
         process.StandardInput.Close();
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);

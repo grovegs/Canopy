@@ -13,7 +13,8 @@ public sealed class AcpAgentInfo
     private readonly AgentSignInMethod _signInMethod;
     private readonly string _skipMode;
     private readonly string _skipCommand;
-    private readonly string _lockDirectory;
+    private readonly string _chatDirectory;
+    private readonly string _chatExtension;
     private readonly string _lockError;
 
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
@@ -27,6 +28,7 @@ public sealed class AcpAgentInfo
         "agent-full-access",
         "logout",
         Path.Combine(GetHome("CODEX_HOME", ".codex"), "thread-writer-locks"),
+        ".lock",
         "already has an active writer");
 
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
@@ -38,7 +40,9 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "irm https://antigravity.google/cli/install.ps1 | iex" : "curl -fsSL https://antigravity.google/cli/install.sh | bash",
         new AgentSignInMethod("oauth-personal", "Sign in with Google"),
         string.Empty,
-        string.Empty);
+        string.Empty,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli", "conversations"),
+        ".db");
 
     public static AcpAgentInfo Grok { get; } = new AcpAgentInfo(
         "grok",
@@ -51,6 +55,7 @@ public sealed class AcpAgentInfo
         string.Empty,
         "always-approve",
         Path.Combine(GetHome("GROK_HOME", ".grok"), "agent-host", "session-leases"),
+        ".lock",
         "is open in another grok process");
 
     public string Id => _id;
@@ -63,10 +68,11 @@ public sealed class AcpAgentInfo
 
     public string SkipMode => _skipMode;
     public string SkipCommand => _skipCommand;
-    public string LockDirectory => _lockDirectory;
+    public string ChatDirectory => _chatDirectory;
+    public string ChatExtension => _chatExtension;
     public string LockError => _lockError;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string lockDirectory = "", string lockError = "")
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -81,7 +87,8 @@ public sealed class AcpAgentInfo
         _signInMethod = signInMethod;
         _skipMode = skipMode;
         _skipCommand = skipCommand;
-        _lockDirectory = lockDirectory;
+        _chatDirectory = chatDirectory;
+        _chatExtension = chatExtension;
         _lockError = lockError;
     }
 
