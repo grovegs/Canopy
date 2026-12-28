@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -10,6 +11,8 @@ internal sealed class HoldingProgram
     private const string Bundle = ".app/";
     private const string BundlePrograms = ".app/Contents/MacOS/";
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(10);
+    private static readonly FrozenSet<string> s_shells = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "bash", "cmd", "nu", "powershell", "pwsh", "sh", "wsl", "zsh");
+    private static readonly FrozenSet<string> s_desktop = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "explorer", "sihost", "svchost");
 
     private readonly int _processId;
     private readonly int _programId;
@@ -21,7 +24,7 @@ internal sealed class HoldingProgram
     public string Name => _name;
     public bool IsApp => _isApp;
 
-    private HoldingProgram(int processId, int programId, string name, bool isApp)
+    public HoldingProgram(int processId, int programId, string name, bool isApp)
     {
         _processId = processId;
         _programId = programId;
@@ -29,20 +32,18 @@ internal sealed class HoldingProgram
         _isApp = isApp;
     }
 
-    public static async Task<HoldingProgram?> FindByFileAsync(string path, string agentName, CancellationToken cancellationToken)
+    public static async Task<HoldingProgram?> FindByFileAsync(string path, int ownId, string agentName, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
 
-        if (OperatingSystem.IsWindows() || !File.Exists(path))
+        if (!File.Exists(path))
         {
             return null;
         }
 
         try
         {
-            var result = await CommandRunner.RunAsync(new ProcessStartInfo("lsof", ["-t", "--", path]), cancellationToken).ConfigureAwait(false);
-            var processIds = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => int.TryParse(line, CultureInfo.InvariantCulture, out var id) ? id : 0);
-            return await FindByProcessAsync([.. processIds], agentName, cancellationToken).ConfigureAwait(false);
+            return await FindByProcessAsync(await FindProcessesAsync(path, cancellationToken).ConfigureAwait(false), ownId, agentName, cancellationToken).ConfigureAwait(false);
         }
         catch (Win32Exception)
         {
@@ -50,22 +51,24 @@ internal sealed class HoldingProgram
         }
     }
 
-    public static async Task<HoldingProgram?> FindByProcessAsync(ImmutableArray<int> processIds, string agentName, CancellationToken cancellationToken)
+    public static async Task<HoldingProgram?> FindByProcessAsync(ImmutableArray<int> processIds, int ownId, string agentName, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(agentName);
 
-        if (OperatingSystem.IsWindows() || processIds.IsEmpty)
+        if (processIds.IsEmpty)
         {
             return null;
         }
 
         try
         {
-            var processes = await CommandRunner.RunAsync(new ProcessStartInfo("ps", ["-axo", "pid=,ppid=,tty=,comm="]), cancellationToken).ConfigureAwait(false);
+            var processes = OperatingSystem.IsWindows() ? null : (await CommandRunner.RunAsync(new ProcessStartInfo("ps", ["-axo", "pid=,ppid=,tty=,comm="]), cancellationToken).ConfigureAwait(false)).Output;
 
             foreach (var processId in processIds)
             {
-                if (Read(processes.Output, processId, Environment.ProcessId, agentName) is { } program)
+                var program = OperatingSystem.IsWindows() ? WindowsPrograms.Find(processId, ownId, agentName) : Read(processes!, processId, ownId, agentName);
+
+                if (program is not null)
                 {
                     return program;
                 }
@@ -129,6 +132,33 @@ internal sealed class HoldingProgram
         return appId == 0 ? new HoldingProgram(processId, processId, name, false) : new HoldingProgram(processId, appId, name, true);
     }
 
+    public static HoldingProgram? Choose(ImmutableArray<(int Id, string Name)> chain, int ownId, string agentName, Func<int, string?> getAppName)
+    {
+        ArgumentNullException.ThrowIfNull(getAppName);
+
+        if (chain.IsEmpty || chain.Any(process => process.Id == ownId))
+        {
+            return null;
+        }
+
+        var processId = chain[0].Id;
+
+        if (chain.Any(static process => s_shells.Contains(process.Name)))
+        {
+            return new HoldingProgram(processId, processId, $"{agentName} in a terminal", false);
+        }
+
+        for (var i = chain.Length - 1; i >= 0; i--)
+        {
+            if (!s_desktop.Contains(chain[i].Name) && getAppName(chain[i].Id) is { Length: > 0 } name)
+            {
+                return new HoldingProgram(processId, chain[i].Id, name, true);
+            }
+        }
+
+        return new HoldingProgram(processId, processId, $"{agentName} in the background", false);
+    }
+
     public async Task<bool> CloseAsync(TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -137,7 +167,11 @@ internal sealed class HoldingProgram
         {
             using var process = Process.GetProcessById(_processId);
 
-            if (!OperatingSystem.IsMacOS() || !_isApp || !MacPrograms.Quit(_programId))
+            if (OperatingSystem.IsWindows())
+            {
+                WindowsPrograms.Close(_programId, _isApp);
+            }
+            else if (!OperatingSystem.IsMacOS() || !_isApp || !MacPrograms.Quit(_programId))
             {
                 await CommandRunner.RunAsync(new ProcessStartInfo("kill", [_programId.ToString(CultureInfo.InvariantCulture)]), cancellationToken).ConfigureAwait(false);
             }
@@ -153,6 +187,27 @@ internal sealed class HoldingProgram
         {
             return false;
         }
+    }
+
+    private static async Task<ImmutableArray<int>> FindProcessesAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return await Task.Run(() => FindProcesses(path), cancellationToken).ConfigureAwait(false);
+        }
+
+        var result = await CommandRunner.RunAsync(new ProcessStartInfo("lsof", ["-t", "--", path]), cancellationToken).ConfigureAwait(false);
+        return [.. result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => int.Parse(line, CultureInfo.InvariantCulture))];
+    }
+
+    private static ImmutableArray<int> FindProcesses(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return WindowsPrograms.FindProcesses(path);
+        }
+
+        return OperatingSystem.IsLinux() ? LinuxPrograms.FindProcesses(path) : [];
     }
 
     private static string? GetAppName(string path)

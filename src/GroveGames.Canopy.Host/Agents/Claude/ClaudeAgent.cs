@@ -110,6 +110,11 @@ public sealed class ClaudeAgent : IAgent
         return new AgentFeatures(ClaudeOptions.Create(offer, chosen), offer.Commands);
     }
 
+    public string GetChatVersion(string sessionId)
+    {
+        return ClaudeSessions.GetVersion(Path.Combine(GetHome(), "projects"), sessionId);
+    }
+
     public async Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
     {
         return (await FindProgramAsync(sessionId, cancellationToken).ConfigureAwait(false))?.Name;
@@ -156,10 +161,12 @@ public sealed class ClaudeAgent : IAgent
 
     private Task<HoldingProgram?> FindProgramAsync(string sessionId, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(sessionId);
+        return HoldingProgram.FindByProcessAsync(ClaudeSessions.Find(Path.Combine(GetHome(), "sessions"), sessionId), Environment.ProcessId, Name, cancellationToken);
+    }
 
-        var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } configured ? configured : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-        return HoldingProgram.FindByProcessAsync(ClaudeSessions.Find(Path.Combine(home, "sessions"), sessionId), Name, cancellationToken);
+    private static string GetHome()
+    {
+        return Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } home ? home : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
     }
 
     internal static AgentStatus ReadStatus(string output)

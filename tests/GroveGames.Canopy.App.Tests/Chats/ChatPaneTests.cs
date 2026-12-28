@@ -75,6 +75,7 @@ public sealed class ChatPaneTests
         private bool _isInstalled;
         private bool _canClose;
         private bool _locksChats;
+        private string _chatVersion;
         private AgentStatus _status;
 
         public string Id => _name.ToLowerInvariant();
@@ -101,7 +102,13 @@ public sealed class ChatPaneTests
             _closed = [];
             _canClose = true;
             _locksChats = true;
+            _chatVersion = "1";
             _status = status;
+        }
+
+        public void WriteElsewhere()
+        {
+            _chatVersion += "1";
         }
 
         public void ShareChats()
@@ -112,6 +119,11 @@ public sealed class ChatPaneTests
         public void RefuseToClose()
         {
             _canClose = false;
+        }
+
+        public string GetChatVersion(string sessionId)
+        {
+            return _chatVersion;
         }
 
         public Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
@@ -885,15 +897,42 @@ public sealed class ChatPaneTests
 
     private static async Task OpenElsewhereAsync(Window window, TestAgent agent)
     {
+        await AnswerFirstAsync(window, agent);
+        agent.Holders.Enqueue("Terminal");
+        Send(window, "second");
+        await WaitForAsync(() => VisibleText(window).Any(static text => text.Contains("has this chat open")));
+    }
+
+    private static async Task AnswerFirstAsync(Window window, TestAgent agent)
+    {
         agent.ShareChats();
         Send(window, "first");
         await WaitForAsync(() => agent.Session.Calls.Count == 1);
         agent.Session.Raise(AgentEvent.SessionStarted("7"));
         agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
         await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
-        agent.Holders.Enqueue("Terminal");
-        Send(window, "second");
-        await WaitForAsync(() => VisibleText(window).Any(static text => text.Contains("has this chat open")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Send_AnotherProgramWroteInTheMeantime_ReadsTheChatAgain(bool isWritten)
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await AnswerFirstAsync(window, agent);
+
+            if (isWritten)
+            {
+                agent.WriteElsewhere();
+            }
+
+            Send(window, "second");
+
+            await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
+            Assert.Equal(isWritten ? ["send first", "dispose", "send second"] : ["send first", "send second"], agent.Session.Calls);
+            Assert.Equal(isWritten ? [null, "7"] : new string?[] { null }, agent.Resumed);
+        });
     }
 
     [Fact]

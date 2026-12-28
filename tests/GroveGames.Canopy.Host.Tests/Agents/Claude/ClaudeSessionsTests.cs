@@ -37,6 +37,23 @@ public sealed class ClaudeSessionsTests : IDisposable
     }
 
     [Fact]
+    public void GetVersion_ChatGrows_Changes()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(_root, "-game")).FullName;
+        var path = Path.Combine(project, "wanted.jsonl");
+        File.WriteAllText(path, "{}");
+        var before = ClaudeSessions.GetVersion(_root, "wanted");
+
+        var same = ClaudeSessions.GetVersion(_root, "wanted");
+        File.AppendAllText(path, "{}");
+
+        Assert.NotEmpty(before);
+        Assert.Equal(before, same);
+        Assert.NotEqual(before, ClaudeSessions.GetVersion(_root, "wanted"));
+        Assert.Empty(ClaudeSessions.GetVersion(_root, "other"));
+    }
+
+    [Fact]
     public void Find_MissingFolder_IsEmpty()
     {
         Assert.Empty(ClaudeSessions.Find(Path.Combine(_root, "none"), "wanted"));
