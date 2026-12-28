@@ -59,7 +59,7 @@ public sealed class HtmlEngine : IEngine
         }
 
         var folder = Path.GetDirectoryName(page)!;
-        return s_icons.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists) ?? UnityIcon.Find(directory);
+        return s_icons.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists) ?? UnityIcon.FindAround(directory);
     }
 
     public IGameStream? GetStream(string directory)

@@ -91,9 +91,8 @@ public sealed partial class MainWindow : Window
         _connectPage.Closed += LeavePage;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += RemoveComputer;
-        var version = AppVersion.FindOfThisApp();
         AboutTitle.Text = ProductName.Value;
-        AboutVersion.Text = version.IsLocal ? "Local build" : $"Version {version}";
+        AboutVersion.Text = AppVersion.Describe();
         AboutCopyright.Text = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright;
         WebsiteButton.Click += (_, _) => OpenPage(s_website);
         SourceButton.Click += (_, _) => OpenPage(s_source);

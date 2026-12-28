@@ -27,6 +27,12 @@ internal readonly struct AppVersion
         return TryParse(text.Split('+')[0], out var version) ? version : default;
     }
 
+    public static string Describe()
+    {
+        var version = FindOfThisApp();
+        return version.IsLocal ? "Local build" : $"Version {version}";
+    }
+
     public static bool TryParse(string text, out AppVersion version)
     {
         ArgumentNullException.ThrowIfNull(text);

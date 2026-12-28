@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Computers;
+using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.Desktop.Computers;
@@ -33,7 +34,7 @@ public sealed partial class ComputersMenu : UserControl
         AddItem("Connect to another computer…", string.Empty, false, () => ConnectChosen?.Invoke());
         AddItem($"Use {ThisComputer.LabelInText} from another device…", string.Empty, false, () => AccessChosen?.Invoke());
         Items.Children.Add(new Separator());
-        AddItem($"About {ProductName.Value}", string.Empty, false, () => AboutChosen?.Invoke());
+        AddItem($"About {ProductName.Value}", AppVersion.Describe(), false, () => AboutChosen?.Invoke());
     }
 
     private void AddItem(string label, string state, bool isSelected, Action action, Action? remove = null)

@@ -88,6 +88,28 @@ public sealed class UnityIconTests : IDisposable
     }
 
     [Fact]
+    public void FindAround_FolderInsideAProject_UsesTheIconOfTheProject()
+    {
+        WriteSettings(DefaultIcon);
+        var expected = WriteAsset("A.png", DefaultGuid);
+        var game = Directory.CreateDirectory(Path.Combine(_root, "Assets", "StreamingAssets", "Game")).FullName;
+
+        Assert.Equal(expected, UnityIcon.FindAround(game));
+    }
+
+    [Fact]
+    public void FindAround_AnotherRepositoryInsideAProject_IsNull()
+    {
+        WriteSettings(DefaultIcon);
+        WriteAsset("A.png", DefaultGuid);
+        var game = Path.Combine(_root, "Other", "Game");
+        Directory.CreateDirectory(game);
+        Directory.CreateDirectory(Path.Combine(_root, "Other", ".git"));
+
+        Assert.Null(UnityIcon.FindAround(game));
+    }
+
+    [Fact]
     public void ReadGuids_TexturesAfterTheIcons_AreIgnored()
     {
         Assert.Equal([DefaultGuid, PhoneGuid], UnityIcon.ReadGuids($"{DefaultIcon}\n{PhoneIcon}".Split('\n')));
