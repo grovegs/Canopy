@@ -19,6 +19,7 @@ internal sealed class SharedTab : IDisposable
     private int _sentMessages;
     private int _sentLength;
     private int _framesOnTheWay;
+    private byte[] _jpeg;
 
     public LocalWorkspace Workspace => _workspace;
     public GameViewer? Game => _game;
@@ -35,9 +36,10 @@ internal sealed class SharedTab : IDisposable
         _changed = changed;
         _frameReady = frameReady;
         _isStateNew = true;
+        _jpeg = [];
         workspace.StateChanged += OnStateChanged;
         workspace.MessagesChanged += OnMessagesChanged;
-        _game = workspace.OpenGame();
+        _game = workspace.OpenGame(video is not null);
 
         if (_game is not null)
         {
@@ -81,36 +83,28 @@ internal sealed class SharedTab : IDisposable
         _firstNew = all.Count;
     }
 
-    // A slow device gets fewer frames instead of old ones.
-    public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out ReadOnlyMemory<byte> frame)
+    // A slow device gets fewer frames instead of old ones. Call it until it returns false.
+    public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out int length)
     {
         kind = RemoteMessageKind.Frame;
-        frame = default;
-        var canSend = _video is null ? Volatile.Read(ref _framesOnTheWay) < MaxFramesOnTheWay : _video.CanSend;
+        length = 0;
 
-        if (_game is null || !canSend || !_game.TryTakeFrame(ref buffer, out var length))
+        if (_game is null)
         {
             return false;
         }
 
-        if (_video is null)
+        if (_video is not null)
         {
-            Interlocked.Increment(ref _framesOnTheWay);
-            frame = buffer.AsMemory(0, length);
-            return true;
+            return TryTakeVideo(_game, _video, ref buffer, out kind, out length);
         }
 
-        // What cannot be encoded still arrives, only larger.
-        if (_video.TryEncode(buffer.AsSpan(0, length), out frame))
+        if (Volatile.Read(ref _framesOnTheWay) >= MaxFramesOnTheWay || !_game.TryTakeFrame(ref buffer, out length))
         {
-            kind = RemoteMessageKind.Video;
-        }
-        else
-        {
-            frame = buffer.AsMemory(0, length);
+            return false;
         }
 
-        _video.OnSent();
+        Interlocked.Increment(ref _framesOnTheWay);
         return true;
     }
 
@@ -143,6 +137,41 @@ internal sealed class SharedTab : IDisposable
         }
 
         _video?.Dispose();
+    }
+
+    private bool TryTakeVideo(GameViewer game, VideoSender video, ref byte[] buffer, out RemoteMessageKind kind, out int length)
+    {
+        kind = RemoteMessageKind.Video;
+
+        if (video.TryTake(ref buffer, out length))
+        {
+            video.OnSent();
+            return true;
+        }
+
+        if (!video.CanSubmit)
+        {
+            return false;
+        }
+
+        if (game.TryTakePicture(out var picture))
+        {
+            video.TrySubmit(picture);
+            AppleMedia.CFRelease(picture);
+            return false;
+        }
+
+        if (!game.TryTakeFrame(ref _jpeg, out var size) || video.TrySubmit(_jpeg.AsSpan(0, size)))
+        {
+            return false;
+        }
+
+        // What cannot be encoded still arrives, only larger.
+        kind = RemoteMessageKind.Frame;
+        (_jpeg, buffer) = (buffer, _jpeg);
+        length = size;
+        video.OnSent();
+        return true;
     }
 
     private void OnStateChanged()

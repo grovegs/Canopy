@@ -4,13 +4,12 @@ using System.Runtime.Versioning;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// Turns an IOSurface into a JPEG with the Mac's media hardware.
+// Turns a picture of ApplePictureConverter into a JPEG with the Mac's media hardware.
 [SupportedOSPlatform("macos")]
 internal sealed unsafe partial class MacFrameEncoder : IDisposable
 {
     private const string VideoToolbox = "/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox";
     private const string CoreMedia = "/System/Library/Frameworks/CoreMedia.framework/CoreMedia";
-    private const string CoreVideo = "/System/Library/Frameworks/CoreVideo.framework/CoreVideo";
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const uint Jpeg = 0x6A706567;
     private const int DoubleNumber = 13;
@@ -48,14 +47,13 @@ internal sealed unsafe partial class MacFrameEncoder : IDisposable
     }
 
     // The frame is valid until the next call.
-    public bool TryEncode(nint surface, out ReadOnlySpan<byte> frame)
+    public bool TryEncode(nint pixels, out ReadOnlySpan<byte> frame)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         frame = default;
-        nint pixels;
 
-        if (_session == 0 || CVPixelBufferCreateWithIOSurface(0, surface, 0, &pixels) != 0)
+        if (_session == 0)
         {
             return false;
         }
@@ -66,7 +64,6 @@ internal sealed unsafe partial class MacFrameEncoder : IDisposable
 
         // Also waits for the callback.
         _ = VTCompressionSessionCompleteFrames(_session, default);
-        CFRelease(pixels);
 
         if (result != 0 || _length == 0)
         {
@@ -138,9 +135,6 @@ internal sealed unsafe partial class MacFrameEncoder : IDisposable
 
     [LibraryImport(VideoToolbox)]
     private static partial void VTCompressionSessionInvalidate(nint session);
-
-    [LibraryImport(CoreVideo)]
-    private static partial int CVPixelBufferCreateWithIOSurface(nint allocator, nint surface, nint attributes, nint* pixels);
 
     [LibraryImport(CoreMedia)]
     private static partial nint CMSampleBufferGetDataBuffer(nint sample);

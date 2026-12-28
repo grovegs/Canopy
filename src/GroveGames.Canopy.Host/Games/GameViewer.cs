@@ -1,4 +1,6 @@
-﻿namespace GroveGames.Canopy.Host.Games;
+﻿using GroveGames.Canopy.Host.Video;
+
+namespace GroveGames.Canopy.Host.Games;
 
 // One device that watches a game. Paused until it says otherwise.
 public sealed class GameViewer : IGameStream, IDisposable
@@ -6,6 +8,9 @@ public sealed class GameViewer : IGameStream, IDisposable
     private readonly SharedGame _game;
     private readonly FrameBuffer _frames;
     private readonly bool _takesFrames;
+    private readonly bool _takesPictures;
+    private readonly Lock _pictureLock;
+    private nint _picture;
     private bool _isPaused;
     private int _width;
     private int _height;
@@ -15,6 +20,7 @@ public sealed class GameViewer : IGameStream, IDisposable
     public bool HasFrame => _frames.HasFrame;
     internal bool IsPaused => _isPaused;
     internal bool TakesFrames => _takesFrames && !_isPaused;
+    internal bool TakesPictures => _takesPictures;
     internal int Width => _width;
     internal int Height => _height;
     internal double Scale => _scale;
@@ -22,13 +28,15 @@ public sealed class GameViewer : IGameStream, IDisposable
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
-    internal GameViewer(SharedGame game, bool takesFrames)
+    internal GameViewer(SharedGame game, bool takesFrames, bool takesPictures)
     {
         ArgumentNullException.ThrowIfNull(game);
 
         _game = game;
         _frames = new FrameBuffer();
         _takesFrames = takesFrames;
+        _takesPictures = takesPictures;
+        _pictureLock = new Lock();
         _isPaused = true;
     }
 
@@ -72,6 +80,25 @@ public sealed class GameViewer : IGameStream, IDisposable
     public void Dispose()
     {
         _game.Close(this);
+        ReplacePicture(0);
+    }
+
+    // The caller releases the picture.
+    internal bool TryTakePicture(out nint picture)
+    {
+        lock (_pictureLock)
+        {
+            picture = _picture;
+            _picture = 0;
+        }
+
+        return picture != 0;
+    }
+
+    internal void ReceivePicture(nint picture)
+    {
+        ReplacePicture(AppleMedia.CFRetain(picture));
+        FrameReady?.Invoke();
     }
 
     internal void Resize(int width, int height, double scale)
@@ -97,8 +124,25 @@ public sealed class GameViewer : IGameStream, IDisposable
         if (!_game.IsRunning)
         {
             _frames.Clear();
+            ReplacePicture(0);
         }
 
         RunningChanged?.Invoke();
+    }
+
+    private void ReplacePicture(nint picture)
+    {
+        nint old;
+
+        lock (_pictureLock)
+        {
+            old = _picture;
+            _picture = picture;
+        }
+
+        if (old != 0)
+        {
+            AppleMedia.CFRelease(old);
+        }
     }
 }

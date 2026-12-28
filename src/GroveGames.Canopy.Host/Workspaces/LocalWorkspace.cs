@@ -118,9 +118,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     }
 
     // The caller disposes it when nobody looks any more.
-    public GameViewer? OpenGame()
+    public GameViewer? OpenGame(bool takesPictures = false)
     {
-        return _game?.Open();
+        return _game?.Open(takesPictures: takesPictures);
     }
 
     public void Resize(GameSize size)

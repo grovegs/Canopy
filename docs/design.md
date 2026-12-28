@@ -436,7 +436,9 @@ With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersi
 
 - Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
 - Video: **H.264** when the computer with the game and the device both have the media hardware of Apple (macOS, iOS), else **JPEG**. A device says in its first message that it takes video, so an older Canopy gets JPEGs. Android and Windows come later.
-- The engines still deliver JPEGs. Host turns each one into H.264 for each device, right before it leaves. A frame that does not fit is left out before it is encoded, so the ones after it never miss it. A frame that needs no others comes only at the start, after a new size, and when the device asks for one because it lost its decoder.
+- A Unity game goes from its GPU texture straight into the encoder, without a JPEG in between. The texture is copied first (2 ms), so Unity gets it back at once. Godot and HTML games deliver JPEGs, which Host decodes first. Each device has its own encoder, which works on two frames at once.
+- Every picture is tagged with the colors of a JPEG (BT.601). Untagged, macOS guesses by the size of the picture and changes its mind after the first frame.
+- A picture becomes H.264 right before it leaves. A frame that does not fit is left out before it is encoded, so the ones after it never miss it. A frame that needs no others comes only at the start, after a new size, and when the device asks for one because it lost its decoder.
 - Host measures how long frames take to arrive. When they take longer than the shortest time, the connection is full, and the bit rate goes down (1 to 20 Mbit/s). As many frames may be on their way as the distance needs, so a long connection keeps 60 a second.
 - A slow client gets fewer frames. It never slows the desktop or the engine.
 - Nothing waits in a queue for a slow device. Host remembers what the device knows, and sends the newest state when the connection is free. A reply that is being written sends only what was added.
@@ -497,7 +499,8 @@ N3b, two Canopy windows in one process over the encrypted connection, with the s
 
 - The Mac encodes a frame of 1170×2532 pixels in 3 to 5 ms.
 - 60 such frames a second are 60 to 190 Mbit/s. A slower network shows fewer frames, unless they go as H.264.
-- H.264 for the sample HTML game at 780×1400 pixels (2026-12-28): 1.2 to 2 Mbit/s instead of 23, 7.5 ms to turn a JPEG into H.264 and 2.2 ms to decode it. Through a real Cloudflare tunnel over a home connection with 17 Mbit/s up it was 60 frames a second, and 14 as JPEGs. The encoder needs the color matrix of JPEG (BT.601) set, or colors are up to 39 of 255 off.
+- H.264 for the sample HTML game at 780×1400 pixels (2026-12-28): 1.2 to 2 Mbit/s instead of 23, 7.5 ms to turn a JPEG into H.264 and 2.2 ms to decode it. Through a real Cloudflare tunnel over a home connection with 17 Mbit/s up it was 60 frames a second, and 14 as JPEGs.
+- H.264 for a real Unity game (Picnic Busters, 1178×2556 pixels, M2 Pro, 2026-12-28): 60 frames a second, 8 to 12 Mbit/s. As JPEGs it would need about 200. Through a real Cloudflare tunnel over 17 Mbit/s up it was 59 frames a second, and 5 as JPEGs. With a JPEG in between and one frame at a time it was only 43, even without a network.
 - .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
 
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:

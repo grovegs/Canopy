@@ -1,10 +1,11 @@
 ﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Games;
 
 public sealed class SharedGameTests
 {
-    private sealed class TestStream : IGameStream
+    private class TestStream : IGameStream
     {
         private readonly List<string> _calls;
         private byte[]? _frame;
@@ -67,6 +68,21 @@ public sealed class SharedGameTests
         public void ResetInput()
         {
             _calls.Add("reset");
+        }
+    }
+
+    private sealed class TestPictureStream : TestStream, IPictureStream
+    {
+        public event Action<nint>? PictureReady;
+
+        public void ShowPicture(nint picture)
+        {
+            PictureReady?.Invoke(picture);
+        }
+
+        public void SetWanted(bool jpegs, bool pictures)
+        {
+            Calls.Add($"wanted {jpegs} {pictures}");
         }
     }
 
@@ -196,5 +212,46 @@ public sealed class SharedGameTests
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void Picture_VideoAndJpegViewer_EachGetsItsOwnKind()
+    {
+        Assert.SkipUnless(AppleMedia.IsSupported, "Only macOS and iOS have pictures.");
+        var stream = new TestPictureStream();
+        var game = new SharedGame(stream);
+        using var video = game.Open(takesPictures: true);
+        using var jpeg = game.Open();
+        video.SetPaused(false);
+        Assert.Contains("wanted False True", stream.Calls);
+        jpeg.SetPaused(false);
+        Assert.Contains("wanted True True", stream.Calls);
+
+        // Any object of the system can be counted like a picture.
+        var picture = AppleMedia.CreateNumber(1);
+        stream.ShowPicture(picture);
+        stream.Show([1]);
+
+        Assert.True(video.TryTakePicture(out var taken));
+        Assert.Equal(picture, taken);
+        Assert.False(video.TryTakePicture(out _));
+        Assert.Null(Take(video));
+        Assert.False(jpeg.TryTakePicture(out _));
+        Assert.Equal([1], Take(jpeg));
+        AppleMedia.CFRelease(taken);
+        AppleMedia.CFRelease(picture);
+    }
+
+    [Fact]
+    public void Picture_StreamWithoutThem_VideoViewerGetsJpegs()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        using var video = game.Open(takesPictures: true);
+        video.SetPaused(false);
+
+        stream.Show([1]);
+
+        Assert.Equal([1], Take(video));
     }
 }

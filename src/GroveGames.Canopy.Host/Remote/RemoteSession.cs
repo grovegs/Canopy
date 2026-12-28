@@ -122,10 +122,10 @@ public sealed class RemoteSession
 
                 foreach (var (id, tab) in _tabs)
                 {
-                    if (tab.TryTakeFrame(ref _frame, out var kind, out var frame))
+                    while (tab.TryTakeFrame(ref _frame, out var kind, out var length))
                     {
                         RemoteMessage.WriteFrameHeader(header, kind, id);
-                        await _connection.SendAsync(header, frame, CancellationToken.None).ConfigureAwait(false);
+                        await _connection.SendAsync(header, _frame.AsMemory(0, length), CancellationToken.None).ConfigureAwait(false);
                     }
                 }
             }
@@ -393,7 +393,7 @@ public sealed class RemoteSession
         {
             if (!_tabs.ContainsKey(workspace.Info.Id))
             {
-                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo && AppleMedia.IsSupported ? new VideoSender(TimeProvider.System) : null, _changed, _frameReady));
+                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo && AppleMedia.IsSupported ? new VideoSender(TimeProvider.System, _frameReady) : null, _changed, _frameReady));
             }
         }
 
