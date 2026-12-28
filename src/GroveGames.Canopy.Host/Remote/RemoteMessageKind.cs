@@ -15,4 +15,7 @@ internal enum RemoteMessageKind : byte
     Chat = 19,
     Frame = 20,
     Addresses = 21,
+
+    // A frame as H.264, for devices that said they can decode it.
+    Video = 22,
 }

@@ -1,6 +1,6 @@
 ﻿namespace GroveGames.Canopy.Host.Games;
 
-// A running game whose picture comes as JPEGs. Events come from any thread.
+// A running game whose picture comes as JPEGs, or as a RawPicture when it was video on the way here. Events come from any thread.
 public interface IGameStream
 {
     bool IsRunning { get; }

@@ -38,6 +38,18 @@ internal sealed class FrameBuffer
         }
     }
 
+    // Takes the caller's buffer and gives another one for it.
+    public void Trade(ref byte[] frame, int length)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+
+        lock (_lock)
+        {
+            (_frame, frame) = (frame, _frame);
+            _length = length;
+        }
+    }
+
     public bool TryTake(ref byte[] buffer, out int length)
     {
         ArgumentNullException.ThrowIfNull(buffer);

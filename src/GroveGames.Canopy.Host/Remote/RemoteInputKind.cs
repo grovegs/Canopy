@@ -10,4 +10,7 @@ internal enum RemoteInputKind : byte
     Scroll,
     Key,
     Reset,
+
+    // The video cannot be decoded any more and has to start again.
+    Restart,
 }

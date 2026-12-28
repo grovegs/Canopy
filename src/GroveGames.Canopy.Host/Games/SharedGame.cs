@@ -1,14 +1,18 @@
-﻿namespace GroveGames.Canopy.Host.Games;
+﻿using GroveGames.Canopy.Host.Video;
+
+namespace GroveGames.Canopy.Host.Games;
 
 // Lets several devices watch and play one game. The game has the size of the device that opened or used it last.
 internal sealed class SharedGame
 {
     private readonly IGameStream _stream;
+    private readonly IPictureStream? _pictures;
     private readonly Lock _lock;
     private readonly List<GameViewer> _viewers;
     private GameViewer? _player;
     private byte[] _frame;
     private int _length;
+    private nint _picture;
     private bool _isPaused;
 
     public bool IsRunning => _stream.IsRunning;
@@ -21,6 +25,7 @@ internal sealed class SharedGame
         ArgumentNullException.ThrowIfNull(stream);
 
         _stream = stream;
+        _pictures = stream as IPictureStream;
         _lock = new Lock();
         _viewers = [];
         _frame = [];
@@ -28,12 +33,18 @@ internal sealed class SharedGame
         stream.SetPaused(true);
         stream.RunningChanged += OnRunningChanged;
         stream.FrameReady += OnFrameReady;
+
+        if (_pictures is not null)
+        {
+            _pictures.PictureReady += OnPictureReady;
+        }
     }
 
     // Whoever sees the game in another way only plays it, and takes no frames.
-    public GameViewer Open(bool takesFrames = true)
+    // Whoever turns them into video takes pictures, when the game has them.
+    public GameViewer Open(bool takesFrames = true, bool takesPictures = false)
     {
-        var viewer = new GameViewer(this, takesFrames);
+        var viewer = new GameViewer(this, takesFrames, takesPictures && _pictures is not null);
 
         lock (_lock)
         {
@@ -73,7 +84,11 @@ internal sealed class SharedGame
             Play(viewer);
 
             // A game that stands still sends no new frame, so a second viewer starts with the last one.
-            if (_length > 0 && viewer.TakesFrames)
+            if (_picture != 0 && viewer.TakesFrames && viewer.TakesPictures)
+            {
+                viewer.ReceivePicture(_picture);
+            }
+            else if (_length > 0 && viewer.TakesFrames && !viewer.TakesPictures)
             {
                 viewer.Receive(_frame.AsSpan(0, _length));
             }
@@ -174,6 +189,7 @@ internal sealed class SharedGame
 
     private void UpdatePaused()
     {
+        _pictures?.SetWanted(_viewers.Exists(static viewer => viewer.TakesFrames && !viewer.TakesPictures), _viewers.Exists(static viewer => viewer.TakesFrames && viewer.TakesPictures));
         var isPaused = _viewers.TrueForAll(static viewer => !viewer.TakesFrames);
 
         if (_isPaused != isPaused)
@@ -190,6 +206,7 @@ internal sealed class SharedGame
             if (!_stream.IsRunning)
             {
                 _length = 0;
+                KeepPicture(0);
             }
 
             foreach (var viewer in _viewers)
@@ -199,6 +216,37 @@ internal sealed class SharedGame
         }
 
         RunningChanged?.Invoke();
+    }
+
+    private void KeepPicture(nint picture)
+    {
+        if (picture != 0)
+        {
+            AppleMedia.CFRetain(picture);
+        }
+
+        if (_picture != 0)
+        {
+            AppleMedia.CFRelease(_picture);
+        }
+
+        _picture = picture;
+    }
+
+    private void OnPictureReady(nint picture)
+    {
+        lock (_lock)
+        {
+            KeepPicture(picture);
+
+            foreach (var viewer in _viewers)
+            {
+                if (viewer.TakesFrames && viewer.TakesPictures)
+                {
+                    viewer.ReceivePicture(picture);
+                }
+            }
+        }
     }
 
     private void OnFrameReady()
@@ -214,7 +262,7 @@ internal sealed class SharedGame
 
             foreach (var viewer in _viewers)
             {
-                if (viewer.TakesFrames)
+                if (viewer.TakesFrames && !viewer.TakesPictures)
                 {
                     viewer.Receive(_frame.AsSpan(0, length));
                 }

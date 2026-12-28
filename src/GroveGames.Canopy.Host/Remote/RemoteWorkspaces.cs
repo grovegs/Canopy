@@ -236,7 +236,10 @@ public sealed class RemoteWorkspaces : IWorkspaces
             switch ((RemoteMessageKind)message.Span[0])
             {
                 case RemoteMessageKind.Frame when message.Length > RemoteMessage.FrameHeaderSize:
-                    ReceiveFrame(message.Span);
+                    ReceiveFrame(message.Span, false);
+                    break;
+                case RemoteMessageKind.Video when message.Length > RemoteMessage.FrameHeaderSize:
+                    ReceiveFrame(message.Span, true);
                     break;
                 case RemoteMessageKind.Tabs:
                     var tabs = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteTabs);
@@ -261,14 +264,23 @@ public sealed class RemoteWorkspaces : IWorkspaces
         }
     }
 
-    private void ReceiveFrame(ReadOnlySpan<byte> message)
+    private void ReceiveFrame(ReadOnlySpan<byte> message, bool isVideo)
     {
         var tab = RemoteMessage.ReadFrameTab(message);
         Send(RemoteInput.Simple(RemoteInputKind.Received, tab));
 
         if (_byId.TryGetValue(tab, out var workspace))
         {
-            workspace.Game.Receive(message[RemoteMessage.FrameHeaderSize..]);
+            var frame = message[RemoteMessage.FrameHeaderSize..];
+
+            if (isVideo)
+            {
+                workspace.Game.ReceiveVideo(frame);
+            }
+            else
+            {
+                workspace.Game.Receive(frame);
+            }
         }
     }
 
@@ -301,6 +313,11 @@ public sealed class RemoteWorkspaces : IWorkspaces
             }
         }
 
+        foreach (var closed in known.Except(_all))
+        {
+            ((RemoteWorkspace)closed).Game.Release();
+        }
+
         Changed?.Invoke();
     }
 
@@ -331,6 +348,11 @@ public sealed class RemoteWorkspaces : IWorkspaces
     private void Lose()
     {
         _isLoaded = false;
+
+        foreach (var workspace in _all)
+        {
+            workspace.Game.Release();
+        }
 
         foreach (var source in _requests.Values)
         {

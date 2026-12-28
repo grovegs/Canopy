@@ -2,6 +2,7 @@
 using System.Net.WebSockets;
 using System.Security.Authentication;
 using System.Text.Json;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Remote;
 
@@ -173,7 +174,7 @@ public sealed class RemoteClient
 
         try
         {
-            await connection.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new RemoteHello(_name, secret), RemoteJsonContext.Default.RemoteHello), cancellationToken).ConfigureAwait(false);
+            await connection.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new RemoteHello(_name, secret, AppleMedia.IsSupported), RemoteJsonContext.Default.RemoteHello), cancellationToken).ConfigureAwait(false);
             var message = await connection.ReceiveAsync(cancellationToken).ConfigureAwait(false);
 
             if (message.IsEmpty)

@@ -1,4 +1,5 @@
 ﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Remote;
 
@@ -8,6 +9,10 @@ internal sealed class RemoteGameStream : IGameStream
     private readonly RemoteWorkspaces _workspaces;
     private readonly ulong _tab;
     private readonly FrameBuffer _frames;
+    private readonly AppleVideoDecoder _decoder;
+    private readonly Lock _decoderLock;
+    private byte[] _picture;
+    private bool _isRestarting;
     private volatile bool _isRunning;
     private bool _isPaused;
     private int _width;
@@ -27,6 +32,9 @@ internal sealed class RemoteGameStream : IGameStream
         _workspaces = workspaces;
         _tab = tab;
         _frames = new FrameBuffer();
+        _decoder = new AppleVideoDecoder();
+        _decoderLock = new Lock();
+        _picture = [];
         _isPaused = true;
     }
 
@@ -101,9 +109,57 @@ internal sealed class RemoteGameStream : IGameStream
         }
     }
 
+    // Every frame has to be decoded, also one that nobody will see.
+    internal void ReceiveVideo(ReadOnlySpan<byte> frame)
+    {
+        if (AppleVideoDecoder.IsStart(frame))
+        {
+            _isRestarting = false;
+        }
+
+        if (_isRestarting)
+        {
+            return;
+        }
+
+        if (TryDecode(frame))
+        {
+            FrameReady?.Invoke();
+            return;
+        }
+
+        // The system takes the decoder away while an app is not on the screen.
+        _isRestarting = true;
+        _workspaces.Send(RemoteInput.Simple(RemoteInputKind.Restart, _tab));
+    }
+
+    // Gives back what decoding needs. A frame that comes later opens it again.
+    internal void Release()
+    {
+        lock (_decoderLock)
+        {
+            _decoder.Dispose();
+            _picture = [];
+        }
+    }
+
     internal void Receive(ReadOnlySpan<byte> frame)
     {
         _frames.Write(frame);
         FrameReady?.Invoke();
+    }
+
+    private bool TryDecode(ReadOnlySpan<byte> frame)
+    {
+        lock (_decoderLock)
+        {
+            if (!_decoder.TryDecode(frame, ref _picture, out var length))
+            {
+                return false;
+            }
+
+            _frames.Trade(ref _picture, length);
+            return true;
+        }
     }
 }

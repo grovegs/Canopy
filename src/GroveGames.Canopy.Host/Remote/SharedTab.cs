@@ -1,4 +1,5 @@
 ﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -10,6 +11,7 @@ internal sealed class SharedTab : IDisposable
 
     private readonly LocalWorkspace _workspace;
     private readonly GameViewer? _game;
+    private readonly VideoSender? _video;
     private readonly Action _changed;
     private readonly Action _frameReady;
     private bool _isStateNew;
@@ -17,24 +19,27 @@ internal sealed class SharedTab : IDisposable
     private int _sentMessages;
     private int _sentLength;
     private int _framesOnTheWay;
+    private byte[] _jpeg;
 
     public LocalWorkspace Workspace => _workspace;
     public GameViewer? Game => _game;
 
     // The changed action comes from the UI thread, the other one from any.
-    public SharedTab(LocalWorkspace workspace, Action changed, Action frameReady)
+    public SharedTab(LocalWorkspace workspace, VideoSender? video, Action changed, Action frameReady)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(changed);
         ArgumentNullException.ThrowIfNull(frameReady);
 
         _workspace = workspace;
+        _video = video;
         _changed = changed;
         _frameReady = frameReady;
         _isStateNew = true;
+        _jpeg = [];
         workspace.StateChanged += OnStateChanged;
         workspace.MessagesChanged += OnMessagesChanged;
-        _game = workspace.OpenGame();
+        _game = workspace.OpenGame(video is not null);
 
         if (_game is not null)
         {
@@ -78,12 +83,23 @@ internal sealed class SharedTab : IDisposable
         _firstNew = all.Count;
     }
 
-    // A slow device gets fewer frames instead of old ones.
-    public bool TryTakeFrame(ref byte[] buffer, out int length)
+    // A slow device gets fewer frames instead of old ones. Call it until it returns false.
+    public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out int length)
     {
+        kind = RemoteMessageKind.Frame;
         length = 0;
 
-        if (_game is null || Volatile.Read(ref _framesOnTheWay) >= MaxFramesOnTheWay || !_game.TryTakeFrame(ref buffer, out length))
+        if (_game is null)
+        {
+            return false;
+        }
+
+        if (_video is not null)
+        {
+            return TryTakeVideo(_game, _video, ref buffer, out kind, out length);
+        }
+
+        if (Volatile.Read(ref _framesOnTheWay) >= MaxFramesOnTheWay || !_game.TryTakeFrame(ref buffer, out length))
         {
             return false;
         }
@@ -92,8 +108,15 @@ internal sealed class SharedTab : IDisposable
         return true;
     }
 
+    public void RestartVideo()
+    {
+        _video?.Restart();
+    }
+
     public void OnFrameReceived()
     {
+        _video?.OnReceived();
+
         if (Interlocked.Decrement(ref _framesOnTheWay) < 0)
         {
             Interlocked.Increment(ref _framesOnTheWay);
@@ -112,6 +135,43 @@ internal sealed class SharedTab : IDisposable
             _game.FrameReady -= _frameReady;
             _game.Dispose();
         }
+
+        _video?.Dispose();
+    }
+
+    private bool TryTakeVideo(GameViewer game, VideoSender video, ref byte[] buffer, out RemoteMessageKind kind, out int length)
+    {
+        kind = RemoteMessageKind.Video;
+
+        if (video.TryTake(ref buffer, out length))
+        {
+            video.OnSent();
+            return true;
+        }
+
+        if (!video.CanSubmit)
+        {
+            return false;
+        }
+
+        if (game.TryTakePicture(out var picture))
+        {
+            video.TrySubmit(picture);
+            AppleMedia.CFRelease(picture);
+            return false;
+        }
+
+        if (!game.TryTakeFrame(ref _jpeg, out var size) || video.TrySubmit(_jpeg.AsSpan(0, size)))
+        {
+            return false;
+        }
+
+        // What cannot be encoded still arrives, only larger.
+        kind = RemoteMessageKind.Frame;
+        (_jpeg, buffer) = (buffer, _jpeg);
+        length = size;
+        video.OnSent();
+        return true;
     }
 
     private void OnStateChanged()

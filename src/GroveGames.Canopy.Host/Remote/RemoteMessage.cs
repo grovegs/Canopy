@@ -30,9 +30,9 @@ internal static class RemoteMessage
         }
     }
 
-    public static void WriteFrameHeader(Span<byte> target, ulong tab)
+    public static void WriteFrameHeader(Span<byte> target, RemoteMessageKind kind, ulong tab)
     {
-        target[0] = (byte)RemoteMessageKind.Frame;
+        target[0] = (byte)kind;
         BinaryPrimitives.WriteUInt64LittleEndian(target[1..], tab);
     }
 
