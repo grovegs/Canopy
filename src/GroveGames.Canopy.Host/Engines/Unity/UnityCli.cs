@@ -12,7 +12,6 @@ namespace GroveGames.Canopy.Host.Engines.Unity;
 public sealed class UnityCli : IEngine
 {
     private const string CommandName = "unity";
-    private const string PackageName = "com.grovegames.canopy";
     private const string HiddenArgument = "-canopyHidden";
     private const string DiscardAnswer = "discard";
     private const string SaveAnswer = "save";
@@ -20,6 +19,7 @@ public sealed class UnityCli : IEngine
     private const string DialogAnswerFile = "dialog-answer";
     private const string UpdaterMark = "[API Updater] Updated Files:";
     private const string OpenAnywayAnswer = "more";
+    private const string AddPackageAnswer = "package";
     private const string EditorProgram = "/Unity.app/Contents/MacOS/Unity";
     private const int MaxLines = 10;
 
@@ -134,9 +134,19 @@ public sealed class UnityCli : IEngine
             return EngineResult.Failed("Unity games only run on macOS for now. You can use one on a Mac from here: add that Mac in the menu with the computers.");
         }
 
-        if (!HasPackage(directory))
+        if (!UnityPackage.IsIn(directory))
         {
-            return EngineResult.Failed($"This project doesn't have the Canopy package. Add {PackageName} to it, then try again.");
+            if (answer != AddPackageAnswer)
+            {
+                return AskToAddPackage();
+            }
+
+            var address = UnityPackage.FindAddress();
+
+            if (!UnityPackage.TryAdd(directory, address))
+            {
+                return EngineResult.Failed($"Canopy could not change Packages/manifest.json. Add the package in the Package Manager of Unity from this git URL, then try again:\n\n{address}");
+            }
         }
 
         if (!await FindCommandAsync(cancellationToken).ConfigureAwait(false))
@@ -502,26 +512,6 @@ public sealed class UnityCli : IEngine
         return processes.Count(IsAnyEditor) + opening.Count(directory => !processes.Any(process => IsEditor(process, directory, false)));
     }
 
-    internal static bool HasPackage(string directory)
-    {
-        var packages = Path.Combine(directory, "Packages");
-
-        if (Directory.Exists(Path.Combine(packages, PackageName)))
-        {
-            return true;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(packages, "manifest.json")));
-            return document.RootElement.TryGetProperty("dependencies"u8, out var dependencies) && dependencies.TryGetProperty(PackageName, out _);
-        }
-        catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
     // A crash leaves scene backups that make the next start ask a question. They may hold unsaved work, so they are kept.
     internal static void SetBackupsAside(string directory, string destination)
     {
@@ -540,6 +530,14 @@ public sealed class UnityCli : IEngine
         }
 
         Directory.Delete(backups, recursive: true);
+    }
+
+    private static EngineResult AskToAddPackage()
+    {
+        return EngineResult.Question(
+            "This project needs the Canopy package.",
+            "It shows the game here and passes on your clicks and keys. It works only in the Editor and adds nothing to your builds. Canopy adds one line to Packages/manifest.json.",
+            [new EngineChoice(EngineChoiceKind.Answer, "Add the package", AddPackageAnswer)]);
     }
 
     private static EngineResult AskToOpenMore()
