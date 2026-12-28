@@ -48,7 +48,7 @@ internal static class ListRow
         return panel;
     }
 
-    private static Path CreateDrawing(string data, double thickness)
+    public static Path CreateDrawing(string data, double thickness)
     {
         var drawing = new Path { Data = Geometry.Parse(data), Width = 20, Height = 20, Stretch = Stretch.Uniform, StrokeThickness = thickness, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
         drawing.Classes.Add("icon");

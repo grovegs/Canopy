@@ -252,7 +252,7 @@ public sealed class MobileViewTests
                 window.Show();
 
                 Click(FindSettings(window));
-                Assert.NotNull(Find(window, "Privacy"));
+                Assert.NotNull(Find(window, "Privacy policy"));
                 Assert.Null(Find(window, "Ask again"));
                 Assert.True(view.GoBack());
 
@@ -435,7 +435,7 @@ public sealed class MobileViewTests
 
             Assert.True(view.GoBack());
             Click(FindSettings(window));
-            Assert.NotNull(Find(window, "Privacy"));
+            Assert.NotNull(Find(window, "Privacy policy"));
             Click(window, "Ask again");
             Assert.Null(Find(window, "Ask again"));
             Assert.True(view.GoBack());
