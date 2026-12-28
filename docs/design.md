@@ -430,7 +430,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build works in the same way: tried with Xcode 26.3, where the default registrar fails because the SDK of iOS 26.2 lacks newer types. The project sets these for a device, and `build-dotnet` of `grovegs/actions` builds and signs it.
 
 - Android reports its insets unscaled before the window has its size, so they are read again after a resize. When it replaces the window, it tells that the old one left but not that the new one came.
-- Both simulators showed an HTML game from a Mac at 60 FPS (iPhone 16 Pro, and Android as a phone and as a tablet). Real devices were not tried.
+- Both simulators showed an HTML game from a Mac at 60 FPS (iPhone 16 Pro, and Android as a phone and as a tablet). Android was not tried on a real device.
 
 ### Connection
 
@@ -481,7 +481,7 @@ Apple M2 Pro, macOS 15.4, Avalonia 12.2.2, .NET 11.
 |                                                         | With the terminal flooding                             | 60.2 FPS                                                                                                                    |
 | [3. Tunnel](../spikes/tunnel/README.md), 60 KB frames   | 30 FPS from the internet                               | Pass: 30.2 FPS, frames 73 ms old, 112 ms round trip. At 60 FPS the connection was full and everything waited up to a second |
 
-An HTML game (For The King, 420×800 points at 2x) on a Mac with a locked screen:
+An HTML game (420×800 points at 2x) on a Mac with a locked screen:
 
 | Way to show it                                    | Result                                                                                                           |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -494,13 +494,13 @@ N3b, two Canopy windows in one process over the encrypted connection, with the s
 
 | Game                       | Shown on the second window | Size of a frame | Processor of both windows |
 | -------------------------- | -------------------------- | --------------- | ------------------------- |
-| For The King (HTML)        | 60 FPS                     | about 120 KB    | 52% of one core           |
+| HTML game                  | 60 FPS                     | about 120 KB    | 52% of one core           |
 | `UnityApplication`, Editor | 60 FPS                     | about 390 KB    | 62% of one core           |
 
 - The Mac encodes a frame of 1170×2532 pixels in 3 to 5 ms.
 - 60 such frames a second are 60 to 190 Mbit/s. A slower network shows fewer frames, unless they go as H.264.
 - H.264 for the sample HTML game at 780×1400 pixels (2026-12-28): 1.2 to 2 Mbit/s instead of 23, 7.5 ms to turn a JPEG into H.264 and 2.2 ms to decode it. Through a real Cloudflare tunnel over a home connection with 17 Mbit/s up it was 60 frames a second, and 14 as JPEGs.
-- H.264 for a real Unity game (Picnic Busters, 1178×2556 pixels, M2 Pro, 2026-12-28): 60 frames a second, 8 to 12 Mbit/s. As JPEGs it would need about 200. Through a real Cloudflare tunnel over 17 Mbit/s up it was 59 frames a second, and 5 as JPEGs. With a JPEG in between and one frame at a time it was only 43, even without a network.
+- H.264 for a real Unity game (1178×2556 pixels, M2 Pro, 2026-12-28): 60 frames a second, 8 to 12 Mbit/s. As JPEGs it would need about 200. Through a real Cloudflare tunnel over 17 Mbit/s up it was 59 frames a second, and 5 as JPEGs. With a JPEG in between and one frame at a time it was only 43, even without a network.
 - .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
 
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
@@ -526,7 +526,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N1b | More agents    | **Done** against a mock API: Codex and Antigravity work through one ACP client, and the agent is chosen when a chat starts. Grok is there, but not tried further than its options. No real account was used                               |
 | N2  | Game view      | **Done**, with commands run by hand instead of by the agent. A hidden Unity appears by itself when it enters Play mode; spike 2 numbers hold in a URP project, with pointer and keyboard input                                            |
 | N2b | Tabs           | **Done**, with the agent replaced by a mock API. Two tabs run the same project side by side; a crashed Unity comes back by itself; closing a tab closes its Unity; tabs and chats survive a restart                                       |
-| N2c | HTML games     | **Done** on macOS, and on Linux with a small game. For The King runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                 |
+| N2c | HTML games     | **Done** on macOS, and on Linux with a small game. A real game runs in a tab at 60 FPS with pointer and keyboard, reloads after the agent changes it, and goes on with the screen locked                                                  |
 | N2d | Godot          | **Done** on macOS, with small test projects. GDScript and C# games run without a window, take pointer and keyboard, run again after a change, and ask when they stop. A real game is not tried yet                                        |
 | N3a | Pairing        | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. Two Canopys on one network pair with a link and connect with an encrypted, authenticated connection; a removed device is cut off               |
 | N3b | Shared tabs    | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video |

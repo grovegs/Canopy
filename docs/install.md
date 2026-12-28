@@ -63,7 +63,7 @@ A folder with an `index.html`. Canopy uses Chrome, Edge, Brave or Chromium. A pa
 3. Add the Canopy package. In the Editor, open **Window → Package Manager → + → Install package from git URL** and enter:
 
     ```text
-    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy#v0.1.0-dev
+    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy#v0.4.1-dev
     ```
 
     The end is the version. Use the one of your Canopy, and change both together. If you built Canopy yourself, leave out `#` and what follows.
@@ -78,13 +78,46 @@ Install Godot 4.6 or later in the Applications folder, the .NET edition for a C#
 
 ## 4. Connect another device
 
+A computer needs Canopy, a phone or tablet needs [the phone app](#the-phone-app).
+
 1. Click **This Mac ▾** at the top left (**This computer** on Windows and Linux), choose **Allow access to this Mac…** and turn it on.
 2. Choose **Show code for a phone** and scan it with the camera of the phone. For a computer choose **Copy link for a computer**, and paste it there under **Connect to another computer…**.
 3. Your computer asks whether to allow the device. Choose **Allow**.
 
-A link works once and for 5 minutes, and both devices must be on the same network. Whoever connects can do everything your agents can do, so allow only your own devices. You can remove a device in the same place.
+A link works once and for 5 minutes. Whoever connects can do everything your agents can do, so allow only your own devices. You can remove a device in the same place.
 
-The phone apps are not in a store yet. [Building them](design.md#building) needs extra tools.
+On the same network the devices connect directly. From anywhere else they go through a free Cloudflare tunnel that Canopy opens by itself, so you need no account and no change in your router. Your computer has to be awake. After it restarts, connect once on the same network, so that your other devices learn the new address.
+
+### The phone app
+
+It comes to the App Store and Google Play soon. Until then you can build it yourself from the `Canopy` folder that you [cloned](#or-build-it-yourself). Build it again when you update Canopy on your computer.
+
+#### Android
+
+You need JDK 21 and the [Android SDK](https://developer.android.com/studio) with API 37. Connect the phone with USB debugging turned on:
+
+```bash
+dotnet workload install android
+dotnet publish src/GroveGames.Canopy.Android -c Release
+adb install -r src/GroveGames.Canopy.Android/bin/Release/net11.0-android/publish/com.grovegames.canopy-Signed.apk
+```
+
+If the build does not find them, add `-p:AndroidSdkDirectory=…` and `-p:JavaSdkDirectory=…`.
+
+#### iPhone and iPad
+
+You need a Mac with Xcode, and an Apple account for signing. An app id belongs to one account, so choose your own instead of `com.example.canopy`:
+
+1. In Xcode, make an empty iOS app with that id and your team, and run it once on your device. Xcode then creates the certificate and the profile, and allows the device.
+2. Build Canopy with the same id and install it:
+
+    ```bash
+    dotnet workload install ios
+    dotnet build src/GroveGames.Canopy.iOS -c Release -r ios-arm64 -p:ApplicationId=com.example.canopy
+    xcrun devicectl device install app --device "My iPhone" src/GroveGames.Canopy.iOS/bin/Release/net11.0-ios/ios-arm64/Canopy.app
+    ```
+
+With a free Apple account the app works for 7 days, then you install it again. The [design document](design.md#building) says which version of Xcode fits.
 
 ## Removing Canopy
 
@@ -95,6 +128,6 @@ Delete the app. Settings, conversations and git worktrees are in `~/.canopy`. A 
 - **The agent is not found.** Run its command in a terminal, for example `claude --version`. If that works, restart Canopy.
 - **Unity does not open.** Run `unity --version` in a terminal, and check that the Editor version of your project is installed.
 - **The game view stays empty.** The engine opens once you are signed in to the agent. With Unity, the agent then starts the game: ask for it in the chat. If it stays empty while the game runs, the Canopy package in your project has another version than your Canopy.
-- **Another device cannot connect.** Check that both are on the same network, and that the firewall lets Canopy accept connections.
+- **Another device cannot connect.** Check that your computer is awake and that its firewall lets Canopy accept connections. If it was restarted, connect once on the same network. Update Canopy on both devices.
 
 Still stuck? [Open an issue](https://github.com/grovegs/Canopy/issues/new/choose).
