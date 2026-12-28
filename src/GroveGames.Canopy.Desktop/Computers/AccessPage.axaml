@@ -2,24 +2,38 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Computers.AccessPage">
   <ScrollViewer>
-    <StackPanel MaxWidth="640" Margin="24" Spacing="16">
-      <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
-      <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" />
-      <ToggleSwitch x:Name="AccessSwitch" OnContent="Other devices can connect" OffContent="Other devices cannot connect" />
-      <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />
-      <StackPanel x:Name="LinkPanel" Spacing="8" IsVisible="False">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button x:Name="CodeButton" Classes="accent" Content="Show code for a phone" />
-          <Button x:Name="CopyButton" Content="Copy link for a computer" />
-        </StackPanel>
-        <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="{DynamicResource CardCornerRadius}" ClipToBounds="True" IsVisible="False" />
-        <TextBlock x:Name="LinkText" Classes="secondary" TextWrapping="Wrap" />
-      </StackPanel>
-      <StackPanel x:Name="DevicesPanel" Spacing="8">
-        <TextBlock Classes="secondary" Text="Your devices" />
-        <Border Classes="card">
-          <StackPanel x:Name="DeviceList" Spacing="8" />
+    <StackPanel MaxWidth="760" Margin="32,24" Spacing="32">
+      <StackPanel>
+        <TextBlock x:Name="TitleText" Classes="section" />
+        <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" Margin="0,8,0,4" />
+        <Border Classes="line">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Other devices can connect" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="AccessSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Other devices can connect" />
+            </Grid>
+            <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
         </Border>
+        <Border x:Name="LinkPanel" Classes="line" IsVisible="False">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4" Margin="0,0,16,0">
+                <TextBlock Text="Connect a device" />
+                <TextBlock x:Name="LinkText" Classes="secondary" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="8">
+                <Button x:Name="CodeButton" Classes="accent" Content="Show code for a phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Button x:Name="CopyButton" Content="Copy link for a computer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+              </StackPanel>
+            </Grid>
+            <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="{DynamicResource CardCornerRadius}" ClipToBounds="True" IsVisible="False" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <StackPanel x:Name="DevicesPanel">
+        <TextBlock Classes="section" Text="Your devices" />
+        <StackPanel x:Name="DeviceList" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

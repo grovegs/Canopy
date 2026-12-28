@@ -2,20 +2,49 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Settings.GeneralPage">
   <ScrollViewer>
-    <StackPanel MaxWidth="640" Margin="24" Spacing="16">
-      <TextBlock Text="Updates" FontSize="20" FontWeight="Medium" />
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="4" Margin="0,0,16,0">
-            <TextBlock x:Name="VersionText" />
-            <TextBlock x:Name="StatusText" Classes="secondary" TextWrapping="Wrap" />
-          </StackPanel>
-          <Panel Grid.Column="1" VerticalAlignment="Center">
-            <Button x:Name="CheckButton" Content="Check for updates" />
-            <Button x:Name="UpdateButton" Classes="accent" Content="Update" />
-          </Panel>
-        </Grid>
-      </Border>
+    <StackPanel MaxWidth="760" Margin="32,24" Spacing="32">
+      <StackPanel>
+        <TextBlock Classes="section" Text="Updates" />
+        <Border Classes="line">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4" Margin="0,0,16,0">
+              <TextBlock x:Name="VersionText" />
+              <TextBlock x:Name="StatusText" Classes="secondary" TextWrapping="Wrap" />
+            </StackPanel>
+            <Panel Grid.Column="1" VerticalAlignment="Center">
+              <Button x:Name="CheckButton" Content="Check for updates" />
+              <Button x:Name="UpdateButton" Classes="accent" Content="Update" />
+            </Panel>
+          </Grid>
+        </Border>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Classes="section" Text="About" />
+        <Border Classes="line">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Privacy policy" VerticalAlignment="Center" />
+            <Button x:Name="PrivacyButton" Grid.Column="1" Content="Open" AutomationProperties.Name="Open privacy policy" />
+          </Grid>
+        </Border>
+        <Border Classes="line">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Help and support" VerticalAlignment="Center" />
+            <Button x:Name="HelpButton" Grid.Column="1" Content="Open" AutomationProperties.Name="Open help and support" />
+          </Grid>
+        </Border>
+        <Border Classes="line">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Source code" VerticalAlignment="Center" />
+            <Button x:Name="SourceButton" Grid.Column="1" Content="Open" AutomationProperties.Name="Open source code" />
+          </Grid>
+        </Border>
+        <Border Classes="line">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Licenses" VerticalAlignment="Center" />
+            <Button x:Name="LicensesButton" Grid.Column="1" Content="Open" AutomationProperties.Name="Open licenses" />
+          </Grid>
+        </Border>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

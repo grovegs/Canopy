@@ -9,7 +9,6 @@ public sealed partial class AboutWindow : Window
 {
     private static readonly Uri s_help = new("https://github.com/grovegs/Canopy/blob/main/docs/install.md");
     private static readonly Uri s_support = new("https://github.com/grovegs/Canopy/issues/new/choose");
-    private static readonly Uri s_licenses = new("https://github.com/grovegs/Canopy/blob/main/THIRD_PARTY_NOTICES.md");
 
     public AboutWindow()
     {
@@ -19,7 +18,7 @@ public sealed partial class AboutWindow : Window
         VersionText.Text = AppVersion.Describe();
         HelpButton.Click += (_, _) => OpenPage(s_help);
         SupportButton.Click += (_, _) => OpenPage(s_support);
-        LicensesButton.Click += (_, _) => OpenPage(s_licenses);
+        LicensesButton.Click += (_, _) => OpenPage(ProjectPages.Licenses);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
