@@ -197,16 +197,34 @@ public sealed class UnityCliTests : IDisposable
         Assert.Equal(3, UnityCli.CountEditors(processes, ["/game", "/third"]));
     }
 
-    [Theory]
-    [InlineData("""{"dependencies":{"com.grovegames.canopy":"0.1.0"}}""", true)]
-    [InlineData("""{"dependencies":{}}""", false)]
-    [InlineData("broken", false)]
-    public void HasPackage_Manifest_IsRead(string manifest, bool expected)
+    [Fact]
+    public async Task OpenAsync_WithoutPackage_AsksAndChangesNothing()
     {
-        Directory.CreateDirectory(Path.Combine(_root, "Packages"));
-        File.WriteAllText(Path.Combine(_root, "Packages", "manifest.json"), manifest);
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Unity games run only on macOS.");
 
-        Assert.Equal(expected, UnityCli.HasPackage(_root));
+        const string manifest = """{"dependencies":{}}""";
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "Packages")).FullName, "manifest.json");
+        File.WriteAllText(path, manifest);
+
+        var result = await new UnityCli(_root, TimeProvider.System).OpenAsync(_root, string.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EngineStatus.Question, result.Status);
+        Assert.Equal("Add the package", Assert.Single(result.Choices).Label);
+        Assert.Equal(manifest, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task OpenAsync_ManifestThatCannotBeRead_NamesTheAddress()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Unity games run only on macOS.");
+
+        var unity = new UnityCli(_root, TimeProvider.System);
+        var question = await unity.OpenAsync(_root, string.Empty, TestContext.Current.CancellationToken);
+
+        var result = await unity.OpenAsync(_root, Assert.Single(question.Choices).Value, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EngineStatus.Failed, result.Status);
+        Assert.Contains("https://github.com/grovegs/Canopy.git", result.Details);
     }
 
     [Fact]

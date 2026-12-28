@@ -282,6 +282,8 @@ macOS itself asks once whether Canopy may use the folder a project is in. Until 
 
 Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready` and `unity close --if-saved`. The agent uses `unity recompile` and `unity command editor.playmode start` and `stop`. They need `com.unity.pipeline`, which the Canopy package depends on.
 
+**The package.** When a project does not have it, Canopy asks and adds one line to `Packages/manifest.json` after a click, with the tag of its own version (`upm/v1.2.3`). A local build has no tag and takes the newest package of the repository. Everything else in the file stays as it is. When Canopy cannot change the file, it shows the address for the Package Manager.
+
 ### 5.2 HTML games
 
 A game can be a web page, also inside a Unity project that only wraps it for the stores. Such a project has no game in the Unity Editor, so Canopy runs the page itself. `HtmlEngine` is an `IEngine` like the others.
