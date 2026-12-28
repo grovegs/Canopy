@@ -65,10 +65,10 @@ A folder with an `index.html`. Canopy uses Chrome, Edge, Brave or Chromium. A pa
 3. Add the Canopy package. In the Editor, open **Window → Package Manager → + → Install package from git URL** and enter:
 
     ```text
-    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy#v0.4.1-dev
+    https://github.com/grovegs/Canopy.git#upm/v0.6.0-dev
     ```
 
-    The end is the version. Use the one of your Canopy, and change both together. If you built Canopy yourself, leave out `#` and what follows.
+    The end is the version. Use the one of your Canopy, and change both together. If you built Canopy yourself, use `https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy`.
 
 4. Close the Editor, and open the project folder in Canopy.
 
