@@ -1,7 +1,7 @@
 {
   "name": "com.grovegames.canopy",
   "version": "0.1.0",
-  "displayName": "Canopy",
+  "displayName": "GroveGames.Canopy",
   "description": "Shows the running game in Canopy and takes input from it, in the Unity Editor",
   "unity": "6000.0",
   "documentationUrl": "https://github.com/grovegs/Canopy",

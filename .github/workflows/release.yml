@@ -123,6 +123,57 @@ jobs:
           release-notes: ${{ needs.prepare.outputs.changelog }}
           tester-groups: internal-testers
 
+  android:
+    name: Android
+    if: inputs.environment == 'Development'
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+
+    steps:
+      - name: 📂 Checkout Code
+        uses: actions/checkout@v7
+
+      - name: 🤖 Setup Android
+        uses: grovegs/actions/.github/actions/setup-android@v1
+        with:
+          java-version: "21"
+          android-packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: 🔧 Setup .NET
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1
+        with:
+          global-json-file: global.json
+          workloads: android
+
+      - name: 📦 Build App
+        id: build
+        uses: grovegs/actions/.github/actions/build-dotnet@v1
+        with:
+          project: src/GroveGames.Canopy.Android
+          configuration: Release
+          version: ${{ needs.prepare.outputs.version }}
+          platform: Android
+          filename: Canopy-${{ needs.prepare.outputs.version }}-android
+          android-keystore: ${{ secrets.ANDROID_KEYSTORE_DEV }}
+          android-keystore-user: ${{ secrets.ANDROID_KEYSTORE_USER_DEV }}
+          android-keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
+
+      - name: 🔧 Setup Firebase
+        uses: grovegs/actions/.github/actions/setup-firebase@v1
+
+      - name: 🧪 Publish to Firebase
+        uses: grovegs/actions/.github/actions/publish-firebase@v1
+        with:
+          file: ${{ steps.build.outputs.file }}
+          app-id: ${{ secrets.FIREBASE_APP_ID_ANDROID_DEV }}
+          credentials: ${{ secrets.FIREBASE_CREDENTIALS_DEV }}
+          release-notes: ${{ needs.prepare.outputs.changelog }}
+          tester-groups: internal-testers
+
   publish:
     name: Publish to GitHub
     needs: [prepare, installers]
@@ -150,6 +201,12 @@ jobs:
         uses: grovegs/actions/.github/actions/create-tag@v1
         with:
           version: ${{ needs.prepare.outputs.version }}
+
+      - name: 🏷️ Tag Unity Package
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: git push origin "refs/tags/$(src/GroveGames.Canopy.Unity/tag-package.sh)"
 
       - name: 🚀 Publish to GitHub
         uses: grovegs/actions/.github/actions/publish-github@v1

@@ -6,7 +6,6 @@ using Avalonia.Android;
 namespace GroveGames.Canopy.Android;
 
 [Activity(
-    Label = "Canopy",
     Theme = "@style/Canopy",
     MainLauncher = true,
     Exported = true,

@@ -74,7 +74,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 
 **Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
 
-**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges.
+**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges. Its DEV badge sits closer to the middle for the same reason.
 
 Rubik is a sturdy font, so titles are Medium and only the largest ones SemiBold. macOS draws light text on a dark background 19 to 24% heavier than the font is (measured on macOS 15.4 with Avalonia 12.2.2). Canopy turns that off for itself with `AppleFontSmoothing`, unless the user has set it. The text options of Avalonia do not help at the sizes of the interface.
 
@@ -274,11 +274,15 @@ The hidden Editor needs:
 | Three Editors are already open     | **Question:** try again, or open one more because the plan allows it. Unity's terms allow three Editors at the same time on one computer "unless your Offering Identification permits more" (Editor terms, section 2.8, updated 16 November 2026). Unity does not say that it enforces this, so Canopy counts the running Editors, its own and the user's, without import workers |
 | Unity does not close               | **Question:** try again, or force it to close                                                                                                                                                                                                                                                                                                                                     |
 
+**One folder, several paths.** `unity open` starts the Editor with the path that Unity Hub has for the project, which may lead there through a link. So Canopy compares the real folders when it looks for a running Editor, not the texts.
+
 **Dialogs while the Editor is open.** Unity also asks later, for example when the agent writes a script with an old API. The Editor then stands still, and the `unity` command reports the dialog but cannot answer it. So the package's native plugin looks for an alert twice a second. It writes the texts and buttons to `dialog.json` in the project's `~/.canopy` folder, the tab shows them, and the plugin presses the button named in `dialog-answer`. This works on macOS alerts of any Editor version, without Unity's own `EditorDialogEvents` (6000.7 and later). Closing the tab asks the same question first, because the Editor cannot close before it is answered. Not covered: dialogs Unity draws itself, file pickers, and dialogs before the package is loaded other than the ones above (Q2).
 
 macOS itself asks once whether Canopy may use the folder a project is in. Until the user answers, the engine does not start.
 
 Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready` and `unity close --if-saved`. The agent uses `unity recompile` and `unity command editor.playmode start` and `stop`. They need `com.unity.pipeline`, which the Canopy package depends on.
+
+**The package.** When a project does not have it, Canopy asks and adds one line to `Packages/manifest.json` after a click, with the tag of its own version (`upm/v1.2.3`). A local build has no tag and takes the newest package of the repository. Everything else in the file stays as it is. When Canopy cannot change the file, it shows the address for the Package Manager.
 
 ### 5.2 HTML games
 
@@ -596,7 +600,8 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Development and Production work as in our games and packages. Both build, sign and tag the same way, so what was tested is what gets released. Only Production becomes the latest release.
 - A `-dev` version is an app of its own, as in our games: **Canopy Dev**, `com.grovegames.canopy.dev`, with a DEV badge on the icon (`logo/dev.svg`). It installs next to Canopy. Only the version decides this (`IsDevelopmentVersion`), so there is no setting to forget. Both use `~/.canopy`, because the Unity package looks for the desktop there, so a project is open in only one of them at a time.
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
-- A Development release also builds Canopy Dev for iPhone and iPad and sends it to the testers in Firebase App Distribution, as our games do. It runs only on devices in the provisioning profile. A problem there does not hold up the installers.
+- A Development release also builds Canopy Dev for iOS and for Android and sends both to the testers in Firebase App Distribution, as our games do. On iPhone and iPad it runs only on devices in the provisioning profile. A problem there does not hold up the installers.
+- The number of the release run is the build number of the mobile apps. Android installs an update only over a lower one.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
 - The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
@@ -605,6 +610,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Windows and Linux are built for pull requests and releases, not again on `main`.
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
 - A release has `SHA256SUMS.txt` next to the installers.
+- The Unity package gets a tag of its own, `upm/v1.2.3`, which holds only the package (`tag-package.sh`). Unity shows the version in `package.json`, so the script writes it there. Our packages commit it to `main` instead, but that would need a way around the checks that `main` requires.
 
 ### Recordings in the tests
 
@@ -633,13 +639,13 @@ The tests of parsers use what the real tools wrote, shortened and with paths rep
 
 Grove Games publishes one official Canopy, and the mobile app connects to the user's own computer. Nobody has to publish a version of their own, and there is no server that costs money or holds data. Whoever does publish one uses another name, logo and account.
 
-| System  | Where                                                      | Signed                                                                                                             |
-| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| macOS   | `.dmg` on GitHub                                           | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
-| Windows | Microsoft Store, and setup on GitHub                       | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
-| Linux   | `.deb` and `.tar.gz` on GitHub                             | Not needed. Checksums tell whether the download is intact                                                          |
-| iOS     | Firebase for Canopy Dev, then TestFlight and the App Store | By Apple                                                                                                           |
-| Android | Google Play, and an APK on GitHub                          | With our own key                                                                                                   |
+| System  | Where                                                          | Signed                                                                                                             |
+| ------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `.dmg` on GitHub                                               | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
+| Windows | Microsoft Store, and setup on GitHub                           | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
+| Linux   | `.deb` and `.tar.gz` on GitHub                                 | Not needed. Checksums tell whether the download is intact                                                          |
+| iOS     | Firebase for Canopy Dev, then TestFlight and the App Store     | By Apple                                                                                                           |
+| Android | Firebase for Canopy Dev, then Google Play and an APK on GitHub | With our own key                                                                                                   |
 
 - The apps are `com.grovegames.canopy` on every system, and `com.grovegames.canopy.dev` for development versions, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.

@@ -62,15 +62,15 @@ A folder with an `index.html`. Canopy uses Chrome, Edge, Brave or Chromium. A pa
 
 1. Install the [Unity CLI](https://docs.unity.com/en-us/unity-cli). Canopy opens and closes the Editor with it, and the agent uses it too.
 2. Use Unity 6 or later, with the Editor version of your project installed.
-3. Add the Canopy package. In the Editor, open **Window → Package Manager → + → Install package from git URL** and enter:
+3. Close the Editor, and open the project folder in Canopy. If the project does not have the Canopy package yet, Canopy offers to add it.
 
-    ```text
-    https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy#v0.4.1-dev
-    ```
+You can also add the package yourself. In the Editor, open **Window → Package Manager → + → Install package from git URL** and enter the address with the version of your Canopy at the end:
 
-    The end is the version. Use the one of your Canopy, and change both together. If you built Canopy yourself, leave out `#` and what follows.
+```text
+https://github.com/grovegs/Canopy.git#upm/v0.6.0-dev
+```
 
-4. Close the Editor, and open the project folder in Canopy.
+If you built Canopy yourself, use `https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy`. When you update Canopy, change the version in `Packages/manifest.json` too.
 
 The package works only in the Editor and adds nothing to your builds. If your game still uses the old Input Manager, the picture works but your clicks and keys do not arrive: they come through the Input System.
 
