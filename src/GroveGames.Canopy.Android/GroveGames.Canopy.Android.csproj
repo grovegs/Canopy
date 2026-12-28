@@ -11,7 +11,19 @@
     <ApplicationId>com.grovegames.canopy</ApplicationId>
     <ApplicationTitle>Canopy</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion Condition="'$(GITHUB_RUN_NUMBER)' != ''">$(GITHUB_RUN_NUMBER)</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <AppIcon>icon</AppIcon>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsDevelopmentVersion)' == 'true'">
+    <ApplicationId>com.grovegames.canopy.dev</ApplicationId>
+    <ApplicationTitle>Canopy Dev</ApplicationTitle>
+    <AppIcon>icon_dev</AppIcon>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <AndroidManifestPlaceholders>appIcon=@mipmap/$(AppIcon)</AndroidManifestPlaceholders>
   </PropertyGroup>
 
   <ItemGroup>
