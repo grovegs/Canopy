@@ -21,6 +21,7 @@ internal sealed class Updater : IAsyncDisposable
     private volatile int _percent;
     private bool _disposed;
 
+    public AppVersion Current => _current;
     public UpdateStatus Status => _status;
     public int Percent => _percent;
     public Release? Release => _release;
@@ -67,6 +68,11 @@ internal sealed class Updater : IAsyncDisposable
         {
             _checking = Task.Run(() => CheckAsync(_disposeSource.Token));
         }
+    }
+
+    public async Task<UpdateCheck> CheckNowAsync()
+    {
+        return _status is UpdateStatus.None or UpdateStatus.Available ? await FindAsync(_disposeSource.Token).ConfigureAwait(false) : UpdateCheck.Found;
     }
 
     public async Task DownloadAsync()
@@ -135,7 +141,7 @@ internal sealed class Updater : IAsyncDisposable
         }
     }
 
-    private async Task FindAsync(CancellationToken cancellationToken)
+    private async Task<UpdateCheck> FindAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -147,9 +153,12 @@ internal sealed class Updater : IAsyncDisposable
                 _release = release;
                 Show(UpdateStatus.Available);
             }
+
+            return _release is null ? UpdateCheck.NothingNewer : UpdateCheck.Found;
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or KeyNotFoundException or InvalidOperationException or UriFormatException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or KeyNotFoundException or InvalidOperationException or UriFormatException or OperationCanceledException)
         {
+            return UpdateCheck.NoAnswer;
         }
     }
 

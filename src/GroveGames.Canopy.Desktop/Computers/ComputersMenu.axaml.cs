@@ -13,6 +13,7 @@ public sealed partial class ComputersMenu : UserControl
     public event Action<RemoteComputer>? RemoveChosen;
     public event Action? ConnectChosen;
     public event Action? AccessChosen;
+    public event Action? SettingsChosen;
     public event Action? AboutChosen;
 
     public ComputersMenu()
@@ -34,6 +35,7 @@ public sealed partial class ComputersMenu : UserControl
         AddItem("Connect to another computer…", string.Empty, false, () => ConnectChosen?.Invoke());
         AddItem($"Use {ThisComputer.LabelInText} from another device…", string.Empty, false, () => AccessChosen?.Invoke());
         Items.Children.Add(new Separator());
+        AddItem("Settings…", string.Empty, false, () => SettingsChosen?.Invoke());
         AddItem($"About {ProductName.Value}", AppVersion.Describe(), false, () => AboutChosen?.Invoke());
     }
 

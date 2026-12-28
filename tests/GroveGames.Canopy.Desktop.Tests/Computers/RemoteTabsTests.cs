@@ -349,6 +349,7 @@ public sealed class RemoteTabsTests
     {
         ClickItem(window, "▾");
         ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
+        window.UpdateLayout();
     }
 
     private static void ClickItem(ILogical parent, string label)

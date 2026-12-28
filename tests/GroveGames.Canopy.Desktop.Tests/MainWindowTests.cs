@@ -12,6 +12,7 @@ using Avalonia.LogicalTree;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
+using GroveGames.Canopy.Desktop.Settings;
 using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
@@ -272,6 +273,7 @@ public sealed class MainWindowTests
         }
 
         ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
+        window.UpdateLayout();
     }
 
     private static void ClickItem(ILogical parent, string label)
@@ -367,17 +369,55 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task About_InTheMenu_SaysWhoMadeIt()
+    public Task About_InTheMenu_OpensOneWindowThatClosesWithCanopy()
     {
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
 
             ChooseInMenu(window, $"About {ProductName.Value}");
-            Assert.True(IsShown(window, "Made by Grove Games"));
+            ChooseInMenu(window, $"About {ProductName.Value}");
 
-            Click(window, "Close");
-            Assert.False(IsShown(window, "Made by Grove Games"));
+            var about = Assert.IsType<AboutWindow>(Assert.Single(window.OwnedWindows));
+            Assert.True(IsShown(about, "Made by Grove Games"));
+            await CloseAsync(window);
+            Assert.False(about.IsVisible);
+        });
+    }
+
+    [Fact]
+    public Task Settings_ClosedWithEscape_ShowsTheTabsAgain()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+
+            ChooseInMenu(window, "Settings…");
+            Assert.True(IsShown(window, "Updates"));
+            Assert.False(IsShown(window, "Your devices"));
+            Click(window, "Other devices");
+            Assert.False(IsShown(window, "Updates"));
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.False(IsShown(window, "Settings"));
+            Assert.True(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Settings_CheckForUpdates_FindsOneAndOffersIt()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var updater = new Updater(Path.Combine(root, "data"), new AppVersion(new Version(0, 4, 0), false), new HttpClient(new TestHandler()), new TestInstaller(), TimeProvider.System);
+            var window = Open(root, engine, Path.Combine(root, "One"), updater);
+
+            window.CheckForUpdates();
+            await WaitForAsync(() => IsShown(window, "0.5.0 is available."));
+
+            window.GetLogicalDescendants().OfType<GeneralPage>().Single().GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown()).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.True(IsShown(window, "Update to"));
             await CloseAsync(window);
         });
     }

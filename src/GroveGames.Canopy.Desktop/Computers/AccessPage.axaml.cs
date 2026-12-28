@@ -26,8 +26,6 @@ public sealed partial class AccessPage : UserControl
         _ => "Both devices must be on the same network.",
     };
 
-    public event Action? Closed;
-
     public AccessPage(RemoteAccess access)
     {
         ArgumentNullException.ThrowIfNull(access);
@@ -41,7 +39,6 @@ public sealed partial class AccessPage : UserControl
         CopyButton.Click += OnCopyClick;
         _code = new QrCodeView();
         CodePanel.Child = _code;
-        DoneButton.Click += (_, _) => Closed?.Invoke();
     }
 
     public void Open()
@@ -52,23 +49,13 @@ public sealed partial class AccessPage : UserControl
         ShowCode();
     }
 
-    private void ShowCode()
+    public void Refresh()
     {
-        if (!_access.IsOn)
+        if (!AccessSwitch.IsEnabled)
         {
             return;
         }
 
-        _code.Show(_access.CreateLink().ToString());
-        _devicesBefore = _access.Devices.Length;
-        _hasLink = true;
-        CodePanel.IsVisible = true;
-        CodeButton.Content = "New code";
-        LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
-    }
-
-    public void Refresh()
-    {
         _isShowing = true;
         AccessSwitch.IsChecked = _access.IsOn;
         _isShowing = false;
@@ -92,6 +79,21 @@ public sealed partial class AccessPage : UserControl
         }
 
         DevicesPanel.IsVisible = DeviceList.Children.Count > 0;
+    }
+
+    private void ShowCode()
+    {
+        if (!_access.IsOn)
+        {
+            return;
+        }
+
+        _code.Show(_access.CreateLink().ToString());
+        _devicesBefore = _access.Devices.Length;
+        _hasLink = true;
+        CodePanel.IsVisible = true;
+        CodeButton.Content = "New code";
+        LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
     }
 
     private void HideCode()

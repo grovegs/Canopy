@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Computers.AccessPage">
   <ScrollViewer>
-    <StackPanel Width="440" Margin="0,24" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <StackPanel MaxWidth="640" Margin="24" Spacing="16">
       <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
       <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" />
       <ToggleSwitch x:Name="AccessSwitch" OnContent="Other devices can connect" OffContent="Other devices cannot connect" />
@@ -19,7 +19,6 @@
         <TextBlock Classes="secondary" Text="Your devices" />
         <StackPanel x:Name="DeviceList" Spacing="4" />
       </StackPanel>
-      <Button x:Name="DoneButton" Content="Done" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>
