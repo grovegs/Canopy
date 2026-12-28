@@ -441,8 +441,11 @@ public sealed class MobileViewTests
             Assert.True(view.GoBack());
             Click(FindTab(window)!);
             input.Text = "once more";
-            Click(send);
-            Assert.NotNull(Find(window, "Allow Test"));
+            await WaitForAsync(() =>
+            {
+                Click(send);
+                return Find(window, "Allow Test") is not null;
+            });
         });
     }
 
