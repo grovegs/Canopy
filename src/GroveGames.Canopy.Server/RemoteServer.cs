@@ -251,7 +251,7 @@ public sealed class RemoteServer : IAsyncDisposable
             var name = CleanName(hello.Name);
             var status = await DecideAsync(connection.Fingerprint, name, hello.Secret, left).ConfigureAwait(false);
 
-            if (status == RemoteConnectStatus.Connected && !Register(connection, name))
+            if (status == RemoteConnectStatus.Connected && !Register(connection, name, hello.TakesVideo))
             {
                 status = RemoteConnectStatus.NotPaired;
             }
@@ -307,7 +307,7 @@ public sealed class RemoteServer : IAsyncDisposable
     }
 
     // A device can be removed, or the server stopped, while it is connecting.
-    private bool Register(RemoteConnection connection, string name)
+    private bool Register(RemoteConnection connection, string name, bool takesVideo)
     {
         lock (_lock)
         {
@@ -316,7 +316,7 @@ public sealed class RemoteServer : IAsyncDisposable
                 return false;
             }
 
-            connection.Accept(name);
+            connection.Accept(name, takesVideo);
             _devices.Set(new RemotePeer(connection.Fingerprint, name, _timeProvider.GetUtcNow(), []));
             _connections.Add(connection);
             return true;

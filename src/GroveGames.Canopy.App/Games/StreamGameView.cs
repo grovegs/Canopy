@@ -7,11 +7,12 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 using SkiaSharp;
 
 namespace GroveGames.Canopy.App.Games;
 
-// Shows a game that comes as JPEGs.
+// Shows a game that comes as JPEGs or as pixels.
 internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 {
     private readonly IGameStream _stream;
@@ -176,6 +177,12 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 
     private unsafe bool Read(int length)
     {
+        if (RawPicture.TryRead(_frame.AsSpan(0, length), out var width, out var height))
+        {
+            Copy(_frame.AsSpan(RawPicture.HeaderSize, length - RawPicture.HeaderSize), new PixelSize(width, height));
+            return true;
+        }
+
         fixed (byte* pointer = _frame)
         {
             using var data = SKData.Create((nint)pointer, length);
@@ -187,17 +194,32 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             }
 
             var size = new PixelSize(codec.Info.Width, codec.Info.Height);
-
-            if (_next?.PixelSize != size)
-            {
-                _next?.Dispose();
-                _next = new WriteableBitmap(size, new Vector(96, 96), PixelFormats.Bgra8888, AlphaFormat.Opaque);
-            }
-
-            using var target = _next.Lock();
+            using var target = Lock(size);
             var info = new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
             return codec.GetPixels(info, target.Address, target.RowBytes, SKCodecOptions.Default) == SKCodecResult.Success;
         }
+    }
+
+    private unsafe void Copy(ReadOnlySpan<byte> pixels, PixelSize size)
+    {
+        using var target = Lock(size);
+        var row = size.Width * RawPicture.PixelSize;
+
+        for (var y = 0; y < size.Height; y++)
+        {
+            pixels.Slice(y * row, row).CopyTo(new Span<byte>((byte*)target.Address + y * target.RowBytes, row));
+        }
+    }
+
+    private ILockedFramebuffer Lock(PixelSize size)
+    {
+        if (_next?.PixelSize != size)
+        {
+            _next?.Dispose();
+            _next = new WriteableBitmap(size, new Vector(96, 96), PixelFormats.Bgra8888, AlphaFormat.Opaque);
+        }
+
+        return _next.Lock();
     }
 
     private void Show()

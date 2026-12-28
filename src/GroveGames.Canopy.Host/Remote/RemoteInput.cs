@@ -115,7 +115,7 @@ internal readonly struct RemoteInput
         var y = BinaryPrimitives.ReadDoubleLittleEndian(source[24..]);
         var scale = BinaryPrimitives.ReadDoubleLittleEndian(source[32..]);
 
-        if (kind > RemoteInputKind.Reset || !Enum.IsDefined(phase) || !Enum.IsDefined(button) || !double.IsFinite(x) || !double.IsFinite(y))
+        if (kind > RemoteInputKind.Restart || !Enum.IsDefined(phase) || !Enum.IsDefined(button) || !double.IsFinite(x) || !double.IsFinite(y))
         {
             return false;
         }

@@ -1,4 +1,5 @@
 ﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -10,6 +11,7 @@ internal sealed class SharedTab : IDisposable
 
     private readonly LocalWorkspace _workspace;
     private readonly GameViewer? _game;
+    private readonly VideoSender? _video;
     private readonly Action _changed;
     private readonly Action _frameReady;
     private bool _isStateNew;
@@ -22,13 +24,14 @@ internal sealed class SharedTab : IDisposable
     public GameViewer? Game => _game;
 
     // The changed action comes from the UI thread, the other one from any.
-    public SharedTab(LocalWorkspace workspace, Action changed, Action frameReady)
+    public SharedTab(LocalWorkspace workspace, VideoSender? video, Action changed, Action frameReady)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(changed);
         ArgumentNullException.ThrowIfNull(frameReady);
 
         _workspace = workspace;
+        _video = video;
         _changed = changed;
         _frameReady = frameReady;
         _isStateNew = true;
@@ -79,21 +82,47 @@ internal sealed class SharedTab : IDisposable
     }
 
     // A slow device gets fewer frames instead of old ones.
-    public bool TryTakeFrame(ref byte[] buffer, out int length)
+    public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out ReadOnlyMemory<byte> frame)
     {
-        length = 0;
+        kind = RemoteMessageKind.Frame;
+        frame = default;
+        var canSend = _video is null ? Volatile.Read(ref _framesOnTheWay) < MaxFramesOnTheWay : _video.CanSend;
 
-        if (_game is null || Volatile.Read(ref _framesOnTheWay) >= MaxFramesOnTheWay || !_game.TryTakeFrame(ref buffer, out length))
+        if (_game is null || !canSend || !_game.TryTakeFrame(ref buffer, out var length))
         {
             return false;
         }
 
-        Interlocked.Increment(ref _framesOnTheWay);
+        if (_video is null)
+        {
+            Interlocked.Increment(ref _framesOnTheWay);
+            frame = buffer.AsMemory(0, length);
+            return true;
+        }
+
+        // What cannot be encoded still arrives, only larger.
+        if (_video.TryEncode(buffer.AsSpan(0, length), out frame))
+        {
+            kind = RemoteMessageKind.Video;
+        }
+        else
+        {
+            frame = buffer.AsMemory(0, length);
+        }
+
+        _video.OnSent();
         return true;
+    }
+
+    public void RestartVideo()
+    {
+        _video?.Restart();
     }
 
     public void OnFrameReceived()
     {
+        _video?.OnReceived();
+
         if (Interlocked.Decrement(ref _framesOnTheWay) < 0)
         {
             Interlocked.Increment(ref _framesOnTheWay);
@@ -112,6 +141,8 @@ internal sealed class SharedTab : IDisposable
             _game.FrameReady -= _frameReady;
             _game.Dispose();
         }
+
+        _video?.Dispose();
     }
 
     private void OnStateChanged()

@@ -20,11 +20,13 @@ public sealed class RemoteConnection : IAsyncDisposable
     private byte[] _sendBuffer;
     private string _name;
     private int _maxMessage;
+    private bool _takesVideo;
     private volatile int _disposed;
 
     public string Fingerprint => _fingerprint;
     public string Name => _name;
     public Task Closed => _closed.Task;
+    public bool TakesVideo => _takesVideo;
 
     internal RemoteConnection(Stream stream, string fingerprint)
     {
@@ -122,9 +124,10 @@ public sealed class RemoteConnection : IAsyncDisposable
     }
 
     // Until then the other side is a stranger and may send only little.
-    internal void Accept(string name)
+    internal void Accept(string name, bool takesVideo = false)
     {
         _name = name;
+        _takesVideo = takesVideo;
         _maxMessage = MaxMessage;
     }
 
