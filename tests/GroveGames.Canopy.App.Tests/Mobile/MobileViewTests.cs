@@ -160,7 +160,7 @@ public sealed class MobileViewTests
             var data = Directory.CreateDirectory(Path.Combine(root, "phone")).FullName;
             var context = SynchronizationContext.Current!;
             await using (var workspaces = new LocalWorkspaces(hasAgent ? [new TestAgent()] : [], [new TestEngine()], static _ => null, Path.Combine(root, "mac"), TimeProvider.System))
-            await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), TimeProvider.System))
+            await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), null, TimeProvider.System))
             await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
             {
                 workspaces.Restore(game);
@@ -394,7 +394,7 @@ public sealed class MobileViewTests
             var context = SynchronizationContext.Current!;
 
             await using (var workspaces = new LocalWorkspaces([new TestAgent()], [new TestEngine()], static _ => null, root, TimeProvider.System))
-            await using (var access = new RemoteAccess(root, "Work PC", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), TimeProvider.System))
+            await using (var access = new RemoteAccess(root, "Work PC", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), null, TimeProvider.System))
             {
                 workspaces.Restore(Directory.CreateDirectory(Path.Combine(root, "Other")).FullName);
                 await access.TurnOnAsync(TestContext.Current.CancellationToken);

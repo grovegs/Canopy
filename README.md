@@ -40,7 +40,7 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 - **A tab for every job.** Work on several games at once, or twice on the same one: the second tab gets its own git worktree. A tab tells you when it needs you.
 - **No engine to look after.** Canopy opens the engine with the tab and closes it again. The agent runs the game, stops it and recompiles.
 - **Your agent, your account.** Canopy runs the command-line agent you installed, as it is. It never sees your credentials and never skips a permission.
-- **From your other devices, and only yours.** Pair a phone with a QR code, or another computer with a link. The connection is encrypted from device to device, and nothing listens until you turn it on. For now both need to be on the same network.
+- **From your other devices, and only yours.** Pair a phone with a QR code, or another computer with a link. The connection is encrypted from device to device, and nothing listens until you turn it on. On the same network it is direct, and from elsewhere it goes through a free Cloudflare tunnel that sees only encrypted data.
 
 <p align="center">
   <img src="docs/images/phone.png" width="760" alt="Canopy on a phone: the list of tabs, a chat, and the game being played" />

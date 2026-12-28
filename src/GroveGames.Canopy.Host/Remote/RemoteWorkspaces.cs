@@ -38,6 +38,9 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
     public event Action? Changed;
 
+    // Comes from any thread.
+    internal event Action<ImmutableArray<string>>? AddressesChanged;
+
     internal RemoteWorkspaces(SynchronizationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -246,6 +249,9 @@ public sealed class RemoteWorkspaces : IWorkspaces
                 case RemoteMessageKind.Chat:
                     var chat = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteChat);
                     _context.Post(_ => ShowChat(chat), null);
+                    break;
+                case RemoteMessageKind.Addresses:
+                    AddressesChanged?.Invoke(RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteAddresses).Addresses);
                     break;
                 case RemoteMessageKind.Reply:
                     var reply = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteReply);

@@ -1,0 +1,243 @@
+﻿using System.Diagnostics;
+using System.Net;
+using GroveGames.Canopy.Server.Tunnels;
+
+namespace GroveGames.Canopy.Server.Tests.Tunnels;
+
+// The program is a script that waits, and its status page is answered here, with the answers of cloudflared 2026.12.2.
+public sealed class TunnelTests : IAsyncLifetime
+{
+    // Waits are over at once, except the ones for an answer.
+    private sealed class TestTimeProvider : TimeProvider
+    {
+        private long _elapsed;
+
+        public override long GetTimestamp()
+        {
+            return System.GetTimestamp() + Interlocked.Read(ref _elapsed);
+        }
+
+        public void Advance(TimeSpan time)
+        {
+            Interlocked.Add(ref _elapsed, (long)(time.TotalSeconds * TimestampFrequency));
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            return System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(5), period);
+        }
+    }
+
+    private sealed class TestHandler : HttpMessageHandler
+    {
+        private volatile string _host;
+        private volatile bool _isConnected;
+        private volatile bool _isOnline;
+
+        public TestHandler()
+        {
+            _host = "some-words-here.trycloudflare.com";
+            _isConnected = true;
+            _isOnline = true;
+        }
+
+        public void Set(string host, bool isConnected, bool isOnline)
+        {
+            _host = host;
+            _isOnline = isOnline;
+            _isConnected = isConnected;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var address = request.RequestUri!;
+
+            if (address.Host != "127.0.0.1")
+            {
+                return _isOnline ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)) : throw new HttpRequestException("Offline.");
+            }
+
+            var isReady = address.AbsolutePath == "/ready";
+            var text = isReady ? $"{{\"status\":200,\"readyConnections\":{(_isConnected ? 1 : 0)}}}" : $"{{\"hostname\":\"{_host}\"}}";
+            return Task.FromResult(new HttpResponseMessage(isReady && !_isConnected ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK) { Content = new StringContent(text) });
+        }
+    }
+
+    private readonly string _directory;
+    private readonly string _program;
+    private readonly TestTimeProvider _time;
+    private readonly TestHandler _handler;
+    private int _downloads;
+
+    private string StatePath => Path.Combine(_directory, "remote", "tunnel", "running");
+
+    public TunnelTests()
+    {
+        _directory = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+        _program = Path.Combine(_directory, "program");
+        _time = new TestTimeProvider();
+        _handler = new TestHandler();
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The program is a shell script.");
+        await File.WriteAllTextAsync(_program, "#!/bin/sh\necho \"$@\" > \"$0.arguments\"\nexec sleep 300\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(_program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await using (var tunnel = Create())
+        {
+            await tunnel.StopAsync();
+        }
+
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    private Tunnel Create()
+    {
+        return new Tunnel(_directory, new HttpClient(_handler, disposeHandler: false), GetProgramAsync, _time);
+    }
+
+    private Task<string> GetProgramAsync(CancellationToken cancellationToken)
+    {
+        _downloads++;
+        return Task.FromResult(_program);
+    }
+
+    private int ReadProcess()
+    {
+        return int.Parse(File.ReadAllText(StatePath).Split(' ')[0]);
+    }
+
+    private static bool IsRunning(int id)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "Timed out.");
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Start_Connected_HasAnAddressAndLeadsToThePort()
+    {
+        await using var tunnel = Create();
+
+        tunnel.Start(47810);
+        Assert.Equal(TunnelStatus.Starting, tunnel.Status);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+
+        Assert.Equal(new Uri("wss://some-words-here.trycloudflare.com/"), tunnel.Address);
+        await WaitForAsync(() => File.Exists(_program + ".arguments") && File.ReadAllText(_program + ".arguments").Contains("--url http://localhost:47810\n"));
+    }
+
+    [Fact]
+    public async Task Dispose_ThenAnotherCanopy_GoesOnWithTheSameTunnel()
+    {
+        var first = Create();
+        first.Start(47810);
+        await WaitForAsync(() => first.Status == TunnelStatus.Ready);
+        var process = ReadProcess();
+        await first.DisposeAsync();
+        Assert.True(IsRunning(process));
+
+        await using var second = Create();
+        second.Start(47810);
+        await WaitForAsync(() => second.Status == TunnelStatus.Ready);
+
+        Assert.Equal(process, ReadProcess());
+        Assert.Equal(1, _downloads);
+    }
+
+    [Fact]
+    public async Task Stop_EndsTheProgram()
+    {
+        await using var tunnel = Create();
+        tunnel.Start(47810);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+        var process = ReadProcess();
+
+        await tunnel.StopAsync();
+
+        await WaitForAsync(() => !IsRunning(process));
+        Assert.Null(tunnel.Address);
+        Assert.Equal(TunnelStatus.Off, tunnel.Status);
+    }
+
+    [Fact]
+    public async Task ProgramEnds_OpensANewOne()
+    {
+        await using var tunnel = Create();
+        tunnel.Start(47810);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+        _handler.Set("other-words.trycloudflare.com", isConnected: false, isOnline: true);
+
+        using (var process = Process.GetProcessById(ReadProcess()))
+        {
+            process.Kill();
+        }
+
+        await WaitForAsync(() => _downloads == 2);
+        _handler.Set("other-words.trycloudflare.com", isConnected: true, isOnline: true);
+
+        await WaitForAsync(() => tunnel.Address?.Host == "other-words.trycloudflare.com");
+    }
+
+    [Fact]
+    public async Task Disconnected_KeepsTheAddressUntilTheInternetIsBackWithoutIt()
+    {
+        await using var tunnel = Create();
+        tunnel.Start(47810);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+        var process = ReadProcess();
+
+        _handler.Set("some-words-here.trycloudflare.com", isConnected: false, isOnline: false);
+        _time.Advance(TimeSpan.FromHours(1));
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(process, ReadProcess());
+        Assert.NotNull(tunnel.Address);
+
+        _handler.Set("some-words-here.trycloudflare.com", isConnected: false, isOnline: true);
+        await WaitForAsync(() => _downloads == 2);
+        Assert.False(IsRunning(process));
+    }
+
+    [Fact]
+    public async Task Start_NoAddress_FailsAndKeepsTrying()
+    {
+        _handler.Set("example.com", isConnected: true, isOnline: true);
+        await using var tunnel = Create();
+        var hasFailed = false;
+        tunnel.Changed += () => hasFailed |= tunnel.Status == TunnelStatus.Failed;
+        tunnel.Start(47810);
+        await WaitForAsync(() => _downloads == 1);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await WaitForAsync(() => hasFailed);
+        _handler.Set("some-words-here.trycloudflare.com", isConnected: true, isOnline: true);
+
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+    }
+}

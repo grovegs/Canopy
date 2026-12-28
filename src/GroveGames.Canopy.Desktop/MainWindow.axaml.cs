@@ -17,6 +17,7 @@ using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 using GroveGames.Canopy.Server;
+using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Desktop;
 
@@ -54,7 +55,7 @@ public sealed partial class MainWindow : Window
         _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame);
         _panes = [];
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), timeProvider);
+        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), IPAddress.IsLoopback(remoteEndPoint.Address) ? null : new Tunnel(dataDirectory, timeProvider), timeProvider);
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
         _menu = new ComputersMenu();
         _accessPage = new AccessPage(_access) { IsVisible = false };

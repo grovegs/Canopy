@@ -62,7 +62,7 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 
     private RemoteAccess CreateAccess(int port)
     {
-        return new RemoteAccess(Path.Combine(_directory, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, port), static (_, _) => Task.FromResult(true), ServeAsync, _time);
+        return new RemoteAccess(Path.Combine(_directory, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, port), static (_, _) => Task.FromResult(true), ServeAsync, null, _time);
     }
 
     private RemoteComputers CreateComputers()
@@ -171,7 +171,7 @@ public sealed class RemoteComputersTests : IAsyncLifetime
     public async Task TurnOn_PortIsTaken_ThrowsAndStaysOff()
     {
         await _access.TurnOnAsync(Token);
-        await using var second = new RemoteAccess(Path.Combine(_directory, "other"), "Other", new IPEndPoint(IPAddress.Loopback, _port), static (_, _) => Task.FromResult(true), ServeAsync, _time);
+        await using var second = new RemoteAccess(Path.Combine(_directory, "other"), "Other", new IPEndPoint(IPAddress.Loopback, _port), static (_, _) => Task.FromResult(true), ServeAsync, null, _time);
 
         await Assert.ThrowsAnyAsync<IOException>(() => second.TurnOnAsync(Token));
 
