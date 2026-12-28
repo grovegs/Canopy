@@ -161,12 +161,39 @@ public sealed class TunnelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Dispose_ThenAnotherCanopy_GoesOnWithTheSameTunnel()
+    public async Task Dispose_EndsTheProgram()
+    {
+        var tunnel = Create();
+        tunnel.Start(47810);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+        var process = ReadProcess();
+
+        await tunnel.DisposeAsync();
+
+        await WaitForAsync(() => !IsRunning(process));
+        Assert.False(File.Exists(StatePath));
+    }
+
+    [Fact]
+    public async Task Dispose_NeverStarted_LeavesTheTunnelOfAnotherCanopyAlone()
+    {
+        await using var tunnel = Create();
+        tunnel.Start(47810);
+        await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
+
+        await Create().DisposeAsync();
+
+        Assert.True(IsRunning(ReadProcess()));
+    }
+
+    [Fact]
+    public async Task LeaveOpen_ThenAnotherCanopy_GoesOnWithTheSameTunnel()
     {
         var first = Create();
         first.Start(47810);
         await WaitForAsync(() => first.Status == TunnelStatus.Ready);
         var process = ReadProcess();
+        first.LeaveOpen();
         await first.DisposeAsync();
         Assert.True(IsRunning(process));
 

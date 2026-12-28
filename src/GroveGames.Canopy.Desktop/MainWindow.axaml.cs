@@ -187,6 +187,12 @@ public sealed partial class MainWindow : Window
 
         _isClosing = true;
         _connectPage.Stop();
+
+        if (_updater.Status == UpdateStatus.Ready)
+        {
+            _access.LeaveTunnelOpen();
+        }
+
         await Task.WhenAll(_access.DisposeAsync().AsTask(), _computers.DisposeAsync().AsTask(), _updater.DisposeAsync().AsTask());
         await _workspaces.DisposeAsync();
         Close();

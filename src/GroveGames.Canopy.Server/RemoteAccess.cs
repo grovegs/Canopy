@@ -126,6 +126,11 @@ public sealed class RemoteAccess : IAsyncDisposable
         Changed?.Invoke();
     }
 
+    public void LeaveTunnelOpen()
+    {
+        _tunnel?.LeaveOpen();
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)

@@ -31,6 +31,7 @@ public sealed class Tunnel : IAsyncDisposable
     private Task _task;
     private volatile Uri? _address;
     private volatile TunnelStatus _status;
+    private bool _isLeftOpen;
     private bool _disposed;
 
     public Uri? Address => _address;
@@ -73,6 +74,11 @@ public sealed class Tunnel : IAsyncDisposable
         _task = Task.Run(() => RunAsync(port, _stopSource.Token));
     }
 
+    public void LeaveOpen()
+    {
+        _isLeftOpen = true;
+    }
+
     public async Task StopAsync()
     {
         await LeaveAsync().ConfigureAwait(false);
@@ -87,7 +93,14 @@ public sealed class Tunnel : IAsyncDisposable
         }
 
         _disposed = true;
+        var isOurs = _status != TunnelStatus.Off;
         await LeaveAsync().ConfigureAwait(false);
+
+        if (isOurs && !_isLeftOpen)
+        {
+            End();
+        }
+
         _stopSource.Dispose();
         _http.Dispose();
     }
