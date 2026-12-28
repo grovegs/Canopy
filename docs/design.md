@@ -61,7 +61,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 
 **Message box.** The text has the whole width and grows to 40% of the chat's height, so a long message can be read while it is written. Below it are a button for files, what is chosen about the agent, "Stop" while the agent works, and "Send". Enter sends, Shift+Enter starts a new line.
 
-- **While the agent works** the user can go on writing. A message then waits above the box as "Next" and goes out when the agent is done. "Edit" takes it back. More messages join the one that waits. Canopy keeps it, not the agent, so this works with every CLI and shows on every device.
+- **While the agent works** the user can go on writing. A message then waits above the box as "Next" and goes out when the agent is done. "Edit" takes it back, and "Send now" stops the agent so that it goes out at once. It also goes out when the agent's program ends unexpectedly, which starts it again. More messages join the one that waits. Canopy keeps it, not the agent, so this works with every CLI and shows on every device.
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
 - **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one. The commands of the engine come first (below).
 - **Files of the project:** an at sign lists files whose path has the typed text. It is a way to name a file, not to browse.

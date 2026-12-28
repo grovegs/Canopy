@@ -327,6 +327,9 @@ public sealed class RemoteSession
                 // No text means no size.
                 workspace.Resize(GameSize.TryParse(command.Text, out var size) ? size : default);
                 break;
+            case RemoteCommandKind.SendNow:
+                workspace.SendNow();
+                break;
             case RemoteCommandKind.Interrupt:
                 workspace.Interrupt();
                 break;

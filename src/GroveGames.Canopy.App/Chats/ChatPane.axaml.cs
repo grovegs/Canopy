@@ -68,6 +68,7 @@ public sealed partial class ChatPane : UserControl
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
         TakeBackButton.Click += OnTakeBackClick;
+        SendNowButton.Click += (_, _) => _workspace.SendNow();
         BackButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
@@ -193,6 +194,7 @@ public sealed partial class ChatPane : UserControl
         }
 
         WaitingRow.IsVisible = state.Waiting is not null;
+        SendNowButton.IsVisible = state.IsWorking;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
         // The keyboard comes when the user wants to write.
@@ -249,10 +251,20 @@ public sealed partial class ChatPane : UserControl
 
     private void ShowPermission(WorkspacePermission? permission)
     {
+        // The rest of the state changes while the user reads. An agent that starts again also starts to count again.
+        if (permission?.Id == _permission?.Id && permission?.Text == _permission?.Text)
+        {
+            return;
+        }
+
         _permission = permission;
         PermissionCard.IsVisible = permission is not null;
         PermissionTitle.Text = permission?.Title;
-        PermissionText.Text = permission?.Text;
+        var text = permission?.Text.Trim('\r', '\n');
+        PermissionText.Text = permission is not null && string.IsNullOrWhiteSpace(text) ? $"{_workspace.State.AgentName} did not say what exactly it wants to do." : text;
+
+        // Else it stays where the user has scrolled the one before to, and shows only the end of this one.
+        PermissionScroll.ScrollToHome();
         AlwaysAllowButton.IsVisible = permission?.CanAlwaysAllow == true;
     }
 

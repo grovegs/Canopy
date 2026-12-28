@@ -228,6 +228,15 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
+    // The message can be on its way already when another device asks for this, and must not be stopped then.
+    public void SendNow()
+    {
+        if (_waiting is not null)
+        {
+            Interrupt();
+        }
+    }
+
     // Two devices can answer the same request. Only the first one counts.
     public async void Answer(string permissionId, AgentPermissionAnswer answer)
     {
@@ -466,6 +475,16 @@ internal sealed class AgentChat : IAsyncDisposable
         return [.. Options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
     }
 
+    private async Task SendWaitingAsync(Task closing)
+    {
+        await closing;
+
+        if (_waiting is { } waiting && !_isWorking && !_isSwitching && !_disposed && _notice is null)
+        {
+            await SendAsync(waiting);
+        }
+    }
+
     private Task SendAsync(WaitingMessage message)
     {
         _waiting = null;
@@ -575,12 +594,7 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.TurnCompleted:
                 EndTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
-
-                if (_waiting is { } waiting && !_isWorking && _notice is null)
-                {
-                    _ = SendAsync(waiting);
-                }
-
+                _ = SendWaitingAsync(Task.CompletedTask);
                 break;
             case AgentEventKind.SettingChanged:
                 _sessionSettings = Replace(_sessionSettings, agentEvent.Id, agentEvent.Text);
@@ -594,8 +608,9 @@ internal sealed class AgentChat : IAsyncDisposable
                 ShowSignIn(_agent!, AgentStatus.SignedOut);
                 break;
             case AgentEventKind.Stopped:
-                _ = CloseSessionAsync();
-                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : $"{_agent!.Name} stopped. Send a message to start again.");
+                var closing = CloseSessionAsync();
+                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : _waiting is null ? $"{_agent!.Name} stopped. Send a message to start again." : $"{_agent!.Name} stopped and starts again.");
+                _ = SendWaitingAsync(closing);
                 break;
         }
     }

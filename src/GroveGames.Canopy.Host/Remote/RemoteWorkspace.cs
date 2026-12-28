@@ -96,6 +96,11 @@ internal sealed class RemoteWorkspace : IWorkspace
         Send(RemoteCommandKind.Interrupt);
     }
 
+    public void SendNow()
+    {
+        Send(RemoteCommandKind.SendNow);
+    }
+
     public void Run(int actionId)
     {
         Send(RemoteCommandKind.Run, string.Empty, actionId);

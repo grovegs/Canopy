@@ -217,6 +217,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.Interrupt();
     }
 
+    public void SendNow()
+    {
+        _chat.SendNow();
+    }
+
     public void Run(int actionId)
     {
         _actions.Run(actionId);

@@ -45,6 +45,9 @@ public interface IWorkspace
     // Chooses a value for one of the options of the agent. It counts from the next message on.
     void Choose(string optionId, string value);
     void Interrupt();
+
+    // Stops the agent, so that the message that waits goes out.
+    void SendNow();
     void Run(int actionId);
     void Answer(string permissionId, AgentPermissionAnswer answer);
 
