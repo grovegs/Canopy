@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.App.Mobile.ForestScene"
+             ClipToBounds="True"
+             IsHitTestVisible="False">
+  <UserControl.Styles>
+    <Style Selector="Canvas#Eyes">
+      <Style.Animations>
+        <Animation Duration="0:0:4" Delay="0:0:1" IterationCount="3">
+          <KeyFrame Cue="0%"><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+          <KeyFrame Cue="3%"><Setter Property="ScaleTransform.ScaleY" Value="0.06" /></KeyFrame>
+          <KeyFrame Cue="6%"><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Panel.Background>
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#1C5A63" />
+        <GradientStop Offset="0.6" Color="#0F3642" />
+        <GradientStop Offset="1" Color="#101412" />
+      </LinearGradientBrush>
+    </Panel.Background>
+    <Viewbox Stretch="Uniform" VerticalAlignment="Top" ClipToBounds="False">
+      <Canvas Width="1024" Height="1024" ClipToBounds="False">
+        <Path Fill="#4704141B" Data="F1 M-256 -256H1280V284H-256ZM-550 374A220 220 0 1 1 -110 374A220 220 0 1 1 -550 374ZM-230 354A220 220 0 1 1 210 354A220 220 0 1 1 -230 354ZM120 304A200 200 0 1 1 520 304A200 200 0 1 1 120 304ZM490 284A190 190 0 1 1 870 284A190 190 0 1 1 490 284ZM810 354A220 220 0 1 1 1250 354A220 220 0 1 1 810 354ZM1130 374A220 220 0 1 1 1570 374A220 220 0 1 1 1130 374Z" />
+        <Path Fill="#B8E966" Data="F1 M-256 -256H1280V250H-256ZM-550 340A220 220 0 1 1 -110 340A220 220 0 1 1 -550 340ZM-230 320A220 220 0 1 1 210 320A220 220 0 1 1 -230 320ZM120 270A200 200 0 1 1 520 270A200 200 0 1 1 120 270ZM490 250A190 190 0 1 1 870 250A190 190 0 1 1 490 250ZM810 320A220 220 0 1 1 1250 320A220 220 0 1 1 810 320ZM1130 340A220 220 0 1 1 1570 340A220 220 0 1 1 1130 340Z" />
+        <Path Fill="#2E04141B" Data="F1 M-256 -256H1280V76H-256ZM-520 166A220 220 0 1 1 -80 166A220 220 0 1 1 -520 166ZM-175 146A225 225 0 1 1 275 146A225 225 0 1 1 -175 146ZM205 76A215 215 0 1 1 635 76A215 215 0 1 1 205 76ZM575 106A215 215 0 1 1 1005 106A215 215 0 1 1 575 106ZM915 156A165 165 0 1 1 1245 156A165 165 0 1 1 915 156ZM1120 156A220 220 0 1 1 1560 156A220 220 0 1 1 1120 156Z" />
+        <Path Fill="#17805B" Data="F1 M-256 -256H1280V50H-256ZM-520 140A220 220 0 1 1 -80 140A220 220 0 1 1 -520 140ZM-175 120A225 225 0 1 1 275 120A225 225 0 1 1 -175 120ZM205 50A215 215 0 1 1 635 50A215 215 0 1 1 205 50ZM575 80A215 215 0 1 1 1005 80A215 215 0 1 1 575 80ZM915 130A165 165 0 1 1 1245 130A165 165 0 1 1 915 130ZM1120 130A220 220 0 1 1 1560 130A220 220 0 1 1 1120 130Z" />
+        <Canvas x:Name="Eyes" Width="1024" Height="1024" RenderTransformOrigin="50%,68%">
+          <Path Fill="#FFF9EE" Data="F1 M250.08 704A120.96 138.24 0 1 1 492 704A120.96 138.24 0 1 1 250.08 704ZM532 704A120.96 138.24 0 1 1 773.92 704A120.96 138.24 0 1 1 532 704Z" />
+          <Path Fill="#0C2630" Data="F1 M328.272 667.28A66.528 76.032 0 1 1 461.328 667.28A66.528 76.032 0 1 1 328.272 667.28ZM610.192 667.28A66.528 76.032 0 1 1 743.248 667.28A66.528 76.032 0 1 1 610.192 667.28Z" />
+          <Path Fill="#FFF9EE" Data="F1 M394.8 633.8A23.76 23.76 0 1 1 442.32 633.8A23.76 23.76 0 1 1 394.8 633.8ZM676.72 633.8A23.76 23.76 0 1 1 724.24 633.8A23.76 23.76 0 1 1 676.72 633.8Z" />
+        </Canvas>
+      </Canvas>
+    </Viewbox>
+  </Panel>
+</UserControl>

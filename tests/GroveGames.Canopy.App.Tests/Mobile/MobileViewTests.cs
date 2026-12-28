@@ -231,6 +231,36 @@ public sealed class MobileViewTests
         }
     }
 
+    [Theory]
+    [InlineData(400, 800)]
+    [InlineData(800, 400)]
+    public Task Welcome_WithoutAComputer_LeadsToTheSteps(double width, double height)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
+            {
+                var view = new MobileView(computers, data, TimeProvider.System);
+                var window = new Window { Width = width, Height = height, Content = view };
+                window.Show();
+
+                Click(window, "Connect to your computer");
+                Assert.NotNull(Find(window, "github.com/grovegs/Canopy"));
+
+                view.OpenLink("canopy://pair?");
+                Assert.Null(Find(window, "github.com/grovegs/Canopy"));
+
+                Assert.True(view.GoBack());
+                Assert.NotNull(Find(window, "Try an example"));
+                window.Close();
+            }
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
     [Fact]
     public Task Example_WithoutAComputer_HasAGameAndAChatAndEndsAtHome()
     {

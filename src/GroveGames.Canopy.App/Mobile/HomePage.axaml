@@ -1,10 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.App.Mobile.HomePage">
-  <Grid RowDefinitions="*,Auto" MaxWidth="560" Margin="8,8,8,12">
+  <Grid MaxWidth="560" Margin="8,8,8,12">
     <ScrollViewer>
       <StackPanel Margin="0,8,0,12">
-        <TextBlock x:Name="TitleText" Text="Canopy" FontSize="32" FontWeight="SemiBold" Margin="12,8" />
         <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="12,8" CornerRadius="16" HorizontalAlignment="Left">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="ComputerText" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -17,15 +16,5 @@
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>
-    <StackPanel x:Name="Intro" Spacing="8" Margin="12,0,12,24" VerticalAlignment="Bottom">
-      <TextBlock Text="Your games run on your computer. See them, play them and talk to your agent from here." FontSize="20" TextWrapping="Wrap" />
-      <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Canopy for your computer is free. Get it there from this address:" />
-      <Button x:Name="DownloadButton" Classes="quiet" Padding="0,8" Content="github.com/grovegs/Canopy" />
-      <TextBlock Classes="secondary" TextWrapping="Wrap" Text="In Canopy on your computer, open the menu in front of the tabs and choose “Use … from another device”. Then scan the code with the camera of this device." />
-    </StackPanel>
-    <StackPanel x:Name="StartActions" Grid.Row="1" Spacing="8" Margin="8,0">
-      <Button x:Name="ConnectButton" Classes="wide accent" Content="Connect to your computer" />
-      <Button x:Name="ExampleButton" Classes="wide" Content="Try an example" />
-    </StackPanel>
   </Grid>
 </UserControl>

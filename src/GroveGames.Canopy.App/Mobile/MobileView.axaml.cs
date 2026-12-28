@@ -75,8 +75,8 @@ public sealed partial class MobileView : UserControl
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
-        _home.ConnectChosen += () => ShowConnect(string.Empty);
-        _home.ExampleChosen += OpenExample;
+        Welcome.ConnectChosen += () => ShowConnect(string.Empty);
+        Welcome.ExampleChosen += OpenExample;
         _home.ComputersRequested += () => ShowComputers(true);
         ComputersPanel.PointerPressed += OnComputersPanelPressed;
         _sheet.Chosen += ShowComputer;
@@ -134,7 +134,7 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
-        if (_home.IsVisible)
+        if (_home.IsVisible || Welcome.IsVisible)
         {
             return false;
         }
@@ -307,7 +307,9 @@ public sealed partial class MobileView : UserControl
         var isReady = _computer is { Workspaces.IsLoaded: true };
         _connectPage.IsVisible = _isConnecting;
         _computerPage.IsVisible = _computer is not null && !isReady;
-        _home.IsVisible = _computer is null && _examplePane is null && !_isConnecting;
+        var isHome = _computer is null && _examplePane is null && !_isConnecting;
+        Welcome.IsVisible = isHome && Shown is null;
+        _home.IsVisible = isHome && Shown is not null;
         _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
 
         foreach (var (computer, pane) in _panes)
@@ -432,6 +434,7 @@ public sealed partial class MobileView : UserControl
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
+        Welcome.SetSafeArea(safe);
         ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
         ShowBar();
     }
