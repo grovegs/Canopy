@@ -19,6 +19,7 @@ internal sealed class ComputersSheet : StackPanel
     public event Action<RemoteComputer>? Chosen;
     public event Action<RemoteComputer>? RemoveChosen;
     public event Action? ConnectChosen;
+    public event Action? PrivacyChosen;
 
     public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? shown)
     {
@@ -32,6 +33,10 @@ internal sealed class ComputersSheet : StackPanel
         var connect = new TextBlock { Text = "Connect to another computer", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
         connect.Classes.Add("secondary");
         Children.Add(ListRow.Create(ListRow.AddIcon, connect, null, () => ConnectChosen?.Invoke()));
+        var privacy = new Button { Content = "Privacy", Margin = new Thickness(4, 0) };
+        privacy.Classes.Add("quiet");
+        privacy.Click += (_, _) => PrivacyChosen?.Invoke();
+        Children.Add(privacy);
     }
 
     private Grid CreateComputer(RemoteComputer computer, bool isShown)

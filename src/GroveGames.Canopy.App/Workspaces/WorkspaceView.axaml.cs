@@ -38,7 +38,7 @@ public sealed partial class WorkspaceView : UserControl
         _workspace = workspace;
         _layout = layout;
         InitializeComponent();
-        var chat = new ChatPane(workspace, layout.IsTouch);
+        var chat = new ChatPane(workspace, layout.IsTouch, allowed => layout.AllowSending(workspace, allowed));
         chat.GameRequested += layout.RequestGame;
         chat.BackRequested += layout.RequestBack;
         _chat = chat;

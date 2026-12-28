@@ -398,6 +398,34 @@ public sealed class MobileViewTests
     }
 
     [Fact]
+    public Task Send_FirstMessageToAnAgent_AsksOnce()
+    {
+        return RunAsync(async (window, _, _, workspaces) =>
+        {
+            Click(FindTab(window)!);
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input");
+            var send = window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "SendButton");
+            await WaitForAsync(() => input.IsShown() && workspaces.All[0].State.AgentName.Length > 0);
+            var messages = workspaces.All[0].Messages;
+
+            input.Text = "jump higher";
+            Click(send);
+            Assert.NotNull(Find(window, "Allow Test"));
+            Click(window, "Cancel");
+            Assert.Equal("jump higher", input.Text);
+            Assert.Empty(messages);
+
+            Click(send);
+            Click(window, "Allow Test");
+            await WaitForAsync(() => messages.Any(static message => message.Text == "jump higher"));
+
+            input.Text = "and faster";
+            Click(send);
+            Assert.Null(Find(window, "Allow Test"));
+        });
+    }
+
+    [Fact]
     public Task MessageBox_WhileWriting_TakesASecondLine()
     {
         return RunAsync(async (window, _, _, _) =>
