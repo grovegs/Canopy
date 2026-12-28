@@ -32,7 +32,7 @@ concurrency:
 jobs:
   prepare:
     name: Prepare Release
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.bump-version.outputs.next-version }}
       changelog: ${{ steps.generate-changelog.outputs.changelog-markdown }}
@@ -82,7 +82,7 @@ jobs:
     name: iOS
     if: inputs.environment == 'Development'
     needs: prepare
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'macos-26' }}
+    runs-on: macos-26
     timeout-minutes: 30
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -92,13 +92,11 @@ jobs:
       - name: 📂 Checkout Code
         uses: actions/checkout@v7
 
-      # In a folder of its own, because the workload would stay in the .NET that the other repositories use on that Mac.
       - name: 🔧 Setup .NET
         uses: grovegs/actions/.github/actions/setup-dotnet@v1
         with:
           global-json-file: global.json
           workloads: ios
-          install-dir: ${{ runner.temp }}/dotnet-ios
 
       - name: 📦 Build App
         id: build
@@ -128,7 +126,7 @@ jobs:
   publish:
     name: Publish to GitHub
     needs: [prepare, installers]
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
 

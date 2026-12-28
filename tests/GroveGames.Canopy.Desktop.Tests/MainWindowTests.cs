@@ -613,7 +613,8 @@ public sealed class MainWindowTests
             var link = await CopyLinkAsync(mac);
 
             Connect(notebook, link);
-            await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name}”?"));
+            // A long name is cut off, such as those of GitHub's machines.
+            await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name[..Math.Min(ThisComputer.Name.Length, 40)]}”?"));
             Click(mac, "Allow");
             await WaitForAsync(() => IsShown(notebook, "Open a game on"));
             Assert.False(IsShown(notebook, "Engine is ready"));

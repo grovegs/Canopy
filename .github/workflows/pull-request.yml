@@ -16,4 +16,4 @@ jobs:
     name: Check Title
     uses: grovegs/workflows/.github/workflows/pull-request-title.yml@v2
     with:
-      runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+      runs-on: ubuntu-latest

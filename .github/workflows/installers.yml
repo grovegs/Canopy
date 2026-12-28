@@ -35,7 +35,7 @@ permissions:
 jobs:
   macos:
     name: macOS
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'macos-latest' }}
+    runs-on: macos-latest
     timeout-minutes: 30
 
     steps:
@@ -111,7 +111,7 @@ jobs:
 
   windows:
     name: Windows
-    # Each minute counts as two of GitHub's, and the pull request has already built what is on main.
+    # The pull request has already built what is on main.
     if: github.event_name != 'push'
     runs-on: windows-latest
     timeout-minutes: 30
