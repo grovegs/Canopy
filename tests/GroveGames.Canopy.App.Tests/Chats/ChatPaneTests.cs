@@ -607,6 +607,115 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
+    public Task SendNow_WaitingMessage_StopsTheAgentAndGoesOut()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Send(window, "second");
+            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+
+            Click(window, "Send now");
+            await WaitForAsync(() => agent.Session.Calls.Count == 2);
+            Assert.Equal("interrupt", agent.Session.Calls[1]);
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal("send second", agent.Session.Calls[2]);
+        });
+    }
+
+    [Fact]
+    public Task Permission_AfterAScrolledOne_ShowsItsStart()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "go");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            agent.Session.Raise(AgentEvent.PermissionRequested("1", "Run this command?", string.Join('\n', Enumerable.Repeat("first", 60)), true));
+            await WaitForAsync(() => VisibleText(window).Contains("Run this command?"));
+            window.UpdateLayout();
+            var text = window.GetLogicalDescendants().OfType<SelectableTextBlock>().Single(static block => block.Name == "PermissionText");
+            var scroll = text.GetLogicalAncestors().OfType<ScrollViewer>().First();
+            scroll.ScrollToEnd();
+            window.UpdateLayout();
+            var offset = scroll.Offset.Y;
+            Assert.True(offset > 0);
+
+            agent.Session.Raise(AgentEvent.ToolStarted("Reading"));
+            await WaitForAsync(() => VisibleText(window).Contains("Reading…"));
+            window.UpdateLayout();
+            Assert.Equal(offset, scroll.Offset.Y);
+
+            Click(window, "Allow");
+            agent.Session.Raise(AgentEvent.PermissionRequested("2", "Run this command?", "\n" + string.Join('\n', Enumerable.Repeat("second", 60)) + "\n\n", true));
+            await WaitForAsync(() => text.Text?.StartsWith("second", StringComparison.Ordinal) == true);
+            window.UpdateLayout();
+
+            Assert.Equal(0, scroll.Offset.Y);
+            Assert.EndsWith("second", text.Text);
+        });
+    }
+
+    [Fact]
+    public Task Permission_WithoutDetails_SaysSo()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "go");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+
+            agent.Session.Raise(AgentEvent.PermissionRequested("1", "Run this command?", " \n", true));
+
+            await WaitForAsync(() => VisibleText(window).Contains("Test did not say what exactly it wants to do."));
+        });
+    }
+
+    [Fact]
+    public Task SendNow_NothingWaits_DoesNotStopTheAgent()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+            var agent = new TestAgent(AgentStatus.Ready);
+            await using (var workspace = new LocalWorkspace(new Project("/game", data), [agent], null, null, new GameSizes(data), TimeProvider.System))
+            {
+                workspace.Start();
+                await WaitForAsync(() => workspace.State.Agent is null);
+                await workspace.AskAsync("first", []);
+                await WaitForAsync(() => agent.Session.Calls.Count == 1);
+
+                workspace.SendNow();
+
+                Assert.Single(agent.Session.Calls);
+            }
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Stopped_WhileAMessageWaits_StartsAgainAndSendsIt()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Send(window, "second");
+            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+
+            agent.Session.Raise(AgentEvent.Stopped(string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
+            Assert.Equal(["send first", "dispose", "send second"], agent.Session.Calls);
+            Assert.Equal(2, agent.Resumed.Count);
+            Assert.Contains("Test stopped and starts again.", VisibleText(window));
+            Assert.DoesNotContain("Next:", VisibleText(window));
+        });
+    }
+
+    [Fact]
     public Task TakeBack_WaitingMessage_GoesBackIntoTheInput()
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>

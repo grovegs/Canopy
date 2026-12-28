@@ -43,7 +43,7 @@
         <StackPanel Spacing="10">
           <TextBlock x:Name="PermissionTitle" FontWeight="Medium" TextWrapping="Wrap" />
           <Border Classes="code">
-            <ScrollViewer MaxHeight="180">
+            <ScrollViewer x:Name="PermissionScroll" MaxHeight="180">
               <SelectableTextBlock x:Name="PermissionText" Margin="12,10" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
             </ScrollViewer>
           </Border>
@@ -57,10 +57,11 @@
       <Border x:Name="MessageBox" Grid.Row="3" Classes="card" MaxWidth="776" Margin="12,0,12,12" Padding="8" CornerRadius="18">
         <StackPanel>
           <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
-          <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto" Margin="8,0,0,4" IsVisible="False">
+          <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0,0,4" IsVisible="False">
             <TextBlock Classes="secondary" Text="Next:" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBlock x:Name="WaitingText" Grid.Column="1" VerticalAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" />
             <Button x:Name="TakeBackButton" Grid.Column="2" Classes="quiet" Content="Edit" ToolTip.Tip="Take this message back. It is sent when the agent is done." />
+            <Button x:Name="SendNowButton" Grid.Column="3" Classes="quiet" Content="Send now" ToolTip.Tip="Stop the agent and send this message." />
           </Grid>
           <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
           <Decorator x:Name="SuggestionsHost" />
