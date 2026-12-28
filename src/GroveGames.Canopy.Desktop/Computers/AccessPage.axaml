@@ -12,12 +12,14 @@
           <Button x:Name="CodeButton" Classes="accent" Content="Show code for a phone" />
           <Button x:Name="CopyButton" Content="Copy link for a computer" />
         </StackPanel>
-        <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="8" ClipToBounds="True" IsVisible="False" />
+        <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="{DynamicResource CardCornerRadius}" ClipToBounds="True" IsVisible="False" />
         <TextBlock x:Name="LinkText" Classes="secondary" TextWrapping="Wrap" />
       </StackPanel>
       <StackPanel x:Name="DevicesPanel" Spacing="8">
         <TextBlock Classes="secondary" Text="Your devices" />
-        <StackPanel x:Name="DeviceList" Spacing="4" />
+        <Border Classes="card">
+          <StackPanel x:Name="DeviceList" Spacing="8" />
+        </Border>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

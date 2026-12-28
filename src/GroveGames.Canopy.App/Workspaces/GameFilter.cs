@@ -20,7 +20,7 @@ internal sealed class GameFilter : StackPanel
     {
         _engines = [];
         _engine = string.Empty;
-        _search = new TextBox { PlaceholderText = "Search", CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8) };
+        _search = new TextBox { PlaceholderText = "Search", Padding = new Thickness(12, 8) };
         _choices = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         Spacing = 8;
         IsVisible = false;

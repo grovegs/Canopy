@@ -54,7 +54,7 @@
           </WrapPanel>
         </StackPanel>
       </Border>
-      <Border x:Name="MessageBox" Grid.Row="3" Classes="card" MaxWidth="776" Margin="12,0,12,12" Padding="8" CornerRadius="18">
+      <Border x:Name="MessageBox" Grid.Row="3" Classes="card" MaxWidth="776" Margin="12,0,12,12" Padding="8">
         <StackPanel>
           <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
           <Grid x:Name="WaitingRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0,0,4" IsVisible="False">

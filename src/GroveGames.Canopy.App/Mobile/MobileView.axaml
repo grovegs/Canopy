@@ -6,6 +6,8 @@
              FontSize="16">
   <UserControl.Resources>
     <x:Double x:Key="ControlContentThemeFontSize">16</x:Double>
+    <CornerRadius x:Key="ControlCornerRadius">20</CornerRadius>
+    <CornerRadius x:Key="CardCornerRadius">24</CornerRadius>
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Button.round">
@@ -26,7 +28,7 @@
     <Style Selector="TextBox:not(.chat)">
       <Setter Property="MinHeight" Value="52" />
       <Setter Property="Padding" Value="16,0" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="24" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.menu">
@@ -51,7 +53,7 @@
     </Style>
     <Style Selector="Button.row">
       <Setter Property="Padding" Value="12" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="24" />
     </Style>
   </UserControl.Styles>
   <Panel>
@@ -69,10 +71,10 @@
     </Grid>
     <mobile:WelcomePage x:Name="Welcome" IsVisible="False" />
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
     </Border>
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+      <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <StackPanel Margin="20" Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
