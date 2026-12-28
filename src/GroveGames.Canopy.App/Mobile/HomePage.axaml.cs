@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Workspaces;
@@ -12,12 +13,15 @@ namespace GroveGames.Canopy.App.Mobile;
 
 public sealed partial class HomePage : UserControl
 {
+    private static readonly Uri s_download = new("https://github.com/grovegs/Canopy");
+
     private readonly GameFilter _filter;
     private RemoteComputer? _shown;
 
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action? ComputersRequested;
     public event Action? ConnectChosen;
+    public event Action? ExampleChosen;
 
     public HomePage()
     {
@@ -26,12 +30,14 @@ public sealed partial class HomePage : UserControl
         _filter.Changed += ShowTabs;
         FilterHost.Child = _filter;
         ConnectButton.Click += (_, _) => ConnectChosen?.Invoke();
+        ExampleButton.Click += (_, _) => ExampleChosen?.Invoke();
+        DownloadButton.Click += OnDownloadClick;
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
     public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? shown)
     {
-        TitleText.IsVisible = Intro.IsVisible = ConnectButton.IsVisible = shown is null;
+        TitleText.IsVisible = Intro.IsVisible = StartActions.IsVisible = shown is null;
         ComputerButton.IsVisible = shown is not null;
         Tabs.Children.Clear();
 
@@ -102,5 +108,13 @@ public sealed partial class HomePage : UserControl
         var open = new TextBlock { Text = "Open a game", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
         open.Classes.Add("secondary");
         Tabs.Children.Add(ListRow.Create(ListRow.AddIcon, open, null, () => Chosen?.Invoke(shown, null)));
+    }
+
+    private async void OnDownloadClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            await top.Launcher.LaunchUriAsync(s_download);
+        }
     }
 }

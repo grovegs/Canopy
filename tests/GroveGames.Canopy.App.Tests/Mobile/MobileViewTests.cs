@@ -232,6 +232,39 @@ public sealed class MobileViewTests
     }
 
     [Fact]
+    public Task Example_WithoutAComputer_HasAGameAndAChatAndEndsAtHome()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
+            {
+                var view = new MobileView(computers, data, TimeProvider.System);
+                var window = new Window { Width = 400, Height = 800, Content = view };
+                window.Show();
+
+                Click(window, "Try an example");
+                Assert.True(ShowsChat(window));
+                Click(window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "GameButton" && button.IsShown()));
+                Assert.True(ShowsGame(window));
+
+                Assert.True(view.GoBack());
+                Assert.True(ShowsChat(window));
+                Assert.True(view.GoBack());
+                Assert.NotNull(Find(window, "Try an example"));
+                Assert.False(view.GoBack());
+
+                Click(window, "Try an example");
+                Assert.True(ShowsChat(window));
+                window.Close();
+            }
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
     public Task Game_OnAPhone_OpensFromItsChatAndLeadsBack()
     {
         return RunAsync(async (window, view, _, _) =>
