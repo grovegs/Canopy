@@ -430,8 +430,12 @@ public sealed class MobileViewTests
             await WaitForAsync(() => messages.Any(static message => message.Text == "jump higher"));
 
             input.Text = "and faster";
-            Click(send);
-            Assert.Null(Find(window, "Allow Test"));
+            await WaitForAsync(() =>
+            {
+                Click(send);
+                Assert.Null(Find(window, "Allow Test"));
+                return messages.Any(static message => message.Text == "and faster");
+            });
 
             Assert.True(view.GoBack());
             Click(FindSettings(window));
@@ -439,6 +443,7 @@ public sealed class MobileViewTests
             Click(window, "Ask again");
             Assert.Null(Find(window, "Ask again"));
             Assert.True(view.GoBack());
+            await WaitForAsync(() => FindTab(window) is not null);
             Click(FindTab(window)!);
             input.Text = "once more";
             await WaitForAsync(() =>
