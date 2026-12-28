@@ -12,6 +12,10 @@ public sealed class RemoteClient
     private static readonly TimeSpan s_detourDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(5);
 
+    // A phone refuses its apps the local network until the user has answered whether they may use it.
+    private static readonly TimeSpan s_pairPatience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_pairPause = TimeSpan.FromSeconds(1);
+
     private readonly RemoteIdentity _identity;
     private readonly string _name;
     private readonly TimeProvider _timeProvider;
@@ -27,12 +31,32 @@ public sealed class RemoteClient
         _timeProvider = timeProvider;
     }
 
-    // Waits for the user of the other computer to allow this one.
-    public Task<RemoteConnectResult> PairAsync(PairingLink link, CancellationToken cancellationToken)
+    // Waits for the user of the other computer to allow this one. Tells from any thread when that computer was reached.
+    public async Task<RemoteConnectResult> PairAsync(PairingLink link, Action? reached, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
 
-        return ConnectAsync(link.Addresses, link.Fingerprint, link.Secret, cancellationToken);
+        var start = _timeProvider.GetTimestamp();
+        var isReached = false;
+
+        while (true)
+        {
+            var result = await ConnectAsync(link.Addresses, link.Fingerprint, link.Secret, OnReached, cancellationToken).ConfigureAwait(false);
+
+            // The secret works once, so a computer that was reached is not asked again.
+            if (result.Status != RemoteConnectStatus.Unreachable || isReached || _timeProvider.GetElapsedTime(start) >= s_pairPatience)
+            {
+                return result;
+            }
+
+            await Task.Delay(s_pairPause, _timeProvider, cancellationToken).ConfigureAwait(false);
+        }
+
+        void OnReached()
+        {
+            isReached = true;
+            reached?.Invoke();
+        }
     }
 
     public Task<RemoteConnectResult> ConnectAsync(RemotePeer computer, CancellationToken cancellationToken)
@@ -49,10 +73,10 @@ public sealed class RemoteClient
             }
         }
 
-        return ConnectAsync(addresses.ToImmutable(), computer.Fingerprint, string.Empty, cancellationToken);
+        return ConnectAsync(addresses.ToImmutable(), computer.Fingerprint, string.Empty, null, cancellationToken);
     }
 
-    private async Task<RemoteConnectResult> ConnectAsync(ImmutableArray<Uri> addresses, string fingerprint, string secret, CancellationToken cancellationToken)
+    private async Task<RemoteConnectResult> ConnectAsync(ImmutableArray<Uri> addresses, string fingerprint, string secret, Action? reached, CancellationToken cancellationToken)
     {
         if (fingerprint == _identity.Fingerprint)
         {
@@ -79,6 +103,7 @@ public sealed class RemoteClient
                 var connection = await attempt.ConfigureAwait(false);
                 await stop.CancelAsync().ConfigureAwait(false);
                 await DropAsync(attempts).ConfigureAwait(false);
+                reached?.Invoke();
                 return await IntroduceAsync(connection, secret, cancellationToken).ConfigureAwait(false);
             }
             catch (AuthenticationException)

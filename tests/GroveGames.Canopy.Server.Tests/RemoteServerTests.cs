@@ -101,7 +101,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
 
     private async Task<RemoteConnection> PairAsync(PairingLink link)
     {
-        var result = await _client.PairAsync(link, Token);
+        var result = await _client.PairAsync(link, null, Token);
         Assert.Equal(RemoteConnectStatus.Connected, result.Status);
         return result.Connection!;
     }
@@ -149,9 +149,9 @@ public sealed class RemoteServerTests : IAsyncLifetime
         var link = _server.CreateLink();
         _isAllowed = false;
 
-        Assert.Equal(RemoteConnectStatus.Refused, (await _client.PairAsync(link, Token)).Status);
+        Assert.Equal(RemoteConnectStatus.Refused, (await _client.PairAsync(link, null, Token)).Status);
         _isAllowed = true;
-        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(link, Token)).Status);
+        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(link, null, Token)).Status);
         Assert.Empty(_devices.Peers);
     }
 
@@ -161,7 +161,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
         var link = _server.CreateLink();
         _time.Advance(TimeSpan.FromMinutes(5));
 
-        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(link, Token)).Status);
+        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(link, null, Token)).Status);
         Assert.Empty(_asked);
     }
 
@@ -170,7 +170,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
     {
         var link = _server.CreateLink();
 
-        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(new PairingLink(link.Fingerprint, "wrong", link.Addresses), Token)).Status);
+        Assert.Equal(RemoteConnectStatus.NotPaired, (await _client.PairAsync(new PairingLink(link.Fingerprint, "wrong", link.Addresses), null, Token)).Status);
 
         await using var connection = await PairAsync(link);
     }
@@ -189,7 +189,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
     {
         var link = _server.CreateLink();
 
-        var result = await _client.PairAsync(new PairingLink(new string('k', 43), link.Secret, link.Addresses), Token);
+        var result = await _client.PairAsync(new PairingLink(new string('k', 43), link.Secret, link.Addresses), null, Token);
 
         Assert.Equal(RemoteConnectStatus.WrongComputer, result.Status);
         await using var connection = await PairAsync(link);
@@ -203,11 +203,48 @@ public sealed class RemoteServerTests : IAsyncLifetime
         var link = _server.CreateLink();
         var addresses = link.Addresses.Insert(0, new Uri($"ws://127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}/"));
 
-        var pairing = _client.PairAsync(new PairingLink(link.Fingerprint, link.Secret, addresses), Token);
+        var pairing = _client.PairAsync(new PairingLink(link.Fingerprint, link.Secret, addresses), null, Token);
 
         Assert.Same(pairing, await Task.WhenAny(pairing, Task.Delay(TimeSpan.FromSeconds(4), Token)));
         await using var connection = (await pairing).Connection;
         Assert.NotNull(connection);
+    }
+
+    [Fact]
+    public async Task Pair_NotReachableAtFirst_KeepsTryingAndTellsWhenItIsReached()
+    {
+        using var closed = new TcpListener(IPAddress.Loopback, 0);
+        closed.Start();
+        var endPoint = (IPEndPoint)closed.LocalEndpoint;
+        closed.Stop();
+        await using var server = new RemoteServer(_computer, _devices, "Studio Mac", endPoint, AllowAsync, _time);
+        var link = _server.CreateLink();
+        var reached = 0;
+        var pairing = _client.PairAsync(new PairingLink(link.Fingerprint, link.Secret, [new Uri($"ws://{endPoint}/")]), () => reached++, Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
+        Assert.False(pairing.IsCompleted);
+        Assert.Equal(0, reached);
+
+        await server.StartAsync(Token);
+        var result = await pairing;
+
+        // The link is from another server, so this one was reached and says no.
+        Assert.Equal(RemoteConnectStatus.NotPaired, result.Status);
+        Assert.Equal(1, reached);
+    }
+
+    [Fact]
+    public async Task Pair_NobodyThere_GivesUpAfterAWhile()
+    {
+        var link = _server.CreateLink();
+        await _server.DisposeAsync();
+
+        var pairing = _client.PairAsync(link, null, Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
+        Assert.False(pairing.IsCompleted);
+        _time.Advance(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(RemoteConnectStatus.Unreachable, (await pairing).Status);
     }
 
     [Fact]
@@ -216,7 +253,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
         var answer = new TaskCompletionSource();
         _asking = answer.Task;
         using var stop = new CancellationTokenSource();
-        var pairing = _client.PairAsync(_server.CreateLink(), stop.Token);
+        var pairing = _client.PairAsync(_server.CreateLink(), null, stop.Token);
         await WaitForAsync(() => _asked.Count == 1);
 
         await stop.CancelAsync();
@@ -242,7 +279,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
     [Fact]
     public async Task Pair_OwnLink_IsThisComputer()
     {
-        var result = await new RemoteClient(_computer, "Studio Mac", _time).PairAsync(_server.CreateLink(), Token);
+        var result = await new RemoteClient(_computer, "Studio Mac", _time).PairAsync(_server.CreateLink(), null, Token);
 
         Assert.Equal(RemoteConnectStatus.ThisComputer, result.Status);
     }

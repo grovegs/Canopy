@@ -368,7 +368,11 @@ public sealed partial class MainWindow : Window
             AllowText.Text = $"Allow “{name}”?";
             AllowDetails.Text = $"It opened your link and wants to use {ThisComputer.LabelInText}. It can then do everything your agents can do here.";
             AllowPanel.IsVisible = true;
-            RefuseButton.Focus();
+
+            // Whoever opened the link holds the other device and may have another window in front here. No button has the focus, so typing there answers nothing.
+            AllowPanel.Focus();
+            WindowState = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+            Activate();
             var isAllowed = await allowing.Task;
             AllowPanel.IsVisible = false;
             _allowing = null;

@@ -73,7 +73,7 @@ public sealed class RemoteComputersTests : IAsyncLifetime
     private async Task<RemoteComputer> PairAsync()
     {
         await _access.TurnOnAsync(Token);
-        Assert.Equal(RemoteConnectStatus.Connected, await _computers.PairAsync(_access.CreateLink(), Token));
+        Assert.Equal(RemoteConnectStatus.Connected, await _computers.PairAsync(_access.CreateLink(), null, Token));
         return Assert.Single(_computers.All);
     }
 

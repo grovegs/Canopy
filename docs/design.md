@@ -88,7 +88,7 @@ Rubik is a sturdy font, so titles are Medium and only the largest ones SemiBold.
 [ Studio Mac ▾ ] │ Enemy AI │ Level 3 ● │ +
 ```
 
-"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. With "Automatic" the game has the size of the window that used it last.
+"+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. With "Automatic" the game has the size of the window that opened or used it last.
 
 The picker is also where all of remote access is set up, so there is no settings page:
 
@@ -102,7 +102,7 @@ The picker is also where all of remote access is set up, so there is no settings
 ```
 
 - **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
-- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
+- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The question brings the window to the front, and the other device says that it waits for the answer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
 
 The tabs of the other computers are out of sight, so an orange dot at the picker says when one of them needs an answer.
 
@@ -452,7 +452,7 @@ With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersi
 - Each Canopy has its own key and a self-signed certificate, made on first use and readable by the user only. A device is recognized by its key, not by an address or a password.
 - The pairing link, also shown as a QR code, carries the addresses, the key fingerprint of the computer and a secret that works once and for 5 minutes. After the secret, the user still has to allow the device. Every device can be removed.
 - All traffic is TLS from device to device, with both certificates checked against the known fingerprints, inside a WebSocket. A tunnel therefore sees nothing but encrypted bytes, and Canopy has no cryptography of its own.
-- A device tries all known addresses at once and keeps the first one that proves to be the right computer. Some never answer, such as those of a VPN or behind a firewall.
+- A device tries all known addresses at once and keeps the first one that proves to be the right computer. Some never answer, such as those of a VPN or behind a firewall. With a new link it keeps trying for 20 seconds, because iOS refuses the local network until the user has answered whether Canopy may use it.
 - An address on the internet gets half a second less, so on the same network the direct way wins. A connection that is already open does not change its way yet; that comes with the tunnel (N3c).
 - With its firewall on, macOS may ask whether Canopy may accept connections. Until the user allows it, only the tunnel gets through.
 - On the same network a device connects directly. From outside, Canopy runs `cloudflared` in the background, and the same connection goes through its temporary address. The user needs no account and nobody runs a server. Canopy downloads the version it was tested with when remote access is first turned on, and runs it only if the hash matches.

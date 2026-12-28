@@ -120,11 +120,12 @@ public sealed class SharedGameTests
         var game = new SharedGame(stream);
         var notebook = game.Open();
         var phone = game.Open();
-        notebook.SetPaused(false);
-        notebook.SetView(800, 600, 2);
-        phone.SetPaused(false);
         phone.SetView(300, 700, 3);
+        phone.SetPaused(false);
+        notebook.SetView(800, 600, 2);
+        notebook.SetPaused(false);
         Assert.Equal("view 800x600", stream.Calls[^1]);
+        stream.Calls.Clear();
 
         phone.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0, 0);
         Assert.DoesNotContain("view 300x700", stream.Calls);
@@ -133,6 +134,25 @@ public sealed class SharedGameTests
         Assert.Equal(["reset", "view 300x700", "Pressed"], stream.Calls[^3..]);
         phone.Dispose();
         Assert.Equal("view 800x600", stream.Calls[^1]);
+    }
+
+    [Fact]
+    public void Size_ChangesWhenAViewerOpensTheGame_NotAtItsFirstTouch()
+    {
+        var stream = new TestStream();
+        var game = new SharedGame(stream);
+        using var notebook = game.Open();
+        using var phone = game.Open();
+        notebook.SetView(800, 600, 2);
+        notebook.SetPaused(false);
+        phone.SetView(300, 700, 3);
+
+        phone.SetPaused(false);
+        Assert.Contains("view 300x700", stream.Calls);
+        stream.Calls.Clear();
+        phone.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0, 0);
+
+        Assert.Equal(["Pressed"], stream.Calls);
     }
 
     [Fact]

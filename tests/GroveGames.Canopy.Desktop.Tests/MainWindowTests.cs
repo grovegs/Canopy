@@ -664,7 +664,10 @@ public sealed class MainWindowTests
             var mac = Open(root, engine, null);
             var notebook = Open(Path.Combine(root, "notebook"), new TestEngine(), null);
             Connect(notebook, await CopyLinkAsync(mac));
+            Assert.True(IsShown(notebook, "Connecting…"));
+            Assert.False(IsShown(notebook, "copy a link"));
             await WaitForAsync(() => IsShown(mac, "Allow “"));
+            await WaitForAsync(() => IsShown(notebook, "Now allow it there"));
 
             Click(notebook, "Cancel");
 

@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Computers;
@@ -8,7 +9,13 @@ namespace GroveGames.Canopy.App.Computers;
 // Pairs with a computer by the link it gave.
 public sealed partial class ConnectPage : UserControl
 {
+    private const string Title = "Connect to another computer";
+    private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Allow access” and copy a link. Then paste it here.";
+    private const string ReachingHelp = "Looking for the other computer.";
+    private const string AskingTitle = "Now allow it there";
+
     private readonly RemoteComputers _computers;
+    private string _reachingHelp;
     private CancellationTokenSource? _attempt;
 
     public event Action<RemoteComputer>? Connected;
@@ -19,7 +26,9 @@ public sealed partial class ConnectPage : UserControl
         ArgumentNullException.ThrowIfNull(computers);
 
         _computers = computers;
+        _reachingHelp = ReachingHelp;
         InitializeComponent();
+        ShowWaiting(false);
         LinkBox.KeyDown += OnLinkKeyDown;
         ConnectButton.Click += async (_, _) => await ConnectAsync();
         CancelButton.Click += (_, _) => Close();
@@ -40,6 +49,7 @@ public sealed partial class ConnectPage : UserControl
     // On a phone the thumb reaches the lower half, and the keyboard pushes this up.
     internal void UseThumbReach()
     {
+        _reachingHelp = $"{ReachingHelp} If this device asks whether Canopy may find devices on your network, allow it.";
         Body.VerticalAlignment = VerticalAlignment.Bottom;
         Buttons.Orientation = Orientation.Vertical;
         ConnectButton.Classes.Add("wide");
@@ -73,13 +83,12 @@ public sealed partial class ConnectPage : UserControl
 
         using var attempt = new CancellationTokenSource();
         _attempt = attempt;
-        ConnectButton.IsEnabled = false;
-        LinkBox.IsEnabled = false;
-        ShowStatus("Connecting… The other computer now asks whether to allow this one.");
+        ShowStatus(string.Empty);
+        ShowWaiting(true);
 
         try
         {
-            var status = await _computers.PairAsync(link, attempt.Token);
+            var status = await _computers.PairAsync(link, () => Dispatcher.UIThread.Post(() => ShowAsking(attempt)), attempt.Token);
 
             if (status == RemoteConnectStatus.Connected && _computers.Find(link.Fingerprint) is { } computer)
             {
@@ -97,8 +106,7 @@ public sealed partial class ConnectPage : UserControl
         finally
         {
             _attempt = null;
-            ConnectButton.IsEnabled = true;
-            LinkBox.IsEnabled = true;
+            ShowWaiting(false);
         }
     }
 
@@ -112,6 +120,25 @@ public sealed partial class ConnectPage : UserControl
             RemoteConnectStatus.WrongComputer => "Another computer answered at this address. Copy a new link.",
             _ => "The other computer did not answer. Check that both are on the same network, and that its firewall lets Canopy accept connections.",
         };
+    }
+
+    // Takes the place of the link, so it is clear that a tap did something.
+    private void ShowWaiting(bool isWaiting)
+    {
+        TitleText.Text = isWaiting ? "Connecting…" : Title;
+        HelpText.Text = isWaiting ? _reachingHelp : Help;
+        Progress.IsVisible = isWaiting;
+        LinkBox.IsVisible = !isWaiting;
+        ConnectButton.IsVisible = !isWaiting;
+    }
+
+    private void ShowAsking(CancellationTokenSource attempt)
+    {
+        if (_attempt == attempt)
+        {
+            TitleText.Text = AskingTitle;
+            HelpText.Text = "Canopy on the other computer asks whether to let this device in. Click “Allow” there. This page goes on by itself.";
+        }
     }
 
     private void ShowStatus(string text)

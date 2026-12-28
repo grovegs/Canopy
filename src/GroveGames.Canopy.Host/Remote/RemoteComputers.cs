@@ -42,12 +42,12 @@ public sealed class RemoteComputers : IAsyncDisposable
         }
     }
 
-    // Waits until the user of the other computer has answered.
-    public async Task<RemoteConnectStatus> PairAsync(PairingLink link, CancellationToken cancellationToken)
+    // Waits until the user of the other computer has answered. Tells from any thread when that computer was reached.
+    public async Task<RemoteConnectStatus> PairAsync(PairingLink link, Action? reached, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
 
-        var result = await GetClient().PairAsync(link, cancellationToken);
+        var result = await GetClient().PairAsync(link, reached, cancellationToken);
 
         if (result.Connection is not { } connection)
         {
