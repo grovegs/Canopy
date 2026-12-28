@@ -369,14 +369,14 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task About_InTheMenu_OpensOneWindowThatClosesWithCanopy()
+    public Task About_ChosenTwice_OpensOneWindowThatClosesWithCanopy()
     {
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
 
-            ChooseInMenu(window, $"About {ProductName.Value}");
-            ChooseInMenu(window, $"About {ProductName.Value}");
+            window.ShowAbout();
+            window.ShowAbout();
 
             var about = Assert.IsType<AboutWindow>(Assert.Single(window.OwnedWindows));
             Assert.True(IsShown(about, "Made by Grove Games"));
@@ -392,7 +392,7 @@ public sealed class MainWindowTests
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
 
-            ChooseInMenu(window, "Settings…");
+            Click(window, "Settings");
             Assert.True(IsShown(window, "Updates"));
             Assert.True(IsShown(window, "Privacy policy"));
             Assert.False(IsShown(window, "Your devices"));

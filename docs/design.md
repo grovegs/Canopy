@@ -101,17 +101,14 @@ The picker is also where all of remote access is set up, next to the tabs of the
   ─────────
   + Connect to another computer…
   Use this Mac from another device…
-  ─────────
-  Settings…
-  About Canopy                 Version 1.2.3
 ```
 
 - **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
 - **Use this Mac from another device** is the other direction, and is off at first. Turning it on shows a QR code for phones and tablets, and offers a link to copy for computers. While it is on, the page opens with a new code, so the next device is as easy to add as the first. The row says what it opens and not "on" or "off", because it then looks like a switch that a click turns off. A code or link works once and for 5 minutes, and a new one replaces it. A new device connects only after the user allows it by name on this computer. The question brings the window to the front, and the other device says that it waits for the answer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
 
-**Settings** has the sections General, with the version, the updates and the links about Canopy, and Other devices, which "Use this Mac from another device" opens too. It holds only what is about Canopy itself. What belongs to a chat or a project stays with it. ⌘, or Ctrl+, opens it, Escape closes it.
+**Settings** has the sections General, with the version, the updates and the links about Canopy, and Other devices, which "Use this Mac from another device" opens too. It holds only what is about Canopy itself. What belongs to a chat or a project stays with it. A button at the right end of the tabs opens it, with the same icon as on the phone, and so does ⌘, or Ctrl+,. Escape closes it. It is not in the picker, which is only about computers.
 
-**About Canopy** is a small window of its own, with the version, who made Canopy, help, support and the licenses.
+**About Canopy** is a small window with the version, who made Canopy, help, support and the licenses. It opens from the application menu on macOS, where people look for it. Elsewhere the settings say the same.
 
 On macOS the application menu has About, Settings and "Check for Updates…" as well. Without a menu of Canopy, Avalonia puts a window about itself there.
 

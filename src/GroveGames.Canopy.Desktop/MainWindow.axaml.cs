@@ -83,8 +83,7 @@ public sealed partial class MainWindow : Window
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
-        _menu.SettingsChosen += () => ShowSettings(SettingsSection.General);
-        _menu.AboutChosen += ShowAbout;
+        SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
         _menu.ConnectChosen += () => ShowPage(_connectPage);
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
         _settingsPage.Closed += LeavePage;
