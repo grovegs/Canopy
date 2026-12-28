@@ -157,6 +157,13 @@ public sealed partial class MainWindow : Window
 
         var details = "The engines it opened close too. Your tabs come back next time.";
         Confirm("Quit Canopy?", _workspaces.All.Any(static workspace => workspace.State.IsWorking) ? $"An agent is still working and will stop. {details}" : details, "Quit", () => Quit(null, string.Empty));
+        BringToFront();
+    }
+
+    private void BringToFront()
+    {
+        WindowState = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+        Activate();
     }
 
     private async void Quit(LocalWorkspace? answered, string answer)
@@ -174,6 +181,7 @@ public sealed partial class MainWindow : Window
         {
             LeavePage();
             _here.Select(waiting);
+            BringToFront();
             return;
         }
 
@@ -448,8 +456,7 @@ public sealed partial class MainWindow : Window
             AllowPanel.IsVisible = true;
 
             AllowPanel.Focus();
-            WindowState = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
-            Activate();
+            BringToFront();
             var isAllowed = await allowing.Task;
             AllowPanel.IsVisible = false;
             _allowing = null;
