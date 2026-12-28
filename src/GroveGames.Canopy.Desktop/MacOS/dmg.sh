@@ -10,5 +10,10 @@ trap 'rm -rf "$contents"' EXIT
 app="$(echo "$contents"/*.app)"
 ln -s /Applications "$contents/Applications"
 dmg="$output/Canopy-$VERSION-macos-arm64.dmg"
-hdiutil create -quiet -ov -volname "$(basename "$app" .app)" -srcfolder "$contents" -format UDZO "$dmg"
+attempt=1
+until hdiutil create -ov -volname "$(basename "$app" .app)" -srcfolder "$contents" -format UDZO "$dmg" >&2; do
+  [ "$attempt" -lt 4 ] || exit 1
+  sleep $((attempt * 5))
+  attempt=$((attempt + 1))
+done
 echo "$dmg"
