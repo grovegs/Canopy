@@ -601,8 +601,8 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
 - The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
 - On Windows and Linux the tests run too, HTML games in a real browser included. Agents, Godot and Unity games are not tried there.
-- Everything for macOS runs on Grove Games' own Mac. While the repository is private, GitHub's machines use up the minutes of the organization, and Windows ones count double. So Windows and Linux are built for pull requests and releases, not again on `main`.
-- Every job asks whether the repository is private. Once it is public, all of them run on GitHub's machines, which are free then, and nobody's pull request reaches that Mac. **Not tried yet:** the jobs for macOS and the format check on GitHub's machines.
+- Everything runs on GitHub's machines, which are free for a public repository. Never on a machine of our own: anyone can open a pull request that changes the workflows, so the organization keeps its runner away from public repositories.
+- Windows and Linux are built for pull requests and releases, not again on `main`.
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
 - A release has `SHA256SUMS.txt` next to the installers.
 

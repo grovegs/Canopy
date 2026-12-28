@@ -19,8 +19,7 @@ jobs:
     name: Format
     uses: grovegs/workflows/.github/workflows/package-format.yml@v2
     with:
-      # Anyone's pull request runs in a public repository, so never on our own Mac.
-      runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+      runs-on: ubuntu-latest
       files: "**/*.{json,md}"
       dotnet-project: .
       global-json-file: global.json
@@ -30,7 +29,7 @@ jobs:
     name: Test
     uses: grovegs/workflows/.github/workflows/package-tests.yml@v2
     with:
-      runs-on: ${{ github.event.repository.private && 'self-hosted' || 'macos-latest' }}
+      runs-on: macos-latest
       dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Server.Tests", "tests/GroveGames.Canopy.App.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
       global-json-file: global.json
 
@@ -44,7 +43,7 @@ jobs:
     name: Checks Passed
     needs: [format, test, installers]
     if: always()
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
 
     steps:
       - name: ✅ Check Results
