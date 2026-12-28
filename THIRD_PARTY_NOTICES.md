@@ -16,7 +16,7 @@ Canopy is built on the work of others. Thank you. These parts are included in th
 
 Each app has a `Licenses` folder with this file and the full texts: `Skia-and-HarfBuzz.txt` for Skia, HarfBuzz and what they contain, `DotNet.txt` for what .NET contains, `ANGLE.txt` on Windows, and `Rubik.txt`.
 
-Engines, browsers and agents are not included. You install them yourself, under their own terms.
+Engines, browsers and agents are not included. You install them yourself, under their own terms. [cloudflared](https://github.com/cloudflare/cloudflared) (Apache-2.0, Cloudflare) is not included either. Canopy downloads it from its makers when you turn on access from other devices.
 
 ## MIT License
 

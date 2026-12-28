@@ -41,6 +41,7 @@ public sealed class RemoteComputer : IAsyncDisposable
         _timeProvider = timeProvider;
         _disposeSource = new CancellationTokenSource();
         _workspaces = new RemoteWorkspaces(context);
+        _workspaces.AddressesChanged += addresses => Remember(_peer.Name, addresses);
         _status = RemoteComputerStatus.Connecting;
         _retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _task = Task.CompletedTask;

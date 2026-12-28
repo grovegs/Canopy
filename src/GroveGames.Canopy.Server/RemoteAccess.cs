@@ -2,6 +2,7 @@
 using System.Net;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Server;
 
@@ -15,6 +16,7 @@ public sealed class RemoteAccess : IAsyncDisposable
     private readonly Func<string, CancellationToken, Task<bool>> _allow;
     private readonly Func<RemoteConnection, Task> _serve;
     private readonly TimeProvider _timeProvider;
+    private readonly Tunnel? _tunnel;
     private readonly RemotePeersFile _devices;
     private readonly SemaphoreSlim _gate;
     private RemoteIdentity? _identity;
@@ -22,13 +24,14 @@ public sealed class RemoteAccess : IAsyncDisposable
     private bool _disposed;
 
     public bool IsOn => _server is not null;
+    public TunnelStatus Tunnel => _tunnel?.Status ?? TunnelStatus.Off;
     public ImmutableArray<RemotePeer> Devices => _devices.Peers;
 
     // Comes from any thread.
     public event Action? Changed;
 
-    // The serve function talks to one device until it leaves.
-    public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, Func<RemoteConnection, Task> serve, TimeProvider timeProvider)
+    // The serve function talks to one device until it leaves. Without a tunnel only devices on the same network get here.
+    public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, Func<RemoteConnection, Task> serve, Tunnel? tunnel, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -43,9 +46,11 @@ public sealed class RemoteAccess : IAsyncDisposable
         _endPoint = endPoint;
         _allow = allow;
         _serve = serve;
+        _tunnel = tunnel;
         _timeProvider = timeProvider;
         _devices = new RemotePeersFile(Path.Combine(_directory, "devices.json"));
         _gate = new SemaphoreSlim(1);
+        _tunnel?.Changed += OnTunnelChanged;
     }
 
     // Turns it on if it was on when Canopy closed.
@@ -84,6 +89,7 @@ public sealed class RemoteAccess : IAsyncDisposable
             }
 
             _server = server;
+            _tunnel?.Start(server.Port);
             await PrivateFiles.Open(_onPath, FileMode.Create).DisposeAsync().ConfigureAwait(false);
         }
         finally
@@ -97,7 +103,7 @@ public sealed class RemoteAccess : IAsyncDisposable
     public async Task TurnOffAsync()
     {
         File.Delete(_onPath);
-        await StopAsync().ConfigureAwait(false);
+        await StopAsync(isForGood: true).ConfigureAwait(false);
         Changed?.Invoke();
     }
 
@@ -133,16 +139,27 @@ public sealed class RemoteAccess : IAsyncDisposable
         }
 
         _disposed = true;
-        await StopAsync().ConfigureAwait(false);
+        await StopAsync(isForGood: false).ConfigureAwait(false);
         _identity?.Dispose();
+
+        if (_tunnel is not null)
+        {
+            await _tunnel.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
-    private async Task StopAsync()
+    // When only Canopy closes, the tunnel stays, so the devices find the same address later.
+    private async Task StopAsync(bool isForGood)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
 
         try
         {
+            if (isForGood && _tunnel is not null)
+            {
+                await _tunnel.StopAsync().ConfigureAwait(false);
+            }
+
             if (_server is { } server)
             {
                 _server = null;
@@ -152,6 +169,16 @@ public sealed class RemoteAccess : IAsyncDisposable
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private async void OnTunnelChanged()
+    {
+        Changed?.Invoke();
+
+        if (_server is { } server)
+        {
+            await server.SetTunnelAsync(_tunnel!.Address).ConfigureAwait(false);
         }
     }
 

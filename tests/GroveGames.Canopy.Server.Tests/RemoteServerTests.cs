@@ -277,6 +277,20 @@ public sealed class RemoteServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SetTunnel_ConnectedDevice_LearnsTheAddress()
+    {
+        await using var notebook = await PairAsync(_server.CreateLink());
+        await _connected.Reader.ReadAsync(Token);
+
+        await _server.SetTunnelAsync(new Uri("wss://some-words.trycloudflare.com/"));
+
+        var message = await notebook.ReceiveAsync(Token);
+        Assert.Equal((byte)RemoteMessageKind.Addresses, message.Span[0]);
+        Assert.Contains("wss://some-words.trycloudflare.com/", RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteAddresses).Addresses);
+        Assert.Contains(new Uri("wss://some-words.trycloudflare.com/"), _server.CreateLink().Addresses);
+    }
+
+    [Fact]
     public async Task Pair_OwnLink_IsThisComputer()
     {
         var result = await new RemoteClient(_computer, "Studio Mac", _time).PairAsync(_server.CreateLink(), null, Token);

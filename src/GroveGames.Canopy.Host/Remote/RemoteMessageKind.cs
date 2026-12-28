@@ -14,4 +14,5 @@ internal enum RemoteMessageKind : byte
     State = 18,
     Chat = 19,
     Frame = 20,
+    Addresses = 21,
 }

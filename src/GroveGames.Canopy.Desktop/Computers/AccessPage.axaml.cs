@@ -6,17 +6,25 @@ using Avalonia.Media;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Server;
+using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
 // Lets other devices use this computer, and takes that back.
 public sealed partial class AccessPage : UserControl
 {
-    private const string LinkHint = "It works once, for 5 minutes. Both devices must be on the same network.";
-
     private readonly RemoteAccess _access;
     private readonly QrCodeView _code;
     private bool _isShowing;
+    private bool _hasLink;
+
+    private string LinkHint => "It works once, for 5 minutes. " + _access.Tunnel switch
+    {
+        TunnelStatus.Ready => "It also works from another network.",
+        TunnelStatus.Starting => "Both devices must be on the same network. Canopy is getting other networks ready…",
+        TunnelStatus.Failed => "Both devices must be on the same network. Other networks do not work at the moment, and Canopy keeps trying.",
+        _ => "Both devices must be on the same network.",
+    };
 
     public event Action? Closed;
 
@@ -27,7 +35,7 @@ public sealed partial class AccessPage : UserControl
         _access = access;
         InitializeComponent();
         TitleText.Text = $"Allow access to {ThisComputer.LabelInText}";
-        BodyText.Text = "Use this Canopy from another computer, a phone or a tablet. Whoever connects can do everything your agents can do here, so allow only devices that are yours.";
+        BodyText.Text = "Use this Canopy from another computer, a phone or a tablet. Whoever connects can do everything your agents can do here, so allow only devices that are yours. From other networks the connection goes through Cloudflare, which sees only encrypted data. Canopy downloads its cloudflared program for that, under Cloudflare's terms.";
         AccessSwitch.IsCheckedChanged += OnSwitched;
         CodeButton.Click += OnCodeClick;
         CopyButton.Click += OnCopyClick;
@@ -38,7 +46,7 @@ public sealed partial class AccessPage : UserControl
 
     public void Open()
     {
-        LinkText.Text = LinkHint;
+        _hasLink = false;
         CodePanel.IsVisible = false;
         ProblemText.IsVisible = false;
         Refresh();
@@ -50,6 +58,13 @@ public sealed partial class AccessPage : UserControl
         AccessSwitch.IsChecked = _access.IsOn;
         _isShowing = false;
         LinkPanel.IsVisible = _access.IsOn;
+
+        // What it says about a link it has given stays true for that link.
+        if (!_hasLink)
+        {
+            LinkText.Text = LinkHint;
+        }
+
         DeviceList.Children.Clear();
 
         foreach (var device in _access.Devices)
@@ -100,7 +115,7 @@ public sealed partial class AccessPage : UserControl
 
         AccessSwitch.IsEnabled = true;
         CodePanel.IsVisible = false;
-        LinkText.Text = LinkHint;
+        _hasLink = false;
         Refresh();
     }
 
@@ -113,6 +128,7 @@ public sealed partial class AccessPage : UserControl
 
         _code.Show(_access.CreateLink().ToString());
         CodePanel.IsVisible = true;
+        _hasLink = true;
         LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
     }
 
@@ -125,6 +141,7 @@ public sealed partial class AccessPage : UserControl
 
         // Only the newest link works.
         CodePanel.IsVisible = false;
+        _hasLink = true;
         await clipboard.SetTextAsync(_access.CreateLink().ToString());
         LinkText.Text = $"Copied. On the other computer, choose “Connect to another computer” and paste it. {LinkHint}";
     }

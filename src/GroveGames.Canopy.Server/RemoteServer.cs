@@ -36,9 +36,13 @@ public sealed class RemoteServer : IAsyncDisposable
     private readonly CancellationTokenSource _disposeSource;
     private readonly Lock _lock;
     private readonly List<RemoteConnection> _connections;
+    private readonly List<RemoteConnection> _welcomed;
     private readonly WebApplication _application;
     private int _port;
+    private volatile Uri? _tunnel;
     private volatile int _disposed;
+
+    public int Port => _port;
 
     // Whoever handles it reads the connection and disposes it when it ends.
     public event Action<RemoteConnection>? Connected;
@@ -63,6 +67,7 @@ public sealed class RemoteServer : IAsyncDisposable
         _disposeSource = new CancellationTokenSource();
         _lock = new Lock();
         _connections = [];
+        _welcomed = [];
         _endPoint = endPoint;
         _port = endPoint.Port;
         _application = CreateApplication(endPoint);
@@ -80,6 +85,37 @@ public sealed class RemoteServer : IAsyncDisposable
     public PairingLink CreateLink()
     {
         return new PairingLink(_identity.Fingerprint, _secret.Create(), GetAddresses());
+    }
+
+    // The devices that are connected learn it at once, because they may leave this network next.
+    public async Task SetTunnelAsync(Uri? address)
+    {
+        RemoteConnection[] welcomed;
+
+        lock (_lock)
+        {
+            _tunnel = address;
+            welcomed = [.. _welcomed];
+        }
+
+        if (address is null)
+        {
+            return;
+        }
+
+        var message = RemoteMessage.Create(RemoteMessageKind.Addresses, new RemoteAddresses(GetAddressTexts()), RemoteJsonContext.Default.RemoteAddresses);
+
+        foreach (var connection in welcomed)
+        {
+            try
+            {
+                await connection.SendAsync(message, _disposeSource.Token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
+            {
+                // It left, and is told when it comes back.
+            }
+        }
     }
 
     public bool IsConnected(string fingerprint)
@@ -178,6 +214,11 @@ public sealed class RemoteServer : IAsyncDisposable
         // The WebSocket lives only as long as this request.
         await using (connection)
         {
+            lock (_lock)
+            {
+                _welcomed.Add(connection);
+            }
+
             Connected?.Invoke(connection);
             await connection.Closed.ConfigureAwait(false);
         }
@@ -185,6 +226,7 @@ public sealed class RemoteServer : IAsyncDisposable
         lock (_lock)
         {
             _connections.Remove(connection);
+            _welcomed.Remove(connection);
         }
     }
 
@@ -215,7 +257,7 @@ public sealed class RemoteServer : IAsyncDisposable
             }
 
             isAdmitted = status == RemoteConnectStatus.Connected;
-            ImmutableArray<string> addresses = isAdmitted ? [.. GetAddresses().Select(static address => address.ToString())] : [];
+            ImmutableArray<string> addresses = isAdmitted ? GetAddressTexts() : [];
             var welcome = new RemoteWelcome(status, isAdmitted ? _name : string.Empty, addresses);
             await connection.SendAsync(JsonSerializer.SerializeToUtf8Bytes(welcome, RemoteJsonContext.Default.RemoteWelcome), _disposeSource.Token).ConfigureAwait(false);
             return isAdmitted ? connection : null;
@@ -281,12 +323,18 @@ public sealed class RemoteServer : IAsyncDisposable
         }
     }
 
+    private ImmutableArray<string> GetAddressTexts()
+    {
+        return [.. GetAddresses().Select(static address => address.ToString())];
+    }
+
     // The .local name keeps working when the router gives the computer another address.
     private ImmutableArray<Uri> GetAddresses()
     {
         if (IPAddress.IsLoopback(_endPoint.Address))
         {
-            return [new Uri($"ws://{_endPoint.Address}:{_port}/")];
+            var here = new Uri($"ws://{_endPoint.Address}:{_port}/");
+            return _tunnel is { } detour ? [here, detour] : [here];
         }
 
         var addresses = ImmutableArray.CreateBuilder<Uri>();
@@ -312,6 +360,11 @@ public sealed class RemoteServer : IAsyncDisposable
         if (name.EndsWith(".local", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate($"ws://{name}:{_port}/", UriKind.Absolute, out var local))
         {
             addresses.Add(local);
+        }
+
+        if (_tunnel is { } tunnel)
+        {
+            addresses.Add(tunnel);
         }
 
         return addresses.ToImmutable();

@@ -12,4 +12,5 @@ namespace GroveGames.Canopy.Host.Remote;
 [JsonSerializable(typeof(RemoteTabs))]
 [JsonSerializable(typeof(RemoteState))]
 [JsonSerializable(typeof(RemoteChat))]
+[JsonSerializable(typeof(RemoteAddresses))]
 internal sealed partial class RemoteJsonContext : JsonSerializerContext;
