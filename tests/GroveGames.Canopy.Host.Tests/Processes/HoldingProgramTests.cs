@@ -68,7 +68,7 @@ public sealed class HoldingProgramTests
     private static async Task<Process> HoldAsync(string path)
     {
         var startInfo = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("powershell.exe", ["-NoProfile", "-Command", $"$f = [IO.File]::Open('{path}', 'Open', 'ReadWrite', 'ReadWrite'); 'open'; [Console]::In.ReadLine()"])
+            ? new ProcessStartInfo("powershell.exe", ["-NoProfile", "-Command", $"$f = [IO.File]::Open('{path}', 'Open', 'ReadWrite', 'ReadWrite, Delete'); 'open'; [Console]::In.ReadLine()"])
             : new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'; echo open; read -r line"]);
         startInfo.RedirectStandardInput = true;
         startInfo.RedirectStandardOutput = true;
