@@ -1,4 +1,6 @@
-﻿namespace GroveGames.Canopy.Desktop.Updates;
+﻿using GroveGames.Canopy.App;
+
+namespace GroveGames.Canopy.Desktop.Updates;
 
 internal sealed class Release
 {

@@ -10,20 +10,21 @@ public sealed partial class WelcomePage : UserControl
 
     public event Action? ConnectChosen;
     public event Action? ExampleChosen;
-    public event Action? PrivacyChosen;
+    public event Action? SettingsChosen;
 
     public WelcomePage()
     {
         InitializeComponent();
         ConnectButton.Click += (_, _) => ConnectChosen?.Invoke();
         ExampleButton.Click += (_, _) => ExampleChosen?.Invoke();
-        PrivacyButton.Click += (_, _) => PrivacyChosen?.Invoke();
+        SettingsButton.Click += (_, _) => SettingsChosen?.Invoke();
         Arrange(false);
     }
 
     public void SetSafeArea(Thickness safe)
     {
         Body.Margin = new Thickness(20 + safe.Left, 16, 20 + safe.Right, 16 + safe.Bottom);
+        SettingsButton.Margin = new Thickness(0, 8 + safe.Top, 12 + safe.Right, 0);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -44,6 +45,7 @@ public sealed partial class WelcomePage : UserControl
         Root.RowDefinitions = new RowDefinitions(isWide ? "*" : "*,Auto");
         Grid.SetColumn(Body, isWide ? 1 : 0);
         Grid.SetRow(Body, isWide ? 0 : 1);
+        Grid.SetColumn(SettingsButton, isWide ? 1 : 0);
         Body.VerticalAlignment = isWide ? VerticalAlignment.Center : VerticalAlignment.Bottom;
     }
 }

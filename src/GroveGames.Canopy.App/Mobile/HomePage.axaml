@@ -4,13 +4,18 @@
   <Grid MaxWidth="560" Margin="8,8,8,12">
     <ScrollViewer>
       <StackPanel Margin="0,8,0,12">
-        <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="12,8" CornerRadius="16" HorizontalAlignment="Left">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-            <TextBlock x:Name="ComputerText" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <Path Grid.Column="1" Classes="icon" Data="M1,5 L5,1 L9,5 M1,11 L5,15 L9,11" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
-            <Ellipse x:Name="WaitingDot" Grid.Column="2" Classes="attention" Width="10" Height="10" VerticalAlignment="Center" />
-          </Grid>
-        </Button>
+        <Grid ColumnDefinitions="*,Auto">
+          <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="12,8" CornerRadius="16" HorizontalAlignment="Left">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+              <TextBlock x:Name="ComputerText" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <Path Grid.Column="1" Classes="icon" Data="M1,5 L5,1 L9,5 M1,11 L5,15 L9,11" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+              <Ellipse x:Name="WaitingDot" Grid.Column="2" Classes="attention" Width="10" Height="10" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+          <Button x:Name="SettingsButton" Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center" Classes="round" AutomationProperties.Name="Settings">
+            <Path Classes="icon" Data="M2,4.5 H8 M12,4.5 H14 M2,11.5 H4 M8,11.5 H14 M10,2.5 A2,2 0 1 1 10,6.5 A2,2 0 1 1 10,2.5 M6,9.5 A2,2 0 1 1 6,13.5 A2,2 0 1 1 6,9.5" Width="16" Height="16" StrokeThickness="1.6" StrokeLineCap="Round" />
+          </Button>
+        </Grid>
         <TextBlock x:Name="StatusText" Classes="secondary" Margin="12,0,12,8" />
         <Decorator x:Name="FilterHost" Margin="12,8,12,0" />
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />

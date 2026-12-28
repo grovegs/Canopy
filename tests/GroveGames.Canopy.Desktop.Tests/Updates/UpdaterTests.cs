@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
+using GroveGames.Canopy.App;
 using GroveGames.Canopy.Desktop.Updates;
 
 namespace GroveGames.Canopy.Desktop.Tests.Updates;

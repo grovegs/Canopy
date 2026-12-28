@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using GroveGames.Canopy.App;
 using GroveGames.Canopy.Desktop.Updates;
 
 namespace GroveGames.Canopy.Desktop.Settings;

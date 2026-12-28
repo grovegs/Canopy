@@ -5,6 +5,8 @@ internal sealed class AgentConsent
     private readonly string _path;
     private readonly HashSet<string> _allowed;
 
+    public IReadOnlyCollection<string> Allowed => _allowed;
+
     public AgentConsent(string dataDirectory)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -25,6 +27,16 @@ internal sealed class AgentConsent
         ArgumentException.ThrowIfNullOrEmpty(agentName);
 
         if (_allowed.Add(agentName))
+        {
+            File.WriteAllLines(_path, _allowed);
+        }
+    }
+
+    public void TakeBack(string agentName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(agentName);
+
+        if (_allowed.Remove(agentName))
         {
             File.WriteAllLines(_path, _allowed);
         }

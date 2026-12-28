@@ -1,6 +1,4 @@
-﻿using GroveGames.Canopy.Desktop.Updates;
-
-namespace GroveGames.Canopy.Desktop.Tests.Updates;
+﻿namespace GroveGames.Canopy.App.Tests;
 
 public sealed class AppVersionTests
 {

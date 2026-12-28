@@ -9,7 +9,9 @@
       <TextBlock Classes="secondary" Text="Play the game that runs on your computer, and ask for the next change from here." LineHeight="23" TextWrapping="Wrap" />
       <Button x:Name="ConnectButton" Classes="wide accent" Content="Connect to your computer" Margin="0,12,0,0" />
       <Button x:Name="ExampleButton" Classes="wide" Content="Try an example" />
-      <Button x:Name="PrivacyButton" Classes="quiet" Content="Privacy" HorizontalAlignment="Center" />
     </StackPanel>
+    <Button x:Name="SettingsButton" HorizontalAlignment="Right" VerticalAlignment="Top" Classes="round" AutomationProperties.Name="Settings">
+      <Path Classes="icon" Data="M2,4.5 H8 M12,4.5 H14 M2,11.5 H4 M8,11.5 H14 M10,2.5 A2,2 0 1 1 10,6.5 A2,2 0 1 1 10,2.5 M6,9.5 A2,2 0 1 1 6,13.5 A2,2 0 1 1 6,9.5" Width="16" Height="16" StrokeThickness="1.6" StrokeLineCap="Round" />
+    </Button>
   </Grid>
 </UserControl>

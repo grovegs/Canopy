@@ -183,6 +183,11 @@ public sealed class MobileViewTests
         });
     }
 
+    private static Button FindSettings(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "SettingsButton" && button.IsShown());
+    }
+
     private static int FindFreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -245,6 +250,11 @@ public sealed class MobileViewTests
                 var view = new MobileView(computers, data, TimeProvider.System);
                 var window = new Window { Width = width, Height = height, Content = view };
                 window.Show();
+
+                Click(FindSettings(window));
+                Assert.NotNull(Find(window, "Privacy"));
+                Assert.Null(Find(window, "Ask again"));
+                Assert.True(view.GoBack());
 
                 Click(window, "Connect to your computer");
                 Assert.NotNull(Find(window, "github.com/grovegs/Canopy"));
@@ -398,9 +408,9 @@ public sealed class MobileViewTests
     }
 
     [Fact]
-    public Task Send_FirstMessageToAnAgent_AsksOnce()
+    public Task Send_FirstMessageToAnAgent_AsksOnceUntilTakenBack()
     {
-        return RunAsync(async (window, _, _, workspaces) =>
+        return RunAsync(async (window, view, _, workspaces) =>
         {
             Click(FindTab(window)!);
             var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input");
@@ -422,6 +432,17 @@ public sealed class MobileViewTests
             input.Text = "and faster";
             Click(send);
             Assert.Null(Find(window, "Allow Test"));
+
+            Assert.True(view.GoBack());
+            Click(FindSettings(window));
+            Assert.NotNull(Find(window, "Privacy"));
+            Click(window, "Ask again");
+            Assert.Null(Find(window, "Ask again"));
+            Assert.True(view.GoBack());
+            Click(FindTab(window)!);
+            input.Text = "once more";
+            Click(send);
+            Assert.NotNull(Find(window, "Allow Test"));
         });
     }
 
