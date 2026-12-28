@@ -485,15 +485,26 @@ public sealed class UnityCli : IEngine
             return false;
         }
 
-        var end = arguments.IndexOf("-projectPath " + directory, StringComparison.OrdinalIgnoreCase);
+        const string option = "-projectPath ";
+        var start = arguments.IndexOf(option, StringComparison.OrdinalIgnoreCase);
 
-        if (end < 0)
+        if (start < 0)
         {
             return false;
         }
 
-        end += "-projectPath ".Length + directory.Length;
-        return end == arguments.Length || arguments[end] == ' ';
+        var path = arguments[(start + option.Length)..];
+        var resolved = Project.Resolve(directory);
+
+        for (var end = path.IndexOf(" -", StringComparison.Ordinal); end >= 0; end = path.IndexOf(" -", end + 1, StringComparison.Ordinal))
+        {
+            if (IsFolder(path[..end], directory, resolved))
+            {
+                return true;
+            }
+        }
+
+        return IsFolder(path, directory, resolved);
     }
 
     // Counts the Editors of all projects, and the ones on their way that are not running yet.
@@ -687,6 +698,12 @@ public sealed class UnityCli : IEngine
             _opening.Add(directory);
             return true;
         }
+    }
+
+    private static bool IsFolder(string path, string directory, string resolved)
+    {
+        return path.Length > 0
+            && (string.Equals(path, directory, StringComparison.OrdinalIgnoreCase) || string.Equals(Project.Resolve(path), resolved, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<string[]> ReadProcessesAsync()

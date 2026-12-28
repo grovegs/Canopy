@@ -155,6 +155,31 @@ public sealed class UnityCliTests : IDisposable
     }
 
     [Fact]
+    public void IsEditor_ProjectOpenedThroughLink_IsRecognised()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Links need a permission on Windows, and Unity games do not run there.");
+
+        var folder = Directory.CreateTempSubdirectory("canopy -unity ");
+
+        try
+        {
+            var project = folder.CreateSubdirectory("games").CreateSubdirectory("my -game").FullName;
+            var other = folder.CreateSubdirectory("games").CreateSubdirectory("my").FullName;
+            var link = Directory.CreateSymbolicLink(Path.Combine(folder.FullName, "link"), Path.Combine(folder.FullName, "games")).FullName;
+            var editor = $"  101 /Applications/Unity.app/Contents/MacOS/Unity -projectpath {Path.Combine(link, "my -game")}";
+
+            Assert.True(UnityCli.IsEditor($"{editor} -canopyHidden -logFile /log", project, true));
+            Assert.True(UnityCli.IsEditor(editor, project, false));
+            Assert.False(UnityCli.IsEditor(editor, folder.FullName, false));
+            Assert.False(UnityCli.IsEditor($"  101 /Applications/Unity.app/Contents/MacOS/Unity -projectpath {link}", other, false));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void CountEditors_Processes_CountsEachEditorOnce()
     {
         string[] processes =
