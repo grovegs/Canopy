@@ -26,7 +26,7 @@ public sealed class AcpAgentInfo
         new AgentSignInMethod("chat-gpt", "Sign in with ChatGPT"),
         "agent-full-access",
         "logout",
-        Path.Combine(Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"), "thread-writer-locks"),
+        Path.Combine(GetHome("CODEX_HOME", ".codex"), "thread-writer-locks"),
         "already has an active writer");
 
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
@@ -49,7 +49,9 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "irm https://x.ai/cli/unified/install.ps1 | iex" : "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
         new AgentSignInMethod("grok.com", "Sign in with Grok"),
         string.Empty,
-        "always-approve");
+        "always-approve",
+        Path.Combine(GetHome("GROK_HOME", ".grok"), "agent-host", "session-leases"),
+        "is open in another grok process");
 
     public string Id => _id;
     public string Name => _name;
@@ -81,5 +83,10 @@ public sealed class AcpAgentInfo
         _skipCommand = skipCommand;
         _lockDirectory = lockDirectory;
         _lockError = lockError;
+    }
+
+    private static string GetHome(string variable, string folder)
+    {
+        return Environment.GetEnvironmentVariable(variable) is { Length: > 0 } home ? home : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
     }
 }

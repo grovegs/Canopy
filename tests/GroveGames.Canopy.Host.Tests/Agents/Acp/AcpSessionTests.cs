@@ -216,15 +216,13 @@ public sealed class AcpSessionTests : IDisposable
         Assert.Contains("\"method\":\"session/load\"", received[2]);
     }
 
-    [Fact]
-    public async Task SendAsync_AnotherProgramHasTheConversation_SaysSoWithoutLoading()
+    [Theory]
+    [InlineData("codex", """{"code":-32600,"message":"Invalid request: This Codex session is in use by another Codex client (the Codex app, the CLI or an IDE extension). Close the session there or quit that client, then try again.","data":{"reason":"thread_active_writer","threadId":"1","details":"thread 1 already has an active writer"}}""")]
+    [InlineData("grok", """{"code":-32600,"message":"Invalid request","data":{"code":"held_by_other_process","heldBy":"other_window","message":"session '1' is open in another grok process (pid 7). Switch to that grok to use it, or quit that grok, then try again here.","sourceKind":"daemon_native"}}""")]
+    public async Task SendAsync_AnotherProgramHasTheConversation_SaysSoWithoutLoading(string agent, string error)
     {
-        var recording = """
-            {"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"resume":{}}}}}
-            {"jsonrpc":"2.0","id":2,"error":{"code":-32600,"message":"Invalid request: This Codex session is in use by another Codex client (the Codex app, the CLI or an IDE extension). Close the session there or quit that client, then try again.","data":{"reason":"thread_active_writer","threadId":"1","details":"thread 1 already has an active writer"}}}
-
-            """;
-        await using var session = Start(AcpAgentInfo.Codex, recording.ReplaceLineEndings("\n"), string.Empty, "1");
+        var greeting = """{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"resume":{}}}}}""";
+        await using var session = Start(agent == "grok" ? AcpAgentInfo.Grok : AcpAgentInfo.Codex, $"{greeting}\n{{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{error}}}\n", string.Empty, "1");
 
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
 
