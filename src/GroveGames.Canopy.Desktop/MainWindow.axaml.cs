@@ -10,6 +10,7 @@ using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Games;
+using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
@@ -29,6 +30,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
     private readonly RemoteAccess _access;
     private readonly RemoteComputers _computers;
+    private readonly Updater _updater;
     private readonly ComputersMenu _menu;
     private readonly AccessPage _accessPage;
     private readonly ConnectPage _connectPage;
@@ -43,10 +45,11 @@ public sealed partial class MainWindow : Window
     // The tabs the title bar belongs to.
     private WorkspacesPane Shown => _computer is not null && _panes.TryGetValue(_computer, out var pane) ? pane : _here;
 
-    public MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, TimeProvider timeProvider, string? directory)
+    internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, TimeProvider timeProvider, string? directory)
     {
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
+        ArgumentNullException.ThrowIfNull(updater);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
@@ -57,6 +60,7 @@ public sealed partial class MainWindow : Window
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
         _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), IPAddress.IsLoopback(remoteEndPoint.Address) ? null : new Tunnel(dataDirectory, timeProvider), timeProvider);
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
+        _updater = updater;
         _menu = new ComputersMenu();
         _accessPage = new AccessPage(_access) { IsVisible = false };
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
@@ -72,6 +76,7 @@ public sealed partial class MainWindow : Window
         CancelButton.Click += (_, _) => EndConfirm(false);
         NewTabButton.Click += (_, _) => Shown.Select(null);
         ComputerButton.Click += (_, _) => ShowMenu(!MenuPanel.IsVisible);
+        UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowPage(_accessPage);
@@ -85,6 +90,7 @@ public sealed partial class MainWindow : Window
         RefuseButton.Click += (_, _) => _allowing?.TrySetResult(false);
         _access.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
         _computers.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
+        _updater.Changed += () => Dispatcher.UIThread.Post(ShowUpdate);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
         _here.Select(first);
@@ -92,6 +98,7 @@ public sealed partial class MainWindow : Window
         _computers.Start();
         _ = RestoreAccessAsync();
         ShowRemote();
+        ShowUpdate();
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -141,7 +148,7 @@ public sealed partial class MainWindow : Window
 
         _isClosing = true;
         _connectPage.Stop();
-        await Task.WhenAll(_access.DisposeAsync().AsTask(), _computers.DisposeAsync().AsTask());
+        await Task.WhenAll(_access.DisposeAsync().AsTask(), _computers.DisposeAsync().AsTask(), _updater.DisposeAsync().AsTask());
         await _workspaces.DisposeAsync();
         Close();
     }
@@ -166,6 +173,55 @@ public sealed partial class MainWindow : Window
         {
             confirmed?.Invoke();
         }
+    }
+
+    private void ShowUpdate()
+    {
+        UpdateButton.IsVisible = _updater.Status != UpdateStatus.None;
+        UpdateButton.IsEnabled = _updater.Status is not (UpdateStatus.Downloading or UpdateStatus.Ready);
+        UpdateButton.Content = _updater.Status switch
+        {
+            UpdateStatus.Downloading => $"Updating… {_updater.Percent}%",
+            UpdateStatus.Ready => "Restarting…",
+            UpdateStatus.Failed => "Update failed",
+            _ => "Update",
+        };
+    }
+
+    private void OfferUpdate()
+    {
+        if (_updater.Release is not { } release)
+        {
+            return;
+        }
+
+        if (_updater.Status == UpdateStatus.Failed)
+        {
+            Confirm($"{ProductName.Value} could not update itself", $"You can download {release.Version} and install it over this one. Your tabs and chats stay.", "Open download page", () => OpenPage(release.Page));
+        }
+        else if (release.File is null)
+        {
+            Confirm($"{ProductName.Value} {release.Version} is available", "Download it and install it over this one. Your tabs and chats stay.", "Open download page", () => OpenPage(release.Page));
+        }
+        else
+        {
+            Confirm($"Update to {ProductName.Value} {release.Version}?", "It downloads the new version, closes and opens again with your tabs. An agent that is still working then stops.", "Update and restart", () => _ = UpdateAsync());
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        await _updater.DownloadAsync();
+
+        if (_updater.Status == UpdateStatus.Ready)
+        {
+            Quit(null, string.Empty);
+        }
+    }
+
+    private async void OpenPage(Uri page)
+    {
+        await Launcher.LaunchUriAsync(page);
     }
 
     private void ShowMenu(bool isShown)

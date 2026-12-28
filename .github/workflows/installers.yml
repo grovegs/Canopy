@@ -157,6 +157,14 @@ jobs:
           Stop-Process -Id $canopy.Id
           $canopy.WaitForExit()
 
+          # What Canopy does when it updates itself. The setup leaves Canopy running, so only the setup is waited for.
+          $update = Start-Process "installers/Canopy-$env:VERSION-windows-x64-setup.exe" '/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /UPDATE' -PassThru
+          if (-not $update.WaitForExit(120000) -or $update.ExitCode -ne 0) { throw "The update did not finish." }
+          Start-Sleep 5
+          $canopy = Get-Process Canopy -ErrorAction SilentlyContinue
+          if (-not $canopy) { throw "Canopy did not open again after the update." }
+          $canopy | Stop-Process -PassThru | Wait-Process
+
           Start-Process (Join-Path $folder 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
           if (Test-Path (Join-Path $folder 'Canopy.exe')) { throw "Canopy.exe is still there after uninstalling." }
 

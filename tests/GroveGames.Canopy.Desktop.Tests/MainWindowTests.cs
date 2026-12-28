@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
 using System.Threading.Channels;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,6 +12,7 @@ using Avalonia.LogicalTree;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
+using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
@@ -183,6 +185,39 @@ public sealed class MainWindowTests
         }
     }
 
+    private sealed class TestHandler : HttpMessageHandler
+    {
+        private static readonly byte[] s_file = [1, 2, 3];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var releases = $$"""[{"tag_name":"v0.5.0","draft":false,"html_url":"https://github.com/page","assets":[{"name":"new.zip","digest":"sha256:{{Convert.ToHexString(SHA256.HashData(s_file))}}","browser_download_url":"https://github.com/new.zip"}]}]""";
+            return Task.FromResult(new HttpResponseMessage { Content = request.RequestUri == ReleaseFeed.Address ? new StringContent(releases) : new ByteArrayContent(s_file) });
+        }
+    }
+
+    private sealed class TestInstaller : IUpdateInstaller
+    {
+        private bool _isInstalled;
+
+        public string FileEnding => ".zip";
+        public bool IsInstalled => _isInstalled;
+
+        public Task PrepareAsync(string file, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public void Install()
+        {
+            _isInstalled = true;
+        }
+
+        public void CleanUp()
+        {
+        }
+    }
+
     private static EngineResult Ask(string details, EngineChoiceKind kind, string label, string value)
     {
         return EngineResult.Question("What now?", details, [new EngineChoice(kind, label, value)]);
@@ -200,9 +235,9 @@ public sealed class MainWindowTests
         });
     }
 
-    private static MainWindow Open(string root, TestEngine engine, string? directory)
+    private static MainWindow Open(string root, TestEngine engine, string? directory, Updater? updater = null)
     {
-        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), TimeProvider.System, directory);
+        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), TimeProvider.System, directory);
         window.Show();
         return window;
     }
@@ -289,6 +324,31 @@ public sealed class MainWindowTests
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
             await Task.Delay(5);
         }
+    }
+
+    [Fact]
+    public Task Update_Confirmed_ClosesTheEngineAndInstallsIt()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var installer = new TestInstaller();
+            var updater = new Updater(Path.Combine(root, "data"), new AppVersion(new Version(0, 4, 0), false), new HttpClient(new TestHandler()), installer, TimeProvider.System);
+            var window = Open(root, engine, Path.Combine(root, "One"), updater);
+            var isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            await WaitForAsync(() => engine.Calls.Count > 0);
+            updater.Start();
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(static button => button.IsShown() && Equals(button.Content, "Update")));
+
+            Click(window, "Update");
+            Assert.True(IsShown(window, "0.5.0?"));
+            Click(window, "Update and restart");
+            await WaitForAsync(() => isClosed);
+            updater.Install();
+
+            Assert.Contains("close One", engine.Calls);
+            Assert.True(installer.IsInstalled);
+        });
     }
 
     [Fact]

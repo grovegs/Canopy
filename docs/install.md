@@ -11,7 +11,7 @@ Download it from the [releases page](https://github.com/grovegs/Canopy/releases)
 | Debian, Ubuntu (x64)  | `…-linux-x64.deb`    | `sudo apt install ./Canopy-*.deb`                                                                                        |
 | Other Linux (x64)     | `…-linux-x64.tar.gz` | Unpack it and start `Canopy`                                                                                             |
 
-`SHA256SUMS.txt` on the same page tells whether a download is intact. To update, install the newer version over the old one.
+`SHA256SUMS.txt` on the same page tells whether a download is intact. When there is a newer version, Canopy shows **Update** at the top right. One click downloads it and opens it with your tabs. On Linux it leads to the download page, and you install the newer version over the old one. Versions up to 0.4.1 cannot do this yet.
 
 ### Or build it yourself
 

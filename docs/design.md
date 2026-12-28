@@ -606,6 +606,16 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
 - A release has `SHA256SUMS.txt` next to the installers.
 
+### Updates
+
+- The desktop app reads the releases on GitHub when it starts and once a day (`Updates/`). Canopy sees normal releases, Canopy Dev those that end in `-dev`. What somebody built has version 0.0.0 and never looks.
+- It downloads and installs only after a click, and closes in the normal way first, so engines are closed and questions are asked. The tabs come back by themselves.
+- The file must have the SHA-256 that GitHub shows for it. On macOS the new app must also meet the designated requirement of the running one, which is the same id and the same Developer ID. So on a Mac, control over the repository alone is not enough to replace Canopy.
+- **macOS:** everything that can fail happens before Canopy closes. The new app waits next to the old one, on the same disk, and takes its place in one step. The old one is removed at the next start. Tried with the published 0.4.0 and 0.4.1.
+- **Windows:** the setup program runs with `/UPDATE` and opens Canopy again. It is not signed yet, so only the hash protects it.
+- **Linux:** the button leads to the download page. A `.deb` needs the administrator, and the folder of an archive belongs to the user.
+- Phones update through their stores.
+
 ### Publishing
 
 Grove Games publishes one official Canopy, and the mobile app connects to the user's own computer. Nobody has to publish a version of their own, and there is no server that costs money or holds data. Whoever does publish one uses another name, logo and account.
