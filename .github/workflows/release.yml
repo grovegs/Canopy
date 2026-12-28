@@ -135,13 +135,13 @@ jobs:
 
   android:
     name: Android
-    if: inputs.environment == 'Development'
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       DOTNET_NOLOGO: true
+      HAS_GOOGLEPLAY: ${{ secrets.GOOGLEPLAY_CREDENTIALS != '' }}
 
     steps:
       - name: 📂 Checkout Code
@@ -168,14 +168,17 @@ jobs:
           version: ${{ needs.prepare.outputs.version }}
           platform: Android
           filename: Canopy-${{ needs.prepare.outputs.version }}-android
-          android-keystore: ${{ secrets.ANDROID_KEYSTORE_DEV }}
-          android-keystore-user: ${{ secrets.ANDROID_KEYSTORE_USER_DEV }}
-          android-keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
+          android-format: ${{ inputs.environment == 'Production' && 'aab' || 'apk' }}
+          android-keystore: ${{ inputs.environment == 'Production' && secrets.ANDROID_KEYSTORE || secrets.ANDROID_KEYSTORE_DEV }}
+          android-keystore-user: ${{ inputs.environment == 'Production' && secrets.ANDROID_KEYSTORE_USER || secrets.ANDROID_KEYSTORE_USER_DEV }}
+          android-keystore-password: ${{ inputs.environment == 'Production' && secrets.ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
 
       - name: 🔧 Setup Firebase
+        if: inputs.environment == 'Development'
         uses: grovegs/actions/.github/actions/setup-firebase@v1
 
       - name: 🧪 Publish to Firebase
+        if: inputs.environment == 'Development'
         uses: grovegs/actions/.github/actions/publish-firebase@v1
         with:
           file: ${{ steps.build.outputs.file }}
@@ -183,6 +186,23 @@ jobs:
           credentials: ${{ secrets.FIREBASE_CREDENTIALS_DEV }}
           release-notes: ${{ needs.prepare.outputs.changelog }}
           tester-groups: internal-testers
+
+      - name: 📤 Keep App Bundle
+        if: inputs.environment == 'Production'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app-bundle
+          path: ${{ steps.build.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 🚀 Publish to Google Play
+        if: inputs.environment == 'Production' && env.HAS_GOOGLEPLAY == 'true'
+        uses: grovegs/actions/.github/actions/publish-googleplay@v1
+        with:
+          file: ${{ steps.build.outputs.file }}
+          credentials: ${{ secrets.GOOGLEPLAY_CREDENTIALS }}
+          release-notes: ${{ needs.prepare.outputs.changelog }}
 
   publish:
     name: Publish to GitHub
