@@ -373,7 +373,7 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - In plan mode the agent asks through `ExitPlanMode`, whose input has the plan. After a yes the CLI reports the mode it returns to. A resumed conversation keeps plan mode, so leaving it takes `--permission-mode manual`.
 - The user's own permission settings apply. Canopy never skips permissions, and offers to accept edits without asking only when that is what the user's settings already say.
 
-Canopy suggests the makers' own installers for Claude, Antigravity and Grok. They need no Node.js, while npm 12 skips the scripts that the packages of Claude and Grok run. They put the agent into `~/.local/bin`, which is not always in the `PATH`, so Canopy looks there first. Codex needs `codex-acp`, which comes from npm only.
+When an agent is missing, one click runs the installer of its maker (`InstallCommand`), the same command the user could paste into a terminal. Canopy ships no agent and chooses no version. For Claude, Antigravity and Grok it is their own installer. They need no Node.js, while npm 12 skips the scripts that the packages of Claude and Grok run. They put the agent into `~/.local/bin`, which is not always in the `PATH`, so Canopy looks there first. Codex needs `codex-acp`, which comes from npm only. It goes into `~/.local` too, because the folder of npm often belongs to the administrator. Without Node.js the chat says that it is needed first. On Windows Canopy reads the `PATH` of the user again, because an installer changes it while Canopy runs.
 
 An app opened from Finder has a bare `PATH`, so Canopy asks the user's login shell for theirs. `CANOPY_CLAUDE` points to another program, for tests.
 
@@ -402,7 +402,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 
-**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another agent" then offers all of them, also those that are not installed. With none, every agent is shown with how to install it. The choices about an agent are kept per project and agent.
+**Which agent.** A chat belongs to one agent, because only that agent remembers it. Its id is in `chat.jsonl`. So the agent is chosen when a chat starts: a new project opens with that question, and "New chat" leads to the same place. With only one agent installed nothing is asked, but "Choose another agent" then offers all of them, also those that are not installed. With none, every agent is shown and can be installed. They are listed by name and all look alike, because Canopy recommends none. The choices about an agent are kept per project and agent.
 
 ---
 

@@ -116,7 +116,7 @@ internal sealed class AgentChat : IAsyncDisposable
             {
                 if (_installed.IsEmpty)
                 {
-                    AskForAgent(_agents, "None of them is on this computer yet. Choose one to see how to install it.");
+                    AskForAgent(_agents, "None of them is on this computer yet. Choose one to install it.");
                     return;
                 }
 
@@ -344,14 +344,16 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         _agent = null;
         _isChoosing = true;
-        var actions = offered.Select((agent, i) => _actions.Add(agent.Name, i == 0, () => Choose(agent), agent.Icon)).ToArray();
+
+        // By name and all alike, because Canopy recommends none of them.
+        var actions = offered.OrderBy(static agent => agent.Name, StringComparer.Ordinal).Select(agent => _actions.Add(agent.Name, false, () => Choose(agent), agent.Icon)).ToArray();
         ShowNotice("Which agent do you want to use?", details, actions);
     }
 
     private void ChooseAnother()
     {
         _log.StartNew();
-        AskForAgent(_agents, "If it is not on this computer yet, you see how to install it.");
+        AskForAgent(_agents, "If it is not on this computer yet, Canopy can install it.");
     }
 
     private void ShowSignIn(IAgent agent, AgentStatus status)
@@ -363,9 +365,9 @@ internal sealed class AgentChat : IAsyncDisposable
         if (status == AgentStatus.NotInstalled)
         {
             var (text, details) = _installed.Contains(agent)
-                ? ($"{agent.Name} is installed but does not start", "Its installation seems to be broken. Install it again in a terminal, then check again:")
-                : ($"{agent.Name} is not on this computer yet", "Install it in a terminal, then check again:");
-            ShowNotice(text, $"{details}\n\n{agent.InstallHint}", [_actions.Add("Check again", true, () => _ = StartAsync()), .. others]);
+                ? ($"{agent.Name} is installed but does not start", "Its installation seems to be broken. Installing it again may help.")
+                : ($"{agent.Name} is not on this computer yet", "Canopy can install it with the installer of its maker.");
+            ShowInstall(agent, text, details, others);
             return;
         }
 
@@ -378,6 +380,41 @@ internal sealed class AgentChat : IAsyncDisposable
         }
 
         ShowNotice($"Sign in to {agent.Name}", "The browser opens on the computer with your project. Canopy never sees your password.", [.. methods, .. others]);
+    }
+
+    private void ShowInstall(IAgent agent, string text, string details, ReadOnlySpan<WorkspaceAction> others)
+    {
+        var install = _actions.Add($"Install {agent.Name}", true, () => _ = InstallAsync(agent));
+        var check = _actions.Add("Check again", false, () => _ = StartAsync());
+        ShowNotice(text, $"{details} It runs this command, which also works in a terminal:\n\n{agent.InstallCommand}", [install, check, .. others]);
+    }
+
+    private async Task InstallAsync(IAgent agent)
+    {
+        _isChoosing = false;
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_disposeSource.Token);
+        ShowNotice($"Installing {agent.Name}…", "This can take a few minutes.", _actions.Add("Cancel", false, cancel.Cancel));
+
+        try
+        {
+            var result = await agent.InstallAsync(cancel.Token);
+
+            if (result != AgentInstallResult.Installed)
+            {
+                _isChoosing = true;
+                ShowInstall(agent, $"{agent.Name} could not be installed", result == AgentInstallResult.NeedsNode ? "It needs Node.js. Install that from nodejs.org first, then try again." : "Check your internet connection and try again.", []);
+                return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+        }
+
+        await StartAsync();
     }
 
     private async Task SignInAsync(IAgent agent, string methodId)

@@ -33,7 +33,9 @@ This writes `Canopy.app` into the folder you name and replaces the one that is t
 
 ## 2. Install an agent
 
-Canopy runs a command-line agent that you install and sign in to. One is enough:
+Canopy runs a command-line agent with your own account. One is enough. Open a project, choose an agent, and Canopy offers to install it and to start its sign-in. Codex needs [Node.js](https://nodejs.org) first.
+
+You can also install one yourself:
 
 | Agent       | Install                                                        |
 | ----------- | -------------------------------------------------------------- |

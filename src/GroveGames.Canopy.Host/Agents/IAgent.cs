@@ -10,11 +10,14 @@ public interface IAgent
 
     // The path of a drawing of 16 by 16.
     string Icon { get; }
-    string InstallHint { get; }
+
+    // The command of the maker that installs it.
+    string InstallCommand { get; }
     ImmutableArray<AgentSignInMethod> SignInMethods { get; }
 
     // Only looks for the CLI, without starting it.
     Task<bool> IsInstalledAsync(CancellationToken cancellationToken);
+    Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken);
     Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken);
     Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken);
 

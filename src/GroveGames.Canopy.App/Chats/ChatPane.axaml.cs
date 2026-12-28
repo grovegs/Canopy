@@ -230,7 +230,7 @@ public sealed partial class ChatPane : UserControl
 
         foreach (var action in notice.Actions)
         {
-            var button = new Button { Content = CreateLabel(action), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var button = new Button { Content = CreateLabel(action), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = action.Icon.Length > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center };
             button.Classes.Set("accent", action.IsPrimary);
             button.Click += (_, _) => _workspace.Run(action.Id);
             StartActions.Children.Add(button);
