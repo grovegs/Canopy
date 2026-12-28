@@ -45,6 +45,7 @@
           </Grid>
         </Border>
       </StackPanel>
+      <TextBlock Classes="secondary" Text="Made by Grove Games" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>
