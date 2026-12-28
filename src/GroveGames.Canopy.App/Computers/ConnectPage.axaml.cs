@@ -9,7 +9,7 @@ namespace GroveGames.Canopy.App.Computers;
 public sealed partial class ConnectPage : UserControl
 {
     private const string Title = "Connect to another computer";
-    private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Allow access” and copy a link. Then paste it here.";
+    private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Use … from another device” and copy the link. Then paste it here.";
     private const string ReachingHelp = "Looking for the other computer.";
     private const string AskingTitle = "Now allow it there";
 

@@ -1,23 +1,25 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Computers.AccessPage">
-  <StackPanel Width="440" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
-    <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
-    <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" />
-    <ToggleSwitch x:Name="AccessSwitch" OnContent="On" OffContent="Off" />
-    <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />
-    <StackPanel x:Name="LinkPanel" Spacing="8" IsVisible="False">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button x:Name="CodeButton" Classes="accent" Content="Show code for a phone" />
-        <Button x:Name="CopyButton" Content="Copy link for a computer" />
+  <ScrollViewer>
+    <StackPanel Width="440" Margin="0,24" Spacing="16" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
+      <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" />
+      <ToggleSwitch x:Name="AccessSwitch" OnContent="Other devices can connect" OffContent="Other devices cannot connect" />
+      <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel x:Name="LinkPanel" Spacing="8" IsVisible="False">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="CodeButton" Classes="accent" Content="Show code for a phone" />
+          <Button x:Name="CopyButton" Content="Copy link for a computer" />
+        </StackPanel>
+        <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="8" ClipToBounds="True" IsVisible="False" />
+        <TextBlock x:Name="LinkText" Classes="secondary" TextWrapping="Wrap" />
       </StackPanel>
-      <Border x:Name="CodePanel" HorizontalAlignment="Left" CornerRadius="8" ClipToBounds="True" IsVisible="False" />
-      <TextBlock x:Name="LinkText" Classes="secondary" TextWrapping="Wrap" />
+      <StackPanel x:Name="DevicesPanel" Spacing="8">
+        <TextBlock Classes="secondary" Text="Your devices" />
+        <StackPanel x:Name="DeviceList" Spacing="4" />
+      </StackPanel>
+      <Button x:Name="DoneButton" Content="Done" />
     </StackPanel>
-    <StackPanel x:Name="DevicesPanel" Spacing="8">
-      <TextBlock Classes="secondary" Text="Devices" />
-      <StackPanel x:Name="DeviceList" Spacing="4" />
-    </StackPanel>
-    <Button x:Name="DoneButton" Content="Done" />
-  </StackPanel>
+  </ScrollViewer>
 </UserControl>

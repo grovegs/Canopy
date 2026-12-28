@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Net;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -24,6 +25,10 @@ namespace GroveGames.Canopy.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    private static readonly Uri s_website = new("https://grove.gs");
+    private static readonly Uri s_source = new("https://github.com/grovegs/Canopy");
+    private static readonly Uri s_licenses = new("https://github.com/grovegs/Canopy/blob/main/THIRD_PARTY_NOTICES.md");
+
     private readonly LocalWorkspaces _workspaces;
     private readonly PaneLayout _layout;
     private readonly WorkspacesPane _here;
@@ -79,12 +84,21 @@ public sealed partial class MainWindow : Window
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowPage(_accessPage);
+        _menu.AboutChosen += ShowAbout;
         _menu.ConnectChosen += () => ShowPage(_connectPage);
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
         _accessPage.Closed += LeavePage;
         _connectPage.Closed += LeavePage;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += RemoveComputer;
+        var version = AppVersion.FindOfThisApp();
+        AboutTitle.Text = ProductName.Value;
+        AboutVersion.Text = version.IsLocal ? "Local build" : $"Version {version}";
+        AboutCopyright.Text = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright;
+        WebsiteButton.Click += (_, _) => OpenPage(s_website);
+        SourceButton.Click += (_, _) => OpenPage(s_source);
+        LicensesButton.Click += (_, _) => OpenPage(s_licenses);
+        AboutCloseButton.Click += (_, _) => AboutPanel.IsVisible = false;
         AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
         RefuseButton.Click += (_, _) => _allowing?.TrySetResult(false);
         _access.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
@@ -98,6 +112,13 @@ public sealed partial class MainWindow : Window
         _ = RestoreAccessAsync();
         ShowRemote();
         ShowUpdate();
+    }
+
+    internal void ShowAbout()
+    {
+        ShowMenu(false);
+        AboutPanel.IsVisible = true;
+        AboutCloseButton.Focus();
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -228,7 +249,7 @@ public sealed partial class MainWindow : Window
 
         if (isShown)
         {
-            _menu.Show(_computers.All, _computer, _access.IsOn);
+            _menu.Show(_computers.All, _computer);
         }
     }
 
@@ -450,7 +471,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || AboutPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
         {
             return;
         }

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using GroveGames.Canopy.Desktop.Updates;
@@ -22,6 +23,9 @@ public sealed class CanopyApplication : Application
     {
         AvaloniaXamlLoader.Load(this);
         Name = ProductName.Value;
+        var about = new NativeMenuItem($"About {ProductName.Value}");
+        about.Click += (_, _) => ShowAbout();
+        NativeMenu.SetMenu(this, new NativeMenu { Items = { about } });
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -37,6 +41,14 @@ public sealed class CanopyApplication : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ShowAbout()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow window })
+        {
+            window.ShowAbout();
+        }
     }
 
     private static ImmutableArray<IAgent> CreateAgents()

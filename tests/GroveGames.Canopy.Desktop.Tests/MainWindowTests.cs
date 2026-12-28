@@ -283,7 +283,7 @@ public sealed class MainWindowTests
 
     private static async Task<string> CopyLinkAsync(Window window)
     {
-        ChooseInMenu(window, $"Allow access to {ThisComputer.LabelInText}…");
+        ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
         window.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
         await WaitForAsync(() => IsShown(window, "It works once"));
         Click(window, "Copy link for a computer");
@@ -329,6 +329,57 @@ public sealed class MainWindowTests
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
             await Task.Delay(5);
         }
+    }
+
+    [Fact]
+    public Task Access_WhenOpenedAgain_ShowsANewCode()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            var first = await CopyLinkAsync(window);
+            ChooseInMenu(window, ThisComputer.Label);
+
+            ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
+
+            Assert.True(window.GetLogicalDescendants().OfType<QrCodeView>().Single().IsShown());
+            Assert.True(IsShown(window, "Point the camera"));
+            Click(window, "Copy link for a computer");
+            await WaitForAsync(() => IsShown(window, "Copied."));
+            Assert.NotEqual(first, await window.Clipboard!.TryGetTextAsync());
+            Assert.False(window.GetLogicalDescendants().OfType<QrCodeView>().Single().IsShown());
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Access_WhenOff_ShowsNoCode()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+
+            ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
+
+            Assert.False(window.GetLogicalDescendants().OfType<QrCodeView>().Single().IsShown());
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task About_InTheMenu_SaysWhoMadeIt()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+
+            ChooseInMenu(window, $"About {ProductName.Value}");
+            Assert.True(IsShown(window, "Made by Grove Games"));
+
+            Click(window, "Close");
+            Assert.False(IsShown(window, "Made by Grove Games"));
+            await CloseAsync(window);
+        });
     }
 
     [Fact]

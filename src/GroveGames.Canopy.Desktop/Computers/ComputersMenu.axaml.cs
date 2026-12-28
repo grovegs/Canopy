@@ -12,13 +12,14 @@ public sealed partial class ComputersMenu : UserControl
     public event Action<RemoteComputer>? RemoveChosen;
     public event Action? ConnectChosen;
     public event Action? AccessChosen;
+    public event Action? AboutChosen;
 
     public ComputersMenu()
     {
         InitializeComponent();
     }
 
-    public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? selected, bool isAccessOn)
+    public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? selected)
     {
         Items.Children.Clear();
         AddItem(ThisComputer.Label, string.Empty, selected is null, () => ComputerChosen?.Invoke(null));
@@ -30,7 +31,9 @@ public sealed partial class ComputersMenu : UserControl
 
         Items.Children.Add(new Separator());
         AddItem("Connect to another computer…", string.Empty, false, () => ConnectChosen?.Invoke());
-        AddItem($"Allow access to {ThisComputer.LabelInText}…", isAccessOn ? "on" : "off", false, () => AccessChosen?.Invoke());
+        AddItem($"Use {ThisComputer.LabelInText} from another device…", string.Empty, false, () => AccessChosen?.Invoke());
+        Items.Children.Add(new Separator());
+        AddItem($"About {ProductName.Value}", string.Empty, false, () => AboutChosen?.Invoke());
     }
 
     private void AddItem(string label, string state, bool isSelected, Action action, Action? remove = null)

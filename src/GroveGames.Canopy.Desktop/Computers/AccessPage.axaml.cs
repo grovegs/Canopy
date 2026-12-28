@@ -16,6 +16,7 @@ public sealed partial class AccessPage : UserControl
     private readonly QrCodeView _code;
     private bool _isShowing;
     private bool _hasLink;
+    private int _devicesBefore;
 
     private string LinkHint => "It works once, for 5 minutes. " + _access.Tunnel switch
     {
@@ -33,10 +34,10 @@ public sealed partial class AccessPage : UserControl
 
         _access = access;
         InitializeComponent();
-        TitleText.Text = $"Allow access to {ThisComputer.LabelInText}";
-        BodyText.Text = "Use this Canopy from another computer, a phone or a tablet. Whoever connects can do everything your agents can do here, so allow only devices that are yours. From other networks the connection goes through Cloudflare, which sees only encrypted data. Canopy downloads its cloudflared program for that, under Cloudflare's terms.";
+        TitleText.Text = $"Use {ThisComputer.LabelInText} from another device";
+        BodyText.Text = "Open Canopy on a phone, a tablet or another computer and use your tabs from there. Whoever connects can do everything your agents can do here, so allow only devices that are yours. From other networks the connection goes through Cloudflare, which sees only encrypted data. Canopy downloads its cloudflared program for that, under Cloudflare's terms.";
         AccessSwitch.IsCheckedChanged += OnSwitched;
-        CodeButton.Click += OnCodeClick;
+        CodeButton.Click += (_, _) => ShowCode();
         CopyButton.Click += OnCopyClick;
         _code = new QrCodeView();
         CodePanel.Child = _code;
@@ -45,10 +46,25 @@ public sealed partial class AccessPage : UserControl
 
     public void Open()
     {
-        _hasLink = false;
-        CodePanel.IsVisible = false;
+        HideCode();
         ProblemText.IsVisible = false;
         Refresh();
+        ShowCode();
+    }
+
+    private void ShowCode()
+    {
+        if (!_access.IsOn)
+        {
+            return;
+        }
+
+        _code.Show(_access.CreateLink().ToString());
+        _devicesBefore = _access.Devices.Length;
+        _hasLink = true;
+        CodePanel.IsVisible = true;
+        CodeButton.Content = "New code";
+        LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
     }
 
     public void Refresh()
@@ -57,6 +73,11 @@ public sealed partial class AccessPage : UserControl
         AccessSwitch.IsChecked = _access.IsOn;
         _isShowing = false;
         LinkPanel.IsVisible = _access.IsOn;
+
+        if (CodePanel.IsVisible && _access.Devices.Length > _devicesBefore)
+        {
+            HideCode();
+        }
 
         if (!_hasLink)
         {
@@ -71,6 +92,13 @@ public sealed partial class AccessPage : UserControl
         }
 
         DevicesPanel.IsVisible = DeviceList.Children.Count > 0;
+    }
+
+    private void HideCode()
+    {
+        _hasLink = false;
+        CodePanel.IsVisible = false;
+        CodeButton.Content = "Show code for a phone";
     }
 
     private void AddDevice(RemotePeer device)
@@ -112,22 +140,9 @@ public sealed partial class AccessPage : UserControl
         }
 
         AccessSwitch.IsEnabled = true;
-        CodePanel.IsVisible = false;
-        _hasLink = false;
+        HideCode();
         Refresh();
-    }
-
-    private void OnCodeClick(object? sender, RoutedEventArgs e)
-    {
-        if (!_access.IsOn)
-        {
-            return;
-        }
-
-        _code.Show(_access.CreateLink().ToString());
-        CodePanel.IsVisible = true;
-        _hasLink = true;
-        LinkText.Text = $"Point the camera of the phone at it. Canopy has to be installed there. {LinkHint}";
+        ShowCode();
     }
 
     private async void OnCopyClick(object? sender, RoutedEventArgs e)
@@ -137,7 +152,7 @@ public sealed partial class AccessPage : UserControl
             return;
         }
 
-        CodePanel.IsVisible = false;
+        HideCode();
         _hasLink = true;
         await clipboard.SetTextAsync(_access.CreateLink().ToString());
         LinkText.Text = $"Copied. On the other computer, choose “Connect to another computer” and paste it. {LinkHint}";
