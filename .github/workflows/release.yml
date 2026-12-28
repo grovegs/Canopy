@@ -52,13 +52,13 @@ jobs:
 
       - name: 📝 Generate Changelog
         id: generate-changelog
-        uses: grovegs/actions/.github/actions/generate-changelog@v1.15.0
+        uses: grovegs/actions/.github/actions/generate-changelog@v1
         with:
           include-prereleases: ${{ inputs.environment == 'Development' }}
 
       - name: 🆙 Bump Version
         id: bump-version
-        uses: grovegs/actions/.github/actions/bump-version@v1.15.0
+        uses: grovegs/actions/.github/actions/bump-version@v1
         with:
           version-type: ${{ inputs.version-type }}
           version-suffix: ${{ inputs.environment == 'Development' && 'dev' || '' }}
@@ -94,7 +94,7 @@ jobs:
 
       # In a folder of its own, because the workload would stay in the .NET that the other repositories use on that Mac.
       - name: 🔧 Setup .NET
-        uses: grovegs/actions/.github/actions/setup-dotnet@v1.15.0
+        uses: grovegs/actions/.github/actions/setup-dotnet@v1
         with:
           global-json-file: global.json
           workloads: ios
@@ -102,7 +102,7 @@ jobs:
 
       - name: 📦 Build App
         id: build
-        uses: grovegs/actions/.github/actions/build-dotnet@v1.15.0
+        uses: grovegs/actions/.github/actions/build-dotnet@v1
         with:
           project: src/GroveGames.Canopy.iOS
           configuration: Release
@@ -114,10 +114,10 @@ jobs:
           ios-provisioning-profile: ${{ secrets.IOS_PROVISIONING_PROFILE_DEV }}
 
       - name: 🔧 Setup Firebase
-        uses: grovegs/actions/.github/actions/setup-firebase@v1.15.0
+        uses: grovegs/actions/.github/actions/setup-firebase@v1
 
       - name: 🧪 Publish to Firebase
-        uses: grovegs/actions/.github/actions/publish-firebase@v1.15.0
+        uses: grovegs/actions/.github/actions/publish-firebase@v1
         with:
           file: ${{ steps.build.outputs.file }}
           app-id: ${{ secrets.FIREBASE_APP_ID_IOS_DEV }}
@@ -149,13 +149,13 @@ jobs:
         run: shasum -a 256 Canopy-* > SHA256SUMS.txt
 
       - name: 🏷️ Create Tag
-        uses: grovegs/actions/.github/actions/create-tag@v1.15.0
+        uses: grovegs/actions/.github/actions/create-tag@v1
         with:
           version: ${{ needs.prepare.outputs.version }}
 
       # A pre-release never becomes the latest release, so nobody gets it without looking for it.
       - name: 🚀 Publish to GitHub
-        uses: grovegs/actions/.github/actions/publish-github@v1.15.0
+        uses: grovegs/actions/.github/actions/publish-github@v1
         with:
           title: Canopy v${{ needs.prepare.outputs.version }}
           version: v${{ needs.prepare.outputs.version }}
