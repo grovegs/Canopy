@@ -4,7 +4,6 @@ using System.Runtime.Versioning;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// Receives the game's IOSurfaces as Mach ports, so no other process can open them.
 [SupportedOSPlatform("macos")]
 public sealed unsafe partial class MacSurfacePort : ISurfacePort
 {

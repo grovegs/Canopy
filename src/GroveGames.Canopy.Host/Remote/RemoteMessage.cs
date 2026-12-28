@@ -17,7 +17,6 @@ internal static class RemoteMessage
         return stream.ToArray();
     }
 
-    // Throws JsonException when it is not what it says it is.
     public static T Read<T>(ReadOnlySpan<byte> message, JsonTypeInfo<T> type) where T : class
     {
         try

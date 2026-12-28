@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Spinning cubes, a uGUI button, and a corner patch that flips with every press.
 public sealed class SampleGame : MonoBehaviour
 {
     [SerializeField] private Image? _patch;

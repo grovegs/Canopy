@@ -49,7 +49,6 @@ internal static class MarkdownParser
             }
             else if (content[0] == '|')
             {
-                // Tables are shown as written, in a fixed-width font.
                 if (pendingKind != MarkdownBlockKind.Code)
                 {
                     Flush(pending, pendingKind, output);

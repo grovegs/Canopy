@@ -13,7 +13,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <!-- Lets AddLicenses find the folders of the packages. -->
     <EmitLegacyAssetsFileItems>true</EmitLegacyAssetsFileItems>
   </PropertyGroup>
 
@@ -32,7 +31,6 @@
     <AvaloniaResource Include="Linux\canopy-dev.png" Link="Linux\canopy.png" Condition="'$(IsDevelopmentVersion)' == 'true'" />
   </ItemGroup>
 
-  <!-- The licenses ask for their texts to go with the app. -->
   <Target Name="AddLicenses" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="RunResolvePackageDependencies">
     <ItemGroup>
       <_LicensedPackage Include="@(PackageDefinitions)" Condition="'%(Name)' == 'SkiaSharp.NativeAssets.macOS'" LicenseFile="THIRD-PARTY-NOTICES.txt" LicenseName="Skia-and-HarfBuzz.txt" />

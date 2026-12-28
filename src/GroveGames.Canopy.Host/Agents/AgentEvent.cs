@@ -71,7 +71,6 @@ public readonly struct AgentEvent
         return new AgentEvent(AgentEventKind.Stopped, string.Empty, string.Empty, text, true, false);
     }
 
-    // The agent itself went on with another setting, such as from planning to working.
     public static AgentEvent SettingChanged(string optionId, string value)
     {
         return new AgentEvent(AgentEventKind.SettingChanged, optionId, string.Empty, value, false, false);

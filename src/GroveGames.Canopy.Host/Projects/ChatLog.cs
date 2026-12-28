@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Projects;
 
-// The conversation of a project as the user saw it, one JSON object per line. The agent's own memory stays with its CLI.
 public sealed class ChatLog
 {
     private const int MaxEntries = 400;
@@ -96,7 +95,6 @@ public sealed class ChatLog
         Write(stream, entry);
     }
 
-    // Starts an empty conversation. The current one moves to the saved ones, unless nothing was said in it.
     public void StartNew()
     {
         Reset();
@@ -116,7 +114,6 @@ public sealed class ChatLog
         File.Move(_path, Path.Combine(_savedDirectory, Guid.NewGuid().ToString("N") + Extension));
     }
 
-    // Makes a saved conversation the current one. Load reads it. The id can come from another device.
     public void Open(string id)
     {
         if (!Guid.TryParseExact(id, "N", out _))
@@ -203,7 +200,6 @@ public sealed class ChatLog
         }
     }
 
-    // The name the user gave, else the first line they wrote, or null when they wrote nothing.
     private static string? ReadTitle(string path)
     {
         string? firstLine = null;
@@ -250,7 +246,6 @@ public sealed class ChatLog
         stream.WriteByte((byte)'\n');
     }
 
-    // A crash can leave half a line, which is skipped.
     private static bool TryRead(string line, out ChatEntry entry)
     {
         entry = default;

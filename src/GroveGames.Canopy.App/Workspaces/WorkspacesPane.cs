@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// The tabs of one computer. The window puts the strip into its title bar.
 internal sealed class WorkspacesPane : Panel
 {
     private readonly IWorkspaces _workspaces;
@@ -25,10 +24,8 @@ internal sealed class WorkspacesPane : Panel
     public event Action? SelectionChanged;
     public event Action? StateChanged;
 
-    // The text, the details, the label of the button and what it does.
     public event Action<string, string, string, Action>? ConfirmRequested;
 
-    // Another computer has a name. Its folders cannot be chosen from here.
     public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null)
     {
         ArgumentNullException.ThrowIfNull(workspaces);
@@ -50,7 +47,6 @@ internal sealed class WorkspacesPane : Panel
         ShowTabs();
     }
 
-    // Covered tabs keep running. The user comes back to them.
     public void Show(bool isShown)
     {
         if (_isShown == isShown)
@@ -90,7 +86,6 @@ internal sealed class WorkspacesPane : Panel
         return true;
     }
 
-    // No tab means the page for a new one.
     private void Select(WorkspaceTab? selected)
     {
         _selected = selected;
@@ -223,7 +218,6 @@ internal sealed class WorkspacesPane : Panel
         ConfirmRequested?.Invoke($"Close {state.Title}?", state.IsWorking ? $"The agent is still working and will stop. {details}" : details, "Close", () => Close(workspace));
     }
 
-    // The tab itself shows why it stays open.
     private async void Close(IWorkspace workspace)
     {
         if (!await _workspaces.CloseAsync(workspace))

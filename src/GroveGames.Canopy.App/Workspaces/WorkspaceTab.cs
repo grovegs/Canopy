@@ -9,7 +9,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// Shows which game a tab belongs to with an icon, and what it works on with the topic of its conversation.
 internal sealed class WorkspaceTab : Border
 {
     private const int IconSize = 18;
@@ -122,12 +121,10 @@ internal sealed class WorkspaceTab : Border
         }
         catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException)
         {
-            // Not an image after all.
             return null;
         }
     }
 
-    // Orange asks for an answer, green only says that work goes on.
     private void ShowActivity()
     {
         var state = _view.Workspace.State;

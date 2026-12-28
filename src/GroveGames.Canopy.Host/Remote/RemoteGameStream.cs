@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The game of a tab on another computer.
 internal sealed class RemoteGameStream : IGameStream
 {
     private readonly RemoteWorkspaces _workspaces;
@@ -109,7 +108,6 @@ internal sealed class RemoteGameStream : IGameStream
         }
     }
 
-    // Every frame has to be decoded, also one that nobody will see.
     internal void ReceiveVideo(ReadOnlySpan<byte> frame)
     {
         if (AppleVideoDecoder.IsStart(frame))
@@ -128,12 +126,10 @@ internal sealed class RemoteGameStream : IGameStream
             return;
         }
 
-        // The system takes the decoder away while an app is not on the screen.
         _isRestarting = true;
         _workspaces.Send(RemoteInput.Simple(RemoteInputKind.Restart, _tab));
     }
 
-    // Gives back what decoding needs. A frame that comes later opens it again.
     internal void Release()
     {
         lock (_decoderLock)

@@ -2,14 +2,12 @@
 
 namespace GroveGames.Canopy.Host.Video;
 
-// Copies the texture of a game into a picture the video encoder takes, so the game gets its texture back at once.
 internal sealed unsafe class ApplePictureConverter : IDisposable
 {
     private readonly nint _session;
     private readonly nint _pool;
     private bool _disposed;
 
-    // Colors have half the resolution, so both sides are even.
     public ApplePictureConverter(int width, int height)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 2);

@@ -5,7 +5,6 @@ using System.Threading.Channels;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The connection of one running game, which takes Canopy for its debugger.
 internal sealed class GodotChannel : IDisposable
 {
     public delegate void MessageHandler(GodotMessage message);
@@ -25,7 +24,6 @@ internal sealed class GodotChannel : IDisposable
 
     public Task Closed => _closed.Task;
 
-    // The handler runs on the channel's own thread.
     public GodotChannel(Socket socket, MessageHandler handler)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -45,13 +43,11 @@ internal sealed class GodotChannel : IDisposable
         _ = WriteAsync();
     }
 
-    // Never waits, so input from the user cannot be held up by a game that hangs.
     public void Send(string name, params ReadOnlySpan<GodotValue> values)
     {
         Send(name, false, values);
     }
 
-    // For the runner, which needs the number to keep them in order.
     public void SendCommand(string name, params ReadOnlySpan<GodotValue> values)
     {
         Send(name, true, values);
@@ -86,7 +82,6 @@ internal sealed class GodotChannel : IDisposable
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        // The game has not read anything for a long time, or is gone.
         Dispose();
     }
 
@@ -106,7 +101,6 @@ internal sealed class GodotChannel : IDisposable
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
         {
-            // The game is gone, which the reading thread notices too.
         }
     }
 
@@ -140,7 +134,6 @@ internal sealed class GodotChannel : IDisposable
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
         {
-            // Nothing follows.
         }
 
         Dispose();

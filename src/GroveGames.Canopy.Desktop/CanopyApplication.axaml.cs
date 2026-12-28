@@ -39,7 +39,6 @@ public sealed class CanopyApplication : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // The variables point to a CLI that is not in the PATH.
     private static ImmutableArray<IAgent> CreateAgents()
     {
         return
@@ -51,7 +50,6 @@ public sealed class CanopyApplication : Application
         ];
     }
 
-    // A second Canopy cannot take over the surface service of the same project, so it opens that one without a game view.
     private static GameLink? CreateGameLink(Project project)
     {
         if (!OperatingSystem.IsMacOS())

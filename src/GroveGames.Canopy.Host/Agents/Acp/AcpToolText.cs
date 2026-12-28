@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Agents.Acp;
 
 internal static class AcpToolText
 {
-    // Null for what the agent only does with itself.
     public static string? DescribeActivity(JsonElement tool)
     {
         return AgentJson.GetString(tool, "kind"u8) switch
@@ -50,7 +49,6 @@ internal static class AcpToolText
         return false;
     }
 
-    // Everything the user approves has to be visible, so what is not known shows its whole input.
     public static string DescribeInput(JsonElement tool)
     {
         var text = new StringBuilder();

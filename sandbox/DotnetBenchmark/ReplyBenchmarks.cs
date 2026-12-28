@@ -5,7 +5,6 @@ using GroveGames.Canopy.App.Chats;
 
 namespace DotnetBenchmark;
 
-// One more piece of a reply that is being written. It runs on the thread that also draws the game, which has 16.7 ms for a frame.
 [MemoryDiagnoser]
 public class ReplyBenchmarks
 {
@@ -59,7 +58,6 @@ public class ReplyBenchmarks
 
     private void ShowNext()
     {
-        // Starting over is part of the average, but only once in 200.
         _next = (_next + 1) % Pieces;
         _view!.SetText(_texts[_next]);
         _window!.UpdateLayout();

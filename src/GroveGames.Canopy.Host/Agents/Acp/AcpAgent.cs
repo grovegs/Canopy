@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// A CLI that speaks the Agent Client Protocol.
 public sealed class AcpAgent : IAgent
 {
     private readonly AcpAgentInfo _info;
@@ -45,7 +44,6 @@ public sealed class AcpAgent : IAgent
         return AgentInstaller.RunAsync(InstallCommand, cancellationToken);
     }
 
-    // Only a new conversation shows whether the user is signed in. It also shows what the agent offers, which is kept.
     public async Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -58,7 +56,6 @@ public sealed class AcpAgent : IAgent
         return await LoadOfferAsync(directory, string.Empty, cancellationToken).ConfigureAwait(false);
     }
 
-    // The CLI opens the browser and keeps the credentials. Canopy only waits for it to finish.
     public async Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(methodId);
@@ -75,7 +72,6 @@ public sealed class AcpAgent : IAgent
         return !answer.IsError;
     }
 
-    // What the other options offer depends on the model, so each model is asked about once.
     public async Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);

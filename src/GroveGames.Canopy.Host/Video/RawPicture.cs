@@ -2,13 +2,11 @@
 
 namespace GroveGames.Canopy.Host.Video;
 
-// A frame that is decoded already: a header, then the pixels as BGRA without gaps.
 public static class RawPicture
 {
     public const int HeaderSize = 12;
     public const int PixelSize = 4;
 
-    // A JPEG begins with FF D8.
     private const uint Mark = 0x57415242;
 
     public static int GetLength(int width, int height)

@@ -5,8 +5,6 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Laying out code takes longer the more there is, on the thread that also draws the game.
-// So code that is still being written is in parts, and only the last one changes.
 internal sealed class CodeView : Border
 {
     public static readonly FontFamily CodeFont = new("Menlo, Consolas, monospace");
@@ -48,7 +46,6 @@ internal sealed class CodeView : Border
         ShowLast(text[_lastStart..]);
     }
 
-    // One text again, so that the user can select all of it.
     public void Complete()
     {
         if (_parts.Children.Count <= 1)
@@ -69,7 +66,6 @@ internal sealed class CodeView : Border
         return text;
     }
 
-    // Where a full part ends. Zero when there is not enough text for one and a line after it.
     private static int FindEnd(ReadOnlySpan<char> text)
     {
         var end = -1;

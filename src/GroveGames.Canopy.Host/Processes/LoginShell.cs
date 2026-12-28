@@ -8,13 +8,10 @@ public static class LoginShell
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
     private static readonly Lock s_lock = new();
 
-    // npm puts a script without an extension next to the one Windows can start.
     private static readonly string[] s_extensions = OperatingSystem.IsWindows() ? [".exe", ".cmd"] : [string.Empty];
 
     private static Task<string>? s_path;
 
-    // An app opened from Finder gets a bare PATH, so tools installed with Homebrew or npm are only visible to the user's shell.
-    // Several tools are looked for at once, and they share one shell.
     public static Task<string> GetPathAsync(CancellationToken cancellationToken)
     {
         lock (s_lock)
@@ -49,8 +46,6 @@ public static class LoginShell
         return null;
     }
 
-    // The installers of the agents put them there, and not all of them add the folder to the PATH.
-    // It comes first, so a new installation wins over a broken one from npm.
     public static string AddUserFolder(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -78,7 +73,6 @@ public static class LoginShell
         var fallback = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         var shell = Environment.GetEnvironmentVariable("SHELL");
 
-        // An installer changes the PATH of the user, which a running app does not notice.
         if (OperatingSystem.IsWindows())
         {
             return fallback + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User);

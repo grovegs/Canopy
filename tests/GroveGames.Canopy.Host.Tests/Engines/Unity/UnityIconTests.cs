@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Unity;
 
-// The settings were recorded from Unity 6000.7.0f1 and shortened.
 public sealed class UnityIconTests : IDisposable
 {
     private const string DefaultGuid = "5e1ca882b293047d1a1e147d0920a859";

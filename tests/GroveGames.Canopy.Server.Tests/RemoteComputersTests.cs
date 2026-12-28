@@ -7,7 +7,6 @@ namespace GroveGames.Canopy.Server.Tests;
 
 public sealed class RemoteComputersTests : IAsyncLifetime
 {
-    // Waits between attempts are over at once.
     private sealed class TestTimeProvider : TimeProvider
     {
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// What the user chose for one option of an agent.
 public readonly record struct AgentSetting
 {
     private readonly string _id;

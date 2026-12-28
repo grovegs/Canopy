@@ -6,7 +6,6 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Everything that can be done with a chat and its project, behind one button.
 internal sealed class ChatMenu : Button
 {
     private const string Dots = "M3,8 H3.01 M8,8 H8.01 M13,8 H13.01";

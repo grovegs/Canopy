@@ -9,8 +9,6 @@ namespace GroveGames.Canopy.Host.Agents.Claude;
 
 public sealed class ClaudeAgent : IAgent
 {
-    // AskUserQuestion draws a form in the CLI. Without it the agent asks in plain text, which a chat already handles.
-    // The others have nothing in Canopy that shows or starts them, and their descriptions cost 3,800 tokens in every request.
     private const string UnusedTools = "AskUserQuestion,ListAgents,ReportFindings,ScheduleWakeup,Workflow";
 
     private const string CommandName = "claude";
@@ -70,7 +68,6 @@ public sealed class ClaudeAgent : IAgent
         }
     }
 
-    // The CLI opens the browser and keeps the credentials. Canopy only waits for it to finish.
     public async Task<bool> SignInAsync(string methodId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(methodId);
@@ -79,7 +76,6 @@ public sealed class ClaudeAgent : IAgent
         return result.ExitCode == 0;
     }
 
-    // Asking sends nothing to the model, and the CLI leaves when it has answered.
     public async Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -96,7 +92,6 @@ public sealed class ClaudeAgent : IAgent
             }
             catch (Exception exception) when (exception is Win32Exception or IOException)
             {
-                // The chat works without a choice.
             }
 
             if (offer is null)
@@ -141,7 +136,6 @@ public sealed class ClaudeAgent : IAgent
         return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo));
     }
 
-    // A broken installation prints an error instead of JSON.
     internal static AgentStatus ReadStatus(string output)
     {
         try

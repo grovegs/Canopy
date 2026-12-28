@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// What the agent waits for the user to allow.
 public sealed class WorkspacePermission
 {
     private readonly string _id;

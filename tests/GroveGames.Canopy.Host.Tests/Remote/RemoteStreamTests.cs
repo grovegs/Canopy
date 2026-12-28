@@ -33,7 +33,6 @@ public sealed class RemoteStreamTests : IDisposable
         await Assert.ThrowsAsync<IOException>(() => RemoteStream.ConnectAsync(new TestSocket(WebSocketState.Open), _identity, "a", TestContext.Current.CancellationToken));
     }
 
-    // Is closed after the first message.
     private sealed class TestSocket : WebSocket
     {
         private WebSocketState _state;

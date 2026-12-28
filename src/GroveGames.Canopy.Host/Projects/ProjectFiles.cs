@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Projects;
 
-// Finds files of a project by a part of their name, so the user can mention them.
 internal sealed class ProjectFiles
 {
     private const int MaxFiles = 100_000;
@@ -26,12 +25,10 @@ internal sealed class ProjectFiles
         _timeProvider = timeProvider;
     }
 
-    // Paths inside the project, the best ones first.
     public async Task<ImmutableArray<string>> FindAsync(string text, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // One list serves everything that is typed in a row.
         if (_files is null || _files.IsFaulted || _files.IsCanceled || _timeProvider.GetElapsedTime(_readAt) > s_maxAge)
         {
             _readAt = _timeProvider.GetTimestamp();
@@ -74,7 +71,6 @@ internal sealed class ProjectFiles
         return file.Contains(text, StringComparison.OrdinalIgnoreCase) ? 2 : -1;
     }
 
-    // Git knows which files are the user's and which ones a tool made.
     private async Task<string[]> ReadAsync(CancellationToken cancellationToken)
     {
         try
@@ -89,7 +85,6 @@ internal sealed class ProjectFiles
         }
         catch (Win32Exception)
         {
-            // Without git, the folder itself has to do.
         }
 
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };

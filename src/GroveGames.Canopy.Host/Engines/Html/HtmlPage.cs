@@ -6,10 +6,8 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// One project's game page in its browser.
 internal sealed class HtmlPage : IGameStream
 {
-    // Requests for it never leave the browser: it asks Canopy for them. As a localhost name it counts as a secure page.
     private const string Origin = "http://game.canopy.localhost";
     private const string Allow = "accept";
     private const double ScrollStep = 50;
@@ -94,7 +92,6 @@ internal sealed class HtmlPage : IGameStream
             return EngineResult.Failed("An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again.");
         }
 
-        // Its frames never get a larger scale than it was started with.
         var browser = Browser.Start(path, _profile, MaxScale, OnMessage, _timeProvider);
 
         try
@@ -120,7 +117,6 @@ internal sealed class HtmlPage : IGameStream
         return EngineResult.Open();
     }
 
-    // Completes when the page is no longer in the known status, or asks something new.
     public async Task<EngineResult> WaitAsync(EngineStatus known, CancellationToken cancellationToken)
     {
         while (true)
@@ -189,7 +185,6 @@ internal sealed class HtmlPage : IGameStream
         }
     }
 
-    // The empty size is that of the view.
     public void SetSize(GameSize size)
     {
         lock (_lock)
@@ -301,7 +296,6 @@ internal sealed class HtmlPage : IGameStream
             _pressedKeys.Remove(usage);
         }
 
-        // A named key types nothing, except Enter and Space.
         var typed = usage == 0x28 ? "\r" : key.Name.Length > 1 ? string.Empty : text;
         _channel?.Send("Input.dispatchKeyEvent", (Key: key, Text: typed, IsPressed: isPressed, Modifiers: GetModifiers()), static (writer, input) =>
         {
@@ -344,7 +338,6 @@ internal sealed class HtmlPage : IGameStream
     {
         _log.Restart();
 
-        // The browser may answer before it has opened a page of its own, so it does not get one.
         var created = await channel.AskAsync("Target.createTarget", 0, static (writer, _) => writer.WriteString("url"u8, "about:blank"u8), cancellationToken).ConfigureAwait(false);
         var target = created.GetProperty("targetId"u8).GetString()!;
         var attached = await channel.AskAsync("Target.attachToTarget", target, static (writer, target) =>
@@ -374,8 +367,6 @@ internal sealed class HtmlPage : IGameStream
 
         SendView(channel);
 
-        // Otherwise the page is hidden, and the game stands still, soon after the display of this computer turns off.
-        // The page crashes now and then when it opens before the browser is done with this.
         await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 
@@ -387,7 +378,6 @@ internal sealed class HtmlPage : IGameStream
         channel.Send("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"));
     }
 
-    // Without a limit the frames have the scale the browser was started with, whatever the page has now.
     private void SendStart(BrowserChannel channel)
     {
         channel.Send("Page.startScreencast", (Width: (int)Math.Ceiling(_width * _scale), Height: (int)Math.Ceiling(_height * _scale)), static (writer, max) =>
@@ -417,7 +407,6 @@ internal sealed class HtmlPage : IGameStream
 
         if (!_size.IsEmpty)
         {
-            // Enough pixels to look sharp in the view. Whole numbers, because games draw pixel art for them.
             var fit = Math.Min((double)_view.Width / size.Width, (double)_view.Height / size.Height);
             scale = Math.Clamp(Math.Ceiling(fit * _viewScale), 1, MaxScale);
         }
@@ -437,7 +426,6 @@ internal sealed class HtmlPage : IGameStream
 
             if (!_isPaused)
             {
-                // A running screencast ignores a new limit.
                 channel.Send("Page.stopScreencast");
                 SendStart(channel);
             }
@@ -490,7 +478,6 @@ internal sealed class HtmlPage : IGameStream
         }
         else if (message.Method.SequenceEqual("Inspector.targetCrashed"u8))
         {
-            // The browser itself goes on without the page. Closing it makes the engine open again.
             _channel?.Dispose();
         }
     }
@@ -565,10 +552,8 @@ internal sealed class HtmlPage : IGameStream
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The agent may be replacing it right now, and the page reloads after that.
         }
 
-        // Every browser asks for this one, whether the page has it or not.
         if (body is null && url.AbsolutePath != "/favicon.ico")
         {
             _log.Write("not found", url.AbsolutePath);
@@ -600,7 +585,6 @@ internal sealed class HtmlPage : IGameStream
         writer.WriteEndObject();
     }
 
-    // The page stands still until its dialog is answered, and nobody could see it.
     private void Ask(JsonElement content)
     {
         var type = content.GetProperty("type"u8).GetString();
@@ -644,7 +628,6 @@ internal sealed class HtmlPage : IGameStream
         _watcher.EnableRaisingEvents = true;
     }
 
-    // Several files usually change together.
     private void OnFileChanged(object sender, FileSystemEventArgs e)
     {
         if (!e.FullPath.EndsWith(".meta", StringComparison.Ordinal))

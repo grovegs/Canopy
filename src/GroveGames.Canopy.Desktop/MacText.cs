@@ -3,7 +3,6 @@ using System.Runtime.Versioning;
 
 namespace GroveGames.Canopy.Desktop;
 
-// macOS makes light text on a dark background about a fifth heavier than its font is.
 [SupportedOSPlatform("macos")]
 internal static partial class MacText
 {
@@ -13,7 +12,6 @@ internal static partial class MacText
     private const uint Utf8 = 0x08000100;
     private const nint Int32Number = 3;
 
-    // Has to run before the first text is drawn. It counts for Canopy only, and what the user has set stays.
     public static void UseTrueWeight()
     {
         var application = CFStringCreateWithCString(0, CurrentApplication, Utf8);

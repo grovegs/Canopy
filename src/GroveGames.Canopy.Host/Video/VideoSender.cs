@@ -1,7 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-// The video of one game for one device. A frame is encoded only when there is room for it on the way,
-// because every frame needs the ones before it, and one that is left out later would break the rest.
 internal sealed class VideoSender : IDisposable
 {
     private readonly TimeProvider _timeProvider;
@@ -13,10 +11,8 @@ internal sealed class VideoSender : IDisposable
     private volatile bool _needsKeyFrame;
     private bool _disposed;
 
-    // Whether to hand over the next frame.
     public bool CanSubmit => _encoder.CanSubmit && _pace.CanSend;
 
-    // The action comes from any thread when a frame can be taken.
     public VideoSender(TimeProvider timeProvider, Action encoded)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -36,14 +32,12 @@ internal sealed class VideoSender : IDisposable
 
     public bool TrySubmit(ReadOnlySpan<byte> jpeg)
     {
-        // The tab can close while its last frame is being encoded.
         lock (_lock)
         {
             return !_disposed && _encoder.TrySubmit(jpeg, Prepare());
         }
     }
 
-    // Takes a pixel buffer.
     public bool TrySubmit(nint picture)
     {
         lock (_lock)
@@ -62,7 +56,6 @@ internal sealed class VideoSender : IDisposable
         _pace.OnReceived();
     }
 
-    // The device could not go on with what it has.
     public void Restart()
     {
         _needsKeyFrame = true;
@@ -80,7 +73,6 @@ internal sealed class VideoSender : IDisposable
         }
     }
 
-    // Returns the time of the next frame.
     private long Prepare()
     {
         if (_needsKeyFrame)

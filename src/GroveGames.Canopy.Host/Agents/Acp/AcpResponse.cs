@@ -30,13 +30,11 @@ internal readonly struct AcpResponse
         return new AcpResponse(default, 0, error);
     }
 
-    // The agent cannot continue any conversation.
     public static AcpResponse Lost()
     {
         return new AcpResponse(default, NotFoundCode, string.Empty);
     }
 
-    // The message can be as little as "Internal error", with the reason next to it.
     public static AcpResponse Read(JsonElement message)
     {
         var error = AgentJson.Get(message, "error"u8);

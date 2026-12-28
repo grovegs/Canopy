@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Video;
 
-// The parts of the media frameworks of macOS and iOS that video needs.
 internal static unsafe partial class AppleMedia
 {
     public const string VideoToolbox = "/System/Library/Frameworks/VideoToolbox.framework/VideoToolbox";
@@ -21,7 +20,6 @@ internal static unsafe partial class AppleMedia
     public static nint NullAllocator { get; } = IsSupported ? GetConstant(CoreFoundation, "kCFAllocatorNull") : 0;
     public static nint False { get; } = IsSupported ? GetConstant(CoreFoundation, "kCFBooleanFalse") : 0;
 
-    // A CFString or another constant object of a framework. Zero when this version of the system does not have it.
     public static nint GetConstant(string library, string name)
     {
         return NativeLibrary.TryGetExport(NativeLibrary.Load(library), name, out var address) ? *(nint*)address : 0;

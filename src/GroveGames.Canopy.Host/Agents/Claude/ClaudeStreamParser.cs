@@ -90,7 +90,6 @@ internal sealed class ClaudeStreamParser
     {
         var subtype = AgentJson.GetString(root, "subtype"u8);
 
-        // The first one is how the session was started.
         if (AgentJson.GetString(root, "permissionMode"u8) is { } mode && mode != _mode)
         {
             if (_mode is not null)
@@ -196,7 +195,6 @@ internal sealed class ClaudeStreamParser
 
             if (type == "text" && AgentJson.GetString(block, "text"u8) is { Length: > 0 } text)
             {
-                // The finished block repeats what was streamed. Replies the CLI writes itself are not streamed.
                 if (!_isStreaming)
                 {
                     output.Add(AgentEvent.TextReceived(text));

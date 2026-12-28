@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The game of a link for devices that cannot reach the GPU texture. Does only the work that somebody who watches needs.
 [SupportedOSPlatform("macos")]
 internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolWorkItem
 {
@@ -29,7 +28,6 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
     public event Action? FrameReady;
     public event Action<nint>? PictureReady;
 
-    // In pixels. Comes from any thread.
     public event Action<GameSize>? ViewChanged;
 
     public LinkGameStream(GameLink link)
@@ -52,7 +50,6 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
         return _frames.TryTake(ref buffer, out length);
     }
 
-    // The game cannot change its own size. The engine can.
     public void SetView(int width, int height, double scale)
     {
         ViewChanged?.Invoke(new GameSize((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
@@ -95,13 +92,11 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
         _link.ResetInput();
     }
 
-    // Comes after the link is disposed, which sends no more events.
     public void Dispose()
     {
         ReplaceSurfaces(null);
     }
 
-    // Off the link's thread, which has the window waiting for the same frame.
     void IThreadPoolWorkItem.Execute()
     {
         var slot = Interlocked.Exchange(ref _slot, NoSlot);
@@ -134,7 +129,6 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
         }
     }
 
-    // Both kinds come from the same picture. A JPEG straight from the texture would have the colors of television, which nobody expects in one.
     private void Share(nint picture)
     {
         if (_wantsPictures)
@@ -166,7 +160,6 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
     {
         lock (_surfacesLock)
         {
-            // The game can have ended in the meantime.
             if (_surfaces is not { } surfaces)
             {
                 return false;

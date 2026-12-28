@@ -12,7 +12,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// Canopy on a phone or a tablet: the computers and their tabs first, then one tab on the whole screen.
 public sealed partial class MobileView : UserControl
 {
     private const double MinWidthForBoth = 640;
@@ -42,7 +41,6 @@ public sealed partial class MobileView : UserControl
     private bool _isAway;
     private bool _isTyping;
 
-    // The computer whose tabs are listed. The last one the user chose, for as long as it is there.
     private RemoteComputer? Shown => _computers.All.FirstOrDefault(computer => computer.Fingerprint == _shownId) ?? _computers.All.FirstOrDefault();
     private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
     private bool HasRoomForBoth => Bounds.Width >= MinWidthForBoth && Bounds.Height >= MinHeightForBoth;
@@ -90,7 +88,6 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
-    // The camera of the phone opens the link of a QR code.
     public void OpenLink(string link)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -98,7 +95,6 @@ public sealed partial class MobileView : UserControl
         ShowConnect(link);
     }
 
-    // The app is no longer on the screen, so nothing has to be sent to it.
     public void Leave()
     {
         _isAway = true;
@@ -106,7 +102,6 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
-    // The system may have cut the connections without telling.
     public void Return()
     {
         if (_isAway && _timeProvider.GetElapsedTime(_leftAt) >= s_longAway)
@@ -121,7 +116,6 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
-    // Returns false when there is nothing to go back to.
     public bool GoBack()
     {
         if (ConfirmPanel.IsVisible)
@@ -176,7 +170,6 @@ public sealed partial class MobileView : UserControl
 
         FitToScreen();
 
-        // Android tells that its old window went away, but not that this new one came.
         if (_isAway)
         {
             Return();
@@ -289,7 +282,6 @@ public sealed partial class MobileView : UserControl
         ShowBar();
     }
 
-    // A chat has its own way back. The game says which chat it belongs to and when that needs an answer.
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
@@ -337,7 +329,6 @@ public sealed partial class MobileView : UserControl
         }
     }
 
-    // After a tab was closed the user picks the next one.
     private void OnSelectionChanged(RemoteComputer computer, WorkspacesPane pane)
     {
         if (computer != _computer || pane.Selected == _workspace)
@@ -389,13 +380,11 @@ public sealed partial class MobileView : UserControl
         }
     }
 
-    // Keeps everything clear of the camera, the home indicator and the keyboard.
     private void FitToScreen()
     {
         var safe = _top?.InsetsManager?.SafeAreaPadding ?? default;
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
-        // Android counts the keyboard from its navigation bar, iOS from the edge of the screen.
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
@@ -403,14 +392,12 @@ public sealed partial class MobileView : UserControl
         ShowBar();
     }
 
-    // Android tells its insets before it knows how dense the screen is, so they are read again.
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         FitToScreen();
         Refresh();
     }
 
-    // iOS has no key that goes back, so a swipe from the left edge does. In the game that touch is for the game.
     private void OnPageReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_swipeStart is not { } start)
@@ -427,7 +414,6 @@ public sealed partial class MobileView : UserControl
         }
     }
 
-    // iOS has no key that closes the keyboard, so a tap on the conversation does.
     private void OnPagePressed(object? sender, PointerPressedEventArgs e)
     {
         var position = e.GetPosition(this);

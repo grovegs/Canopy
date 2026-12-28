@@ -8,8 +8,6 @@ using UnityEngine;
 
 namespace GroveGames.Canopy.Unity.Editor
 {
-    // The console as a short file for the agent, who pays for every line. The log of the Editor is mostly about the Editor,
-    // and has an access token in it. A message that repeats is written ten times, and after the limit only errors go on.
     [InitializeOnLoad]
     internal static class ConsoleLog
     {
@@ -132,7 +130,6 @@ namespace GroveGames.Canopy.Unity.Editor
                 {
                     s_writer.WriteLine(count > MaxRepeats ? "Repeats, so it is left out from here on: " + text : text);
 
-                    // The same stack again tells nothing new.
                     if (count == 1)
                     {
                         WriteStack(stack);
@@ -145,7 +142,6 @@ namespace GroveGames.Canopy.Unity.Editor
                 }
                 catch (IOException)
                 {
-                    // Logging it would come back here.
                     s_writer = null;
                 }
             }

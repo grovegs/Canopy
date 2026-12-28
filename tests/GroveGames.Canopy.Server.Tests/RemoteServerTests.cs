@@ -228,7 +228,6 @@ public sealed class RemoteServerTests : IAsyncLifetime
         await server.StartAsync(Token);
         var result = await pairing;
 
-        // The link is from another server, so this one was reached and says no.
         Assert.Equal(RemoteConnectStatus.NotPaired, result.Status);
         Assert.Equal(1, reached);
     }

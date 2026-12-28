@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The Godot the user installed. The editor is also the program that imports files and runs a game that was not exported.
 internal static partial class GodotEditor
 {
     private const string CommandName = "godot";
@@ -14,7 +13,6 @@ internal static partial class GodotEditor
 
     public static Version Oldest => s_oldest;
 
-    // Null when there is none.
     public static async Task<string?> FindAsync(bool usesCSharp, CancellationToken cancellationToken)
     {
         string[] folders = ["/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")];
@@ -22,7 +20,6 @@ internal static partial class GodotEditor
         return FindApplication(folders, usesCSharp) ?? LoginShell.Find(CommandName, await LoginShell.GetPathAsync(cancellationToken).ConfigureAwait(false));
     }
 
-    // Default when it does not say.
     public static async Task<Version?> GetVersionAsync(string path, CancellationToken cancellationToken)
     {
         try
@@ -36,7 +33,6 @@ internal static partial class GodotEditor
         }
     }
 
-    // Only the edition for C# runs C#, and it runs everything else too. The highest name is the newest version.
     internal static string? FindApplication(ReadOnlySpan<string> folders, bool usesCSharp)
     {
         foreach (var folder in folders)

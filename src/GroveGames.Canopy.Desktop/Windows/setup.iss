@@ -1,4 +1,3 @@
-; Installs for the current user only, so it needs no administrator. setup.ps1 passes Version, Source and Output, and Development for Canopy Dev.
 #ifdef Development
   #define Name "Canopy Dev"
   #define Id "{{56D7DCB1-6EE0-48D7-AC11-10F0A79B4C93}"
@@ -37,7 +36,6 @@ Name: "{autoprograms}\{#Name}"; Filename: "{app}\Canopy.exe"
 Filename: "{app}\Canopy.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Canopy.exe"; Flags: nowait; Check: IsUpdate
 
-; Canopy passes /UPDATE when it replaces itself.
 [Code]
 function IsUpdate: Boolean;
 begin

@@ -4,10 +4,8 @@ using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Server.Tests.Tunnels;
 
-// The program is a script that waits, and its status page is answered here, with the answers of cloudflared 2026.12.2.
 public sealed class TunnelTests : IAsyncLifetime
 {
-    // Waits are over at once, except the ones for an answer.
     private sealed class TestTimeProvider : TimeProvider
     {
         private long _elapsed;
@@ -140,7 +138,6 @@ public sealed class TunnelTests : IAsyncLifetime
         }
     }
 
-    // Advances again and again, because the tunnel may start to count only after the first time.
     private Task WaitForAsync(Func<bool> condition, TimeSpan step)
     {
         return WaitForAsync(() =>

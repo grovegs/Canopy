@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Desktop.Updates;
 
-// Leaves the work to the setup program, because Windows does not let a running program be replaced.
 internal sealed class WindowsUpdateInstaller : IUpdateInstaller
 {
     private const string Uninstaller = "unins000.exe";
@@ -24,7 +23,6 @@ internal sealed class WindowsUpdateInstaller : IUpdateInstaller
         return Task.CompletedTask;
     }
 
-    // setup.iss opens Canopy again when it sees /UPDATE.
     public void Install()
     {
         using var process = Process.Start(new ProcessStartInfo(_setup!, ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/UPDATE"]));

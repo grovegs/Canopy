@@ -12,7 +12,6 @@ public sealed class QrCodeTests
     [Fact]
     public void Constructor_ShortText_DrawsTheKnownCode()
     {
-        // Read back with the QR detector of CoreImage on macOS 15.
         const string Expected = """
             #######.....#.#######
             #.....#.##.#..#.....#

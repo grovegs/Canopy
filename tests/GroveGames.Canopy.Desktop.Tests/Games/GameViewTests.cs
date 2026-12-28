@@ -157,7 +157,6 @@ public sealed class GameViewTests
         }
     }
 
-    // An 800 by 600 view showing a 1600 by 900 game: the picture is 800 by 450, with 75 above and below.
     private static Task RunAsync(Func<Window, GameView, Socket, TestSurfacePort, Task> test)
     {
         return HeadlessApplication.RunAsync(async () =>

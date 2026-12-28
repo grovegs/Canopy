@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// What one device already knows about a tab, and what it still has to hear.
 internal sealed class SharedTab : IDisposable
 {
     private const int MaxFramesOnTheWay = 3;
@@ -24,7 +23,6 @@ internal sealed class SharedTab : IDisposable
     public LocalWorkspace Workspace => _workspace;
     public GameViewer? Game => _game;
 
-    // The changed action comes from the UI thread, the other one from any.
     public SharedTab(LocalWorkspace workspace, VideoSender? video, Action changed, Action frameReady)
     {
         ArgumentNullException.ThrowIfNull(workspace);
@@ -47,7 +45,6 @@ internal sealed class SharedTab : IDisposable
         }
     }
 
-    // However much changed since the last time, it becomes at most two messages.
     public void Collect(List<byte[]> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
@@ -67,7 +64,6 @@ internal sealed class SharedTab : IDisposable
             return;
         }
 
-        // Only the last message grows. Any other change means a different conversation.
         var known = _firstNew == _sentMessages - 1 && _firstNew < all.Count && all[_firstNew].Text.Length >= _sentLength ? _sentLength : 0;
         var changed = new ChatMessage[all.Count - _firstNew];
 
@@ -83,7 +79,6 @@ internal sealed class SharedTab : IDisposable
         _firstNew = all.Count;
     }
 
-    // A slow device gets fewer frames instead of old ones. Call it until it returns false.
     public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out int length)
     {
         kind = RemoteMessageKind.Frame;
@@ -166,7 +161,6 @@ internal sealed class SharedTab : IDisposable
             return false;
         }
 
-        // What cannot be encoded still arrives, only larger.
         kind = RemoteMessageKind.Frame;
         (_jpeg, buffer) = (buffer, _jpeg);
         length = size;

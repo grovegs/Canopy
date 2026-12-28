@@ -63,7 +63,6 @@ internal sealed class AcpSession : IAgentSession
         _watchTask = WatchAsync(_disposeSource.Token);
     }
 
-    // Null when the agent did not start a conversation. The commands follow it by themselves.
     public async Task<AcpOffer?> GetOfferAsync(TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -79,7 +78,6 @@ internal sealed class AcpSession : IAgentSession
         }
         catch (TimeoutException)
         {
-            // An agent without commands.
         }
 
         return new AcpOffer(_options, _commands);
@@ -95,7 +93,6 @@ internal sealed class AcpSession : IAgentSession
             return;
         }
 
-        // Words in front of a command would make it a normal message.
         var instructions = text.StartsWith('/') ? string.Empty : _instructions;
 
         if (instructions.Length > 0)
@@ -164,7 +161,6 @@ internal sealed class AcpSession : IAgentSession
             }
             catch (OperationCanceledException)
             {
-                // It does not answer any more.
             }
         }
 
@@ -231,18 +227,15 @@ internal sealed class AcpSession : IAgentSession
         {
             answer = await _connection.RequestAsync("session/resume", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false);
 
-            // Only loading makes Antigravity say whether the conversation is gone.
             if (!answer.IsError || answer.NeedsSignIn || answer.IsSessionLost || _connection.Completion.IsCompleted)
             {
                 return answer;
             }
         }
 
-        // Loading repeats the whole conversation, which Canopy already shows. Nothing is taken from it.
         return canLoad ? await _connection.RequestAsync("session/load", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false) : answer;
     }
 
-    // One choice can change what the next one offers.
     private async Task ChooseAsync(CancellationToken cancellationToken)
     {
         ImmutableArray<AgentSetting> chosen = _start.Settings.IsDefault ? [] : _start.Settings;
@@ -309,7 +302,6 @@ internal sealed class AcpSession : IAgentSession
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or ChannelClosedException)
         {
-            // The tab is closing.
         }
     }
 
@@ -342,7 +334,6 @@ internal sealed class AcpSession : IAgentSession
             }
             catch (OperationCanceledException)
             {
-                // The tab is closing.
             }
         }
 
@@ -367,7 +358,6 @@ internal sealed class AcpSession : IAgentSession
         }
         catch (OperationCanceledException)
         {
-            // The tab is closing.
         }
     }
 
@@ -387,7 +377,6 @@ internal sealed class AcpSession : IAgentSession
             _permissions[id] = permission;
         }
 
-        // Codex shows the change once, before it asks.
         var text = !AcpToolText.HasChange(tool) && _changes.TryGetValue(AgentJson.GetString(tool, "toolCallId"u8) ?? string.Empty, out var change) ? change : AcpToolText.DescribeInput(tool);
         await _events.Writer.WriteAsync(AgentEvent.PermissionRequested(id, AcpToolText.DescribePermission(tool), text, permission.CanAlwaysAllow), _disposeSource.Token).ConfigureAwait(false);
     }
@@ -414,7 +403,6 @@ internal sealed class AcpSession : IAgentSession
         }
     }
 
-    // Only a few tools run at once, and only a change that is about to be made can be asked about.
     private void KeepChange(JsonElement tool)
     {
         if (!AcpToolText.HasChange(tool) || AgentJson.GetString(tool, "toolCallId"u8) is not { } id)
@@ -469,7 +457,6 @@ internal sealed class AcpSession : IAgentSession
         return _events.Writer.WriteAsync(AgentEvent.MessageCompleted(), _disposeSource.Token);
     }
 
-    // While the conversation is set up, the changes are the ones Canopy asked for. The first can come before the constructor is done.
     private async ValueTask ChangeAsync(ImmutableArray<AgentOption> options)
     {
         if (!_isSetUp || options.IsEmpty)

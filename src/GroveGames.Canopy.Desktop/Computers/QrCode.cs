@@ -2,11 +2,9 @@
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
-// A code that the camera of a phone reads, with 15% of it to spare for errors.
 internal sealed class QrCode
 {
     private const int MaxVersion = 20;
-    // Any of the eight can be read. This one is a chessboard.
     private const int Mask = 0;
 
     private static ReadOnlySpan<byte> ErrorBytesPerBlock => [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26];
@@ -121,7 +119,6 @@ internal sealed class QrCode
         return rest;
     }
 
-    // The kind of data, its length, the data and a filler.
     private byte[] Pack(byte[] bytes)
     {
         var packed = new byte[CountDataBytes(_version)];
@@ -152,7 +149,6 @@ internal sealed class QrCode
         }
     }
 
-    // The bytes of all blocks take turns, so a stain hurts each of them only a little.
     private byte[] AddErrorBytes(byte[] data)
     {
         var total = CountBits(_version) / 8;
@@ -229,7 +225,6 @@ internal sealed class QrCode
         {
             for (var j = 0; j < count; j++)
             {
-                // The corners are taken.
                 if ((i == 0 && j == 0) || (i == 0 && j == count - 1) || (i == count - 1 && j == 0))
                 {
                     continue;
@@ -305,7 +300,6 @@ internal sealed class QrCode
         }
     }
 
-    // In pairs of columns from right to left, up and down in turn.
     private void DrawData(byte[] data)
     {
         var position = 0;

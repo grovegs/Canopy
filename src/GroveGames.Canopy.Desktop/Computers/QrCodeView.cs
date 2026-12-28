@@ -4,7 +4,6 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
-// Black on white with a border, because cameras look for that.
 internal sealed class QrCodeView : Control
 {
     private const int QuietZone = 4;
@@ -45,7 +44,6 @@ internal sealed class QrCodeView : Control
         return _code is { } code ? new Size(1, 1) * (GetModule(code) * (code.Size + (2 * QuietZone))) : default;
     }
 
-    // Whole pixels leave no lines between the squares.
     private static double GetModule(QrCode code)
     {
         return Math.Max(3, 240 / (code.Size + (2 * QuietZone)));

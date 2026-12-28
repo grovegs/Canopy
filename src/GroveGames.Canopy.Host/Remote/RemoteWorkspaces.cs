@@ -9,12 +9,10 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The tabs of another computer. They stay as they were while the connection is lost, and catch up when it is back.
 public sealed class RemoteWorkspaces : IWorkspaces
 {
     private const int MaxOutgoing = 256;
 
-    // Small enough that input for the game never waits long behind a file.
     private const int FilePartSize = 64 * 1024;
 
     private readonly SynchronizationContext _context;
@@ -33,12 +31,10 @@ public sealed class RemoteWorkspaces : IWorkspaces
     public ImmutableArray<RecentProject> Recent => _recent;
     public ImmutableArray<GameSize> Sizes => _sizes;
 
-    // Whether the tabs are what the other computer has right now.
     public bool IsLoaded => _isLoaded;
 
     public event Action? Changed;
 
-    // Comes from any thread.
     internal event Action<ImmutableArray<string>>? AddressesChanged;
 
     internal RemoteWorkspaces(SynchronizationContext context)
@@ -84,7 +80,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         return await RequestAsync(RemoteCommandKind.Close, workspace.Info.Id, string.Empty) is { IsDone: true };
     }
 
-    // Returns when the connection is over.
     internal async Task RunAsync(RemoteConnection connection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -100,7 +95,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         }
         catch (JsonException)
         {
-            // The other Canopy speaks another version of the protocol.
         }
         finally
         {
@@ -119,7 +113,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         Send(new RemoteCommand(kind, tab, 0, text, number, []));
     }
 
-    // Returns null when the connection is or gets lost.
     internal Task<RemoteReply?> RequestAsync(RemoteCommandKind kind, ulong tab, string text, int number = 0, ImmutableArray<string> files = default)
     {
         if (!_isLoaded)
@@ -133,7 +126,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         return source.Task;
     }
 
-    // Returns the path on the other computer, or null when the file did not get there.
     internal async Task<string?> SendFileAsync(ulong tab, string path, CancellationToken cancellationToken)
     {
         var id = ++_lastFile;
@@ -167,7 +159,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            // The file cannot be read, or the connection is gone.
             Send(RemoteCommandKind.DropFile, tab, string.Empty, id);
             return null;
         }
@@ -196,7 +187,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
     {
         if (_outgoing is { } channel && !channel.Writer.TryWrite(outgoing) && !canBeSkipped && _connection is { } connection)
         {
-            // It does not take anything any more. A new connection starts over.
             _ = connection.DisposeAsync().AsTask();
         }
     }
@@ -218,7 +208,6 @@ public sealed class RemoteWorkspaces : IWorkspaces
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
-            // The reader notices it too.
         }
     }
 

@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Tests.Video;
 
 public sealed unsafe partial class ApplePictureConverterTests
 {
-    // The size of a phone, because the system takes other colors for small pictures.
     private const int Width = 1179;
     private const int Height = 2556;
     private const string Surface = "/System/Library/Frameworks/IOSurface.framework/IOSurface";
@@ -26,7 +25,6 @@ public sealed unsafe partial class ApplePictureConverterTests
     [LibraryImport(Surface)]
     private static partial nuint IOSurfaceGetBytesPerRow(nint surface);
 
-    // Like the texture of a game, which says nothing about its colors. It has a column for each color.
     private static nint CreateTexture()
     {
         var properties = AppleMedia.CreateDictionary(
@@ -98,7 +96,6 @@ public sealed unsafe partial class ApplePictureConverterTests
         AppleMedia.CFRelease(converter.Convert(texture));
         var allocated = long.MaxValue;
 
-        // A collection that another test causes counts the unused rest of this thread's memory, so one clean round is enough.
         for (var round = 0; round < 3; round++)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();

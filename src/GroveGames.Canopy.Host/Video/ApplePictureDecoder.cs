@@ -5,7 +5,6 @@ using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 
-// Turns compressed pictures of one format into pixels with the media hardware.
 internal sealed unsafe class ApplePictureDecoder : IDisposable
 {
     public const int Bgra = 0x42475241;

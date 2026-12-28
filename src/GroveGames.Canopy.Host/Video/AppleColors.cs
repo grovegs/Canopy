@@ -2,8 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Video;
 
-// The colors of a JPEG, which are the ones all our video has. Where nothing says so, the system guesses by the size of a picture,
-// takes another guess after the first frame, and converts from one to the other.
 internal static class AppleColors
 {
     private const uint Propagate = 1;

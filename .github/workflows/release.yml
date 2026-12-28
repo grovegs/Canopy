@@ -208,7 +208,6 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: git push origin "refs/tags/$(src/GroveGames.Canopy.Unity/tag-package.sh)"
 
-      # A pre-release never becomes the latest release, so nobody gets it without looking for it.
       - name: 🚀 Publish to GitHub
         uses: grovegs/actions/.github/actions/publish-github@v1
         with:

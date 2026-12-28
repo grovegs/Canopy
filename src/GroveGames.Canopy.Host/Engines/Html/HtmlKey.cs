@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Html;
 
-// How a page knows a key: its place on the keyboard, its name, and the old numeric code.
 internal readonly struct HtmlKey
 {
     private static readonly string[] s_letters = [.. Enumerable.Range('A', 26).Select(static letter => "Key" + (char)letter)];
@@ -13,7 +12,6 @@ internal readonly struct HtmlKey
 
     public string Code => _code ?? string.Empty;
 
-    // Empty for a key that types something, because that depends on the layout.
     public string Name => _name ?? string.Empty;
     public int Number => _number;
 

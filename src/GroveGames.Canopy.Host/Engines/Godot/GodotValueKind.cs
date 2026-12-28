@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The numbers of Variant.Type.
 internal enum GodotValueKind
 {
     Boolean = 1,

@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace GroveGames.Canopy.Unity
 {
-    // Shares the Game view while Canopy is connected, and changes nothing about the game otherwise.
     internal sealed class GameStream : MonoBehaviour
     {
         private const int DefaultFrameRate = 60;
@@ -25,7 +24,6 @@ namespace GroveGames.Canopy.Unity
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
         {
-            // Not HideAndDontSave: such an object outlives Play mode and would keep streaming.
             var gameObject = new GameObject("Canopy") { hideFlags = HideFlags.HideInHierarchy };
             DontDestroyOnLoad(gameObject);
             gameObject.AddComponent<GameStream>();
@@ -33,7 +31,6 @@ namespace GroveGames.Canopy.Unity
 
         private void OnEnable()
         {
-            // Unity loads a plugin only on the main thread, and the link uses it from its own.
             SurfacePlugin.SetSocket(-1);
             var key = ProjectKey.Get();
             SurfacePlugin.SetService(ProjectKey.GetSurfaceService(key));
@@ -69,7 +66,6 @@ namespace GroveGames.Canopy.Unity
             _frameRate = Application.targetFrameRate;
             Application.runInBackground = true;
 
-            // The Game view ignores vertical sync, and with it on Unity ignores the target frame rate too.
             _vSyncCount = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
 
@@ -101,7 +97,6 @@ namespace GroveGames.Canopy.Unity
 
         private IEnumerator Capture()
         {
-            // Batch mode never reaches the end of a frame.
             var endOfFrame = Application.isBatchMode ? null : new WaitForEndOfFrame();
 
             while (true)

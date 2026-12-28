@@ -4,13 +4,11 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// TLS inside a WebSocket. Whatever carries the WebSocket sees only encrypted bytes, and both sides know whom they talk to.
 internal static class RemoteStream
 {
     public static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(1);
 
-    // Any key gets this far. The server decides about it once it knows the fingerprint.
     public static async Task<RemoteConnection> AcceptAsync(WebSocket socket, RemoteIdentity identity, CancellationToken cancellationToken)
     {
         var stream = Create(socket);
@@ -28,7 +26,6 @@ internal static class RemoteStream
         }
         catch (NotSupportedException exception)
         {
-            // How the stream says that the other side left in the meantime.
             await stream.DisposeAsync().ConfigureAwait(false);
             throw new IOException("The connection is closed.", exception);
         }
@@ -56,7 +53,6 @@ internal static class RemoteStream
         }
         catch (NotSupportedException exception)
         {
-            // How the stream says that the other side left in the meantime.
             await stream.DisposeAsync().ConfigureAwait(false);
             throw new IOException("The connection is closed.", exception);
         }

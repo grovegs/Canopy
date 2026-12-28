@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Computers;
 
-// What the picker of the computers says about one of them.
 public static class ComputerSummary
 {
     public static string Describe(RemoteComputer computer)

@@ -12,7 +12,6 @@ public static class SampleSetup
 {
     private const string ScenePath = "Assets/Sample/Sample.unity";
 
-    // Unity -batchmode -quit -executeMethod SampleSetup.Create
     public static void Create()
     {
         var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);

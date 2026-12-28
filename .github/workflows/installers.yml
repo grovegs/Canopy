@@ -111,7 +111,6 @@ jobs:
 
   windows:
     name: Windows
-    # The pull request has already built what is on main.
     if: github.event_name != 'push'
     runs-on: windows-latest
     timeout-minutes: 30
@@ -127,7 +126,6 @@ jobs:
 
       - name: 🧪 Test
         shell: pwsh
-        # One project at a time: without a graphics card the browser draws with the processor.
         run: dotnet test --nologo -maxcpucount:1
 
       - name: 📦 Build Installer
@@ -157,7 +155,6 @@ jobs:
           Stop-Process -Id $canopy.Id
           $canopy.WaitForExit()
 
-          # What Canopy does when it updates itself. The setup leaves Canopy running, so only the setup is waited for.
           $update = Start-Process "installers/Canopy-$env:VERSION-windows-x64-setup.exe" '/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /UPDATE' -PassThru
           if (-not $update.WaitForExit(120000) -or $update.ExitCode -ne 0) { throw "The update did not finish." }
           Start-Sleep 5
@@ -179,7 +176,6 @@ jobs:
 
   linux:
     name: Linux
-    # The pull request has already built what is on main.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -199,7 +195,6 @@ jobs:
 
       - name: 🧪 Test
         shell: bash
-        # One project at a time: without a graphics card the browser draws with the processor.
         run: dotnet test --nologo -maxcpucount:1
 
       - name: 📦 Build Installer

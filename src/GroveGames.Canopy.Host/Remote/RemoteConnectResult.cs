@@ -10,7 +10,6 @@ public readonly struct RemoteConnectResult
 
     public RemoteConnectStatus Status => _status;
 
-    // Only when connected.
     public RemoteConnection? Connection => _connection;
     public ImmutableArray<string> Addresses => _addresses.IsDefault ? [] : _addresses;
 

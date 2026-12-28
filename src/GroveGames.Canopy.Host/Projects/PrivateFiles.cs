@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Projects;
 
-// Conversations and sockets are for the current user only.
 internal static class PrivateFiles
 {
     public static void CreateDirectory(string directory)

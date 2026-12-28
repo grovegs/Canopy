@@ -1,5 +1,3 @@
-// Hides starting Editors until their Canopy package takes over. Canopy stops this script when the Editor is ready.
-// If Canopy is gone it stops by itself, or it would hide every Editor that the user opens from then on.
 ObjC.import('AppKit')
 ObjC.import('unistd')
 function run() {
@@ -9,7 +7,7 @@ function run() {
   const canopy = $.getppid()
   while ($.getppid() === canopy) {
     for (const a of editors()) {
-      if (known[a.processIdentifier]) continue // never touch an Editor that was already open
+      if (known[a.processIdentifier]) continue
       if (Number(a.activationPolicy) !== 1 && !a.hidden) a.hide
     }
     const pause = -started.timeIntervalSinceNow < 60 ? 0.01 : 0.25

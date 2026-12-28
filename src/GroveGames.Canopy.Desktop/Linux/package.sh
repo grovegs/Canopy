@@ -1,5 +1,4 @@
 #!/bin/sh
-# Publishes Canopy with Native AOT and builds a package for Debian and Ubuntu, and an archive for the rest. Needs clang and zlib1g-dev. Usage: VERSION=1.2.3 package.sh OUTPUT_DIR
 set -e
 : "${VERSION:?}"
 output="${1:?}"
@@ -30,7 +29,6 @@ mv "$package/usr/lib/$app/$app.desktop" "$package/usr/share/applications"
 mv "$package/usr/lib/$app/$app.png" "$package/usr/share/icons/hicolor/256x256/apps"
 ln -s "../lib/$app/Canopy" "$package/usr/bin/$app"
 
-# Debian sorts a version with ~ before the one without it.
 cat > "$package/DEBIAN/control" <<EOF
 Package: $app
 Version: $(echo "$VERSION" | sed 's/-/~/')

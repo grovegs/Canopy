@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Projects;
 
-// Gives a second tab of a project its own copy and branch, so two agents and two engines never share files.
 public sealed class GitWorktrees
 {
     internal const string FolderName = "worktrees";
@@ -19,7 +18,6 @@ public sealed class GitWorktrees
         _root = Path.Combine(dataDirectory, FolderName);
     }
 
-    // Returns the project's folder in the copy, or null when it is not in a git repository with a commit.
     public async Task<string?> CreateAsync(string directory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -50,7 +48,6 @@ public sealed class GitWorktrees
         }
     }
 
-    // Removes a copy that holds nothing new. One with changes or commits stays, and so does its branch.
     public async Task<bool> RemoveIfUnchangedAsync(string directory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -82,7 +79,6 @@ public sealed class GitWorktrees
         return true;
     }
 
-    // Reads the branch from git's files, because starting git takes too long while the pointer rests on a tab.
     public static string? ReadBranch(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -112,7 +108,6 @@ public sealed class GitWorktrees
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Only a detail of the tooltip.
         }
 
         return null;

@@ -7,10 +7,8 @@ namespace GroveGames.Canopy.Host.Tests.Agents.Acp;
 
 public sealed class AcpSessionTests : IDisposable
 {
-    // Git brings one to Windows.
     private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
 
-    // Writes the next part of a recording for every line it gets, and keeps what it got.
     private const string Replay = """
         while read -r line; do
           printf '%s\n' "$line" >> "$GOT"
@@ -21,10 +19,8 @@ public sealed class AcpSessionTests : IDisposable
         done
         """;
 
-    // The first shell on a busy Windows machine takes more than ten seconds.
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    // Gemini CLI, which Canopy does not offer, has no list of options, but one of models and one of modes.
     private static readonly AcpAgentInfo s_older = new AcpAgentInfo("older", "Older", string.Empty, "older", [], string.Empty, new AgentSignInMethod("older", "Sign in"), "yolo", string.Empty);
 
     private readonly string _root;
@@ -50,7 +46,6 @@ public sealed class AcpSessionTests : IDisposable
         return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
     }
 
-    // The shell may still be writing the next line, and Windows shares a file only with those who allow that.
     private string[] ReadReceived()
     {
         using var reader = new StreamReader(new FileStream(_received, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
@@ -149,7 +144,6 @@ public sealed class AcpSessionTests : IDisposable
         var info = recording[0] == 'a' ? AcpAgentInfo.Antigravity : recording[0] == 'c' ? AcpAgentInfo.Codex : recording[0] == 'g' && recording[1] == 'e' ? s_older : AcpAgentInfo.Grok;
         await using var session = Start(info, ReadRecording(recording));
 
-        // The commands follow the answer, and the recording goes on with the next request.
         var offering = session.GetOfferAsync(TimeProvider.System, TestContext.Current.CancellationToken);
         await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
         var offer = await offering;
@@ -173,7 +167,6 @@ public sealed class AcpSessionTests : IDisposable
         Assert.EndsWith("\"method\":\"session/set_config_option\",\"params\":{\"sessionId\":\"11111111-2222-3333-4444-555555555555\",\"configId\":\"model\",\"value\":\"grok-4.5\"}}", ReadReceived()[^1]);
     }
 
-    // The agent does not wait until Canopy is ready to listen.
     [Fact]
     public async Task GetOfferAsync_ChangesComeBeforeTheFirstRequest_StillOffers()
     {
@@ -189,7 +182,6 @@ public sealed class AcpSessionTests : IDisposable
         Assert.NotNull(offer);
     }
 
-    // The first error is from Codex 2.18.0.
     [Theory]
     [InlineData("""{"code":-32002,"message":"Session not found: 1","data":{"sessionId":"1"}}""", AgentEventKind.SessionLost)]
     [InlineData("""{"code":-32000,"message":"Authentication required"}""", AgentEventKind.SignInRequired)]
@@ -205,7 +197,6 @@ public sealed class AcpSessionTests : IDisposable
         Assert.Contains("\"method\":\"session/load\"", ReadReceived()[1]);
     }
 
-    // The answers of Antigravity 1.6.2 for a conversation it does not have.
     [Fact]
     public async Task SendAsync_ResumingDoesNotSayWhyItFailed_LoadsToFindOut()
     {

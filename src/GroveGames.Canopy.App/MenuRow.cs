@@ -5,7 +5,6 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.App;
 
-// One line of a menu: a mark, a name, a few words about it and, when it can be removed, a button for that.
 internal static class MenuRow
 {
     public static Control Create(string label, string details, bool isSelected, Action action, Action? remove = null)

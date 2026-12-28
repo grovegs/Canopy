@@ -75,7 +75,6 @@ public sealed unsafe partial class MacFrameEncoderTests
         var watch = Stopwatch.StartNew();
         var allocated = long.MaxValue;
 
-        // A collection that another test causes counts the unused rest of this thread's memory, so one clean round is enough.
         for (var round = 0; round < 3; round++)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();
@@ -94,7 +93,6 @@ public sealed unsafe partial class MacFrameEncoderTests
         CFRelease(surface);
     }
 
-    // Whoever opens a JPEG takes its colors for BT.601. From a texture of this size the system would write BT.709.
     [Fact]
     public void TryEncode_LargeSurface_KeepsItsColors()
     {

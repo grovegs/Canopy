@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// How game and chat share the screen. It is the same in every tab, so nothing moves when the user switches.
 internal sealed class PaneLayout
 {
     private const double DefaultGameShare = 0.6;
@@ -12,16 +11,13 @@ internal sealed class PaneLayout
     private double _gameShare;
     private PaneMode _mode;
 
-    // The part of the width that the game has, from 0 to 1.
     public double GameShare => _gameShare;
     public PaneMode Mode => _mode;
 
-    // A finger needs more room than a pointer, and the keyboard takes half of the screen.
     public bool IsTouch => _isTouch;
 
     public event Action? ModeChanged;
 
-    // Where there is no room for both, the chat leads to its game and back to the list.
     public event Action? GameRequested;
     public event Action? BackRequested;
 

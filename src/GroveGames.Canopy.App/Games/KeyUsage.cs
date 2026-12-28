@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.App.Games;
 
-// USB HID keyboard usages (HID Usage Tables, page 0x07).
 internal static class KeyUsage
 {
     public static ushort Get(PhysicalKey key)

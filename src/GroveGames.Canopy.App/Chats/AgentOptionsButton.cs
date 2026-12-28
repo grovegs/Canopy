@@ -10,7 +10,6 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Shows the agent and what is chosen about it, such as its model, and opens a menu to change it.
 internal sealed class AgentOptionsButton : Button
 {
     private const double MaxMenuHeight = 520;
@@ -43,7 +42,6 @@ internal sealed class AgentOptionsButton : Button
         ShowChosen();
     }
 
-    // The first option is the one that matters most. A second one shows only when the user changed it.
     private void ShowChosen()
     {
         var state = _workspace.State;
@@ -52,7 +50,6 @@ internal sealed class AgentOptionsButton : Button
         IsVisible = !options.IsEmpty || state.AgentName.Length > 0;
         _text.Inlines!.Clear();
 
-        // An agent without options still says who it is.
         IsHitTestVisible = !options.IsEmpty;
 
         if (options.IsEmpty)

@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The key this Canopy is known by to the devices it is paired with. Losing the file means pairing again.
 public sealed class RemoteIdentity : IDisposable
 {
     private const string FileName = "identity.pem";
@@ -41,7 +40,6 @@ public sealed class RemoteIdentity : IDisposable
         }
         catch (Exception exception) when (exception is CryptographicException or ArgumentException)
         {
-            // A broken key cannot be repaired.
             Create(path);
             return Read(path);
         }
@@ -52,7 +50,6 @@ public sealed class RemoteIdentity : IDisposable
         _certificate.Dispose();
     }
 
-    // Of the key alone, so it stays the same if the certificate around it is ever renewed.
     internal static string GetFingerprint(X509Certificate2 certificate)
     {
         return Base64Url.EncodeToString(SHA256.HashData(certificate.PublicKey.ExportSubjectPublicKeyInfo()));
@@ -79,7 +76,6 @@ public sealed class RemoteIdentity : IDisposable
         File.Move(temporary, path, overwrite: true);
     }
 
-    // Windows does not use a key for TLS that exists only in memory.
     private static X509Certificate2 Import(X509Certificate2 certificate)
     {
         if (!OperatingSystem.IsWindows())

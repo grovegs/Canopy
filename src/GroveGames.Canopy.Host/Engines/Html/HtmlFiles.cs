@@ -1,11 +1,9 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Html;
 
-// Finds a game's page, and the files the page asks for.
 internal static class HtmlFiles
 {
     private const string PageName = "index.html";
 
-    // In a Unity project the page is what the app shows in its web view.
     public static string? FindPage(string directory)
     {
         var page = Path.Combine(directory, PageName);
@@ -39,7 +37,6 @@ internal static class HtmlFiles
         }
     }
 
-    // Null when there is no such file, or it is outside the game's folder.
     public static string? Find(string root, string urlPath)
     {
         var relative = Uri.UnescapeDataString(urlPath).TrimStart('/');

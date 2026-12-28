@@ -6,7 +6,6 @@ using System.Threading;
 
 namespace GroveGames.Canopy.Unity
 {
-    // Looks for the Canopy tab of this project on its own thread, and tries again whenever the connection ends.
     internal sealed class CanopyLink : IDisposable
     {
         private const int RetryDelay = 500;
@@ -45,7 +44,6 @@ namespace GroveGames.Canopy.Unity
             }
             catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
             {
-                // Already closed.
             }
         }
 
@@ -87,7 +85,6 @@ namespace GroveGames.Canopy.Unity
             }
             catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
             {
-                // Canopy is not running, or was closed.
             }
         }
 
@@ -113,7 +110,6 @@ namespace GroveGames.Canopy.Unity
 
                 switch (message.Kind)
                 {
-                    // A tab serves one game at a time, and a connection may wait for its turn until this arrives.
                     case GameMessageKind.Welcome:
                         SurfacePlugin.SetSocket((int)socket.Handle);
                         _isConnected = true;

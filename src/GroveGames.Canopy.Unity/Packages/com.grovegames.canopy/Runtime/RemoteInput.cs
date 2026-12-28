@@ -5,7 +5,6 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace GroveGames.Canopy.Unity
 {
-    // Feeds the input from Canopy into a mouse and a keyboard of its own. Everything but Enqueue runs on the main thread.
     internal sealed class RemoteInput
     {
         private const int MaxQueued = 4096;
@@ -29,7 +28,6 @@ namespace GroveGames.Canopy.Unity
             _size = new Vector2(width, height);
         }
 
-        // A paused Editor reads nothing. Rather than replay old input later, the queue starts over.
         public void Enqueue(in GameMessage message)
         {
             if (_messages.Count >= MaxQueued)
@@ -75,7 +73,6 @@ namespace GroveGames.Canopy.Unity
             settings.editorInputBehaviorInPlayMode = _editorBehavior;
         }
 
-        // Runs before the input update, so the frame that follows already sees a press.
         private void Pump()
         {
             if (_mouse == null || _keyboard == null)
@@ -106,7 +103,6 @@ namespace GroveGames.Canopy.Unity
             }
         }
 
-        // Screen.width would be wrong here: during the input update it describes whichever Editor window is current.
         private void QueuePointer(Mouse mouse, in GameMessage message)
         {
             var position = new Vector2(message.X * _size.x, (1 - message.Y) * _size.y);

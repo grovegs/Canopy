@@ -1,7 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-// Decides from how long frames take to arrive when the next one may leave and how large it may be.
-// A connection that is full does not get slower. Frames only wait longer in it, and that shows first.
 internal sealed class VideoPace
 {
     public const int FirstBitRate = 6_000_000;
@@ -14,7 +12,6 @@ internal sealed class VideoPace
     private static readonly TimeSpan s_cutPause = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_growPause = TimeSpan.FromSeconds(1);
 
-    // The way can become longer, so the shortest time is found again now and then.
     private static readonly TimeSpan s_period = TimeSpan.FromSeconds(30);
 
     private readonly TimeProvider _timeProvider;
@@ -28,7 +25,6 @@ internal sealed class VideoPace
     private TimeSpan _shortest;
     private TimeSpan _nextShortest;
 
-    // In bits per second.
     public int BitRate => Volatile.Read(ref _bitRate);
 
     public bool CanSend

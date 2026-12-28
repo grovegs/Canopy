@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// What a device does with a game. Not JSON, because it is sent for every move of the pointer.
 internal readonly struct RemoteInput
 {
     public const int MaxSize = HeaderSize + MaxText;
@@ -31,13 +30,11 @@ internal readonly struct RemoteInput
     public ushort Usage => _usage;
     public bool IsPressed => _isPressed;
 
-    // A size for Resize.
     public double X => _x;
     public double Y => _y;
     public double Scale => _scale;
     public string Text => _text ?? string.Empty;
 
-    // Each one says all there is to say, so losing one when the connection is too slow does no harm.
     public bool CanBeSkipped => _kind == RemoteInputKind.Pointer && _phase == GamePointerPhase.Moved;
 
     private RemoteInput(RemoteInputKind kind, ulong tab, GamePointerPhase phase, GamePointerButton button, ushort usage, bool isPressed, double x, double y, double scale, string? text)
@@ -98,7 +95,6 @@ internal readonly struct RemoteInput
         return HeaderSize + length;
     }
 
-    // Everything is checked here, because an engine gets what comes out of it.
     public static bool TryRead(ReadOnlySpan<byte> source, out RemoteInput input)
     {
         input = default;

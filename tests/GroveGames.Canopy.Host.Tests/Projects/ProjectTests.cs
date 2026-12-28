@@ -4,7 +4,6 @@ namespace GroveGames.Canopy.Host.Tests.Projects;
 
 public sealed class ProjectTests
 {
-    // The Unity package has to find the same key, so it may not change by accident.
     [Fact]
     public void CreateKey_KnownPath_IsTheStartOfItsSha256()
     {

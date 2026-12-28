@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// A tab of another computer: what that computer last said about it.
 internal sealed class RemoteWorkspace : IWorkspace
 {
     private readonly RemoteWorkspaces _workspaces;
@@ -136,7 +135,6 @@ internal sealed class RemoteWorkspace : IWorkspace
         return (await _workspaces.RequestAsync(RemoteCommandKind.ReadIcon, _info.Id, string.Empty))?.Icon;
     }
 
-    // The other computer may have been restarted meanwhile and knows nothing about this device.
     internal void Resume()
     {
         if (_isStarted)

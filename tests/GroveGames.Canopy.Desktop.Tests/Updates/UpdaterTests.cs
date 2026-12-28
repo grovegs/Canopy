@@ -54,7 +54,6 @@ public sealed class UpdaterTests
         }
     }
 
-    // Has the form of GitHub's answer of 2026-12-28, without what Canopy does not read.
     private static string Describe(string version, string hash, string draft = "false")
     {
         return $$"""{"tag_name":"v{{version}}","draft":{{draft}},"prerelease":true,"html_url":"https://github.com/grovegs/Canopy/releases/tag/v{{version}}","assets":[{"name":"SHA256SUMS.txt","digest":null,"browser_download_url":"https://github.com/sums"},{"name":"Canopy-{{version}}-test.zip","digest":"sha256:{{hash}}","browser_download_url":"https://github.com/Canopy-{{version}}-test.zip"}]}""";

@@ -6,10 +6,8 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// A browser of the user's, without a window and with a profile of its own. It closes by itself when Canopy is gone.
 internal sealed class Browser : IAsyncDisposable
 {
-    // The browser wants its pipes as files 3 and 4, which .NET cannot arrange. Everything else is passed on as separate arguments. On Windows it takes their numbers.
     private const string Launcher = "exec 3</dev/fd/\"$1\" 4>/dev/fd/\"$2\"; shift 2; exec \"$@\" >/dev/null 2>&1";
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(5);
     private static readonly string[] s_macBrowsers =
@@ -69,7 +67,6 @@ internal sealed class Browser : IAsyncDisposable
         return null;
     }
 
-    // Throws IOException when the browser does not start.
     public static Browser Start(string path, string profile, double scale, BrowserChannel.MessageHandler handler, TimeProvider timeProvider)
     {
         PrivateFiles.CreateDirectory(profile);
@@ -86,10 +83,8 @@ internal sealed class Browser : IAsyncDisposable
             "--hide-scrollbars",
             "--autoplay-policy=no-user-gesture-required",
 
-            // Its own profile holds no passwords, so it never asks for the user's keychain.
             "--use-mock-keychain",
 
-            // On macOS it links to its own app at the start, and the system reports that as Canopy modifying apps.
             "--disable-features=MacAppCodeSignClone",
             "--no-startup-window",
         ];
@@ -125,7 +120,6 @@ internal sealed class Browser : IAsyncDisposable
         ];
     }
 
-    // Lets the browser save what the game stored.
     public async ValueTask DisposeAsync()
     {
         _channel.SetSession(string.Empty);

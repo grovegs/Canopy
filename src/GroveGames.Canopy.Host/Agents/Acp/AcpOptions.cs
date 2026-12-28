@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// What the user can choose. Newer agents have options for everything, the others a list of models and one of modes.
 internal static class AcpOptions
 {
     public const string ModelId = "model";
@@ -11,7 +10,6 @@ internal static class AcpOptions
     private const string ModeCategory = "mode";
     private const int MaxDescription = 160;
 
-    // Reads the answer to a new or continued conversation.
     public static ImmutableArray<AgentOption> Read(JsonElement answer, string skipMode, out bool hasOptions)
     {
         var options = ReadOptions(answer, skipMode);
@@ -28,7 +26,6 @@ internal static class AcpOptions
         return result.ToImmutable();
     }
 
-    // The options for the model and the mode go by the same names for every agent.
     public static ImmutableArray<AgentOption> ReadOptions(JsonElement answer, string skipMode)
     {
         var result = ImmutableArray.CreateBuilder<AgentOption>();
@@ -122,7 +119,6 @@ internal static class AcpOptions
         }
     }
 
-    // A user who set the agent up to skip permissions sees no choice, instead of a wrong one.
     private static void AddOption(ImmutableArray<AgentOption>.Builder result, string id, string name, string? value, ImmutableArray<AgentChoice>.Builder choices)
     {
         if (value is not null && choices.Any(choice => choice.Value == value))

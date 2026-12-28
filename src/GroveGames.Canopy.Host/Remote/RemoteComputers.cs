@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The other computers whose Canopy the user can switch to.
 public sealed class RemoteComputers : IAsyncDisposable
 {
     private readonly string _directory;
@@ -17,7 +16,6 @@ public sealed class RemoteComputers : IAsyncDisposable
 
     public ImmutableArray<RemoteComputer> All => _all;
 
-    // Comes from any thread.
     public event Action? Changed;
 
     public RemoteComputers(string dataDirectory, string name, TimeProvider timeProvider)
@@ -42,7 +40,6 @@ public sealed class RemoteComputers : IAsyncDisposable
         }
     }
 
-    // Waits until the user of the other computer has answered. Tells from any thread when that computer was reached.
     public async Task<RemoteConnectStatus> PairAsync(PairingLink link, Action? reached, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -121,7 +118,6 @@ public sealed class RemoteComputers : IAsyncDisposable
         computer.Start(connection);
     }
 
-    // Nobody who never uses another computer needs a key.
     private RemoteClient GetClient()
     {
         _identity ??= RemoteIdentity.Load(_directory);

@@ -3,7 +3,6 @@ using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 
-// Turns H.264 back into pixels with the media hardware.
 internal sealed unsafe class AppleVideoDecoder : IDisposable
 {
     private const int StartCodeSize = 4;
@@ -23,13 +22,11 @@ internal sealed unsafe class AppleVideoDecoder : IDisposable
         _buffer = [];
     }
 
-    // Whether the frame needs no others.
     public static bool IsStart(ReadOnlySpan<byte> frame)
     {
         return frame.Length > StartCodeSize && (frame[StartCodeSize] & 0x1F) == SequenceParameters;
     }
 
-    // Writes the picture into the buffer, which grows when it has to. False means the video has to start again.
     public bool TryDecode(ReadOnlySpan<byte> frame, ref byte[] picture, out int length)
     {
         ArgumentNullException.ThrowIfNull(picture);

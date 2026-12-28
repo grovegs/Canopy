@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Engines;
 
-// Something Canopy does with the engine when a message is only a slash and this name. No agent is involved, so it costs no tokens.
 public readonly struct EngineCommand
 {
     private readonly string _name;

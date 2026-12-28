@@ -85,7 +85,7 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 - Thread-safe classes use `volatile int _disposed` with `Interlocked`; single-threaded classes use `bool _disposed`. Use `volatile` and `Interlocked` only when access is really concurrent.
 - Use `TimeProvider`, never `DateTime.UtcNow` or a bare `Task.Delay`.
 - Every async API takes a `CancellationToken`.
-- No XML documentation, no regions. A comment is rare and says why, never what.
+- No comments, no XML documentation, no regions, in code, scripts and workflows alike. The only exception is truly low-level work that the code cannot show, such as who frees native memory or a byte layout. A reason worth keeping goes in `docs/design.md`.
 
 ## Performance rules
 
@@ -103,7 +103,7 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 - Test doubles are private sealed nested classes with a `Test` prefix, for example `TestOutput`. Each test file is self-contained.
 - Test files mirror source files with a `Tests` suffix. Methods are named `Method_Condition_Expected`, in AAA layout.
 - Time is a test `TimeProvider`; nothing waits for the real clock.
-- Parsers of external output are tested with recordings of the real tool, with its version noted next to them.
+- Parsers of external output are tested with recordings of the real tool, with its version noted in `docs/design.md`.
 - UI behaviour is tested with Avalonia's headless platform through `HeadlessApplication`, because `Avalonia.Headless.XUnit` does not support xUnit 4. Anything it cannot cover, such as native key input, needs a check in a real window.
 
 ## Unity package rules (`com.grovegames.canopy`)

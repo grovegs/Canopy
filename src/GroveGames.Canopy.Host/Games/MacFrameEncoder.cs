@@ -4,7 +4,6 @@ using System.Runtime.Versioning;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// Turns a picture of ApplePictureConverter into a JPEG with the Mac's media hardware.
 [SupportedOSPlatform("macos")]
 internal sealed unsafe partial class MacFrameEncoder : IDisposable
 {
@@ -62,7 +61,6 @@ internal sealed unsafe partial class MacFrameEncoder : IDisposable
         var time = new MediaTime(_number++, FramesPerSecond, ValidTime);
         var result = VTCompressionSessionEncodeFrame(_session, pixels, time, default, 0, 0, null);
 
-        // Also waits for the callback.
         _ = VTCompressionSessionCompleteFrames(_session, default);
 
         if (result != 0 || _length == 0)

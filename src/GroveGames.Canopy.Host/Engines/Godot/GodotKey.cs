@@ -1,11 +1,9 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The numbers of Godot's Key for a key on the keyboard. Checked with OS.get_keycode_string in Godot 4.8.
 internal static class GodotKey
 {
     private const int Special = 1 << 22;
 
-    // Zero for a key Godot does not know.
     public static int GetPlace(ushort usage)
     {
         return usage switch
@@ -61,7 +59,6 @@ internal static class GodotKey
         };
     }
 
-    // What the user's layout has at that place, for a key that types one letter or sign.
     public static int GetKey(int place, string text)
     {
         ArgumentNullException.ThrowIfNull(text);

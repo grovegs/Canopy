@@ -10,7 +10,6 @@ using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
-// Lets other devices use this computer, and takes that back.
 public sealed partial class AccessPage : UserControl
 {
     private readonly RemoteAccess _access;
@@ -59,7 +58,6 @@ public sealed partial class AccessPage : UserControl
         _isShowing = false;
         LinkPanel.IsVisible = _access.IsOn;
 
-        // What it says about a link it has given stays true for that link.
         if (!_hasLink)
         {
             LinkText.Text = LinkHint;
@@ -139,7 +137,6 @@ public sealed partial class AccessPage : UserControl
             return;
         }
 
-        // Only the newest link works.
         CodePanel.IsVisible = false;
         _hasLink = true;
         await clipboard.SetTextAsync(_access.CreateLink().ToString());

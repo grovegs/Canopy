@@ -3,12 +3,10 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// Writes what goes into the parameters of a request.
 internal static class AcpRequest
 {
     private const int ProtocolVersion = 1;
 
-    // The agent uses its own tools for files and commands, so it asks for permission the way it always does.
     public static void WriteInitialize(Utf8JsonWriter writer)
     {
         writer.WriteNumber("protocolVersion"u8, ProtocolVersion);
@@ -75,7 +73,6 @@ internal static class AcpRequest
         writer.WriteEndArray();
     }
 
-    // Without an option the request counts as cancelled.
     public static void WriteOutcome(Utf8JsonWriter writer, string? optionId)
     {
         writer.WriteStartObject("outcome"u8);

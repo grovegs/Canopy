@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Desktop.Updates;
 
-// Takes the app out of the disk image and puts it in the place of this one.
 internal sealed class MacUpdateInstaller : IUpdateInstaller
 {
     private const string BundleProgram = ".app/Contents/MacOS/";
@@ -17,7 +16,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
 
     public string FileEnding => "-macos-arm64.dmg";
 
-    // On the same disk as the app, so that it can take its place in one step.
     public MacUpdateInstaller(string bundle)
     {
         ArgumentException.ThrowIfNullOrEmpty(bundle);
@@ -26,7 +24,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
         _staging = Path.Combine(Path.GetDirectoryName(_bundle)!, $".{Path.GetFileNameWithoutExtension(_bundle)} update");
     }
 
-    // Nothing when Canopy does not run from an app.
     public static string? FindBundle(string? program)
     {
         var end = program?.IndexOf(BundleProgram, StringComparison.Ordinal) ?? -1;
@@ -55,7 +52,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
                 await RunAsync("/usr/bin/hdiutil", ["detach", "-quiet", "-force", image], CancellationToken.None).ConfigureAwait(false);
             }
 
-            // Only an app that macOS itself would take for this one: the same id, signed by the same developer.
             var signature = await RunAsync("/usr/bin/codesign", ["-d", "-r-", _bundle], cancellationToken).ConfigureAwait(false);
             var start = signature.IndexOf(Requirement, StringComparison.Ordinal);
 
@@ -73,7 +69,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
         }
     }
 
-    // macOS lets the folder of a running app move. The old one is removed when the new one has started.
     public void Install()
     {
         try
@@ -83,7 +78,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The version that was there opens again.
             if (!Directory.Exists(_bundle))
             {
                 Directory.Move(OldBundle, _bundle);
@@ -95,7 +89,6 @@ internal sealed class MacUpdateInstaller : IUpdateInstaller
 
     public void CleanUp()
     {
-        // Without the app in its place, the old one is all there is.
         if (Directory.Exists(_staging) && Directory.Exists(_bundle))
         {
             Directory.Delete(_staging, recursive: true);

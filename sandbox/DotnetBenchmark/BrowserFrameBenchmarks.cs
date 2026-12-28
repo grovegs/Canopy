@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace DotnetBenchmark;
 
-// A frame of an HTML game, from the message of the browser to the JPEG.
 [MemoryDiagnoser]
 public class BrowserFrameBenchmarks
 {

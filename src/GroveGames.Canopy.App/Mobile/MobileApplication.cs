@@ -7,7 +7,6 @@ using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// The app on iOS and Android. It has no agents, engines or tabs of its own.
 public abstract class MobileApplication : Application
 {
     private readonly string _deviceName;
@@ -55,7 +54,6 @@ public abstract class MobileApplication : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // Android may replace its window while the app lives on.
     private Control TakeView()
     {
         if (_view!.Parent is ContentControl old)

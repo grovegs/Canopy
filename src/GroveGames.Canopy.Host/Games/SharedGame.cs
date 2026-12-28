@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// Lets several devices watch and play one game. The game has the size of the device that opened or used it last.
 internal sealed class SharedGame
 {
     private readonly IGameStream _stream;
@@ -17,7 +16,6 @@ internal sealed class SharedGame
 
     public bool IsRunning => _stream.IsRunning;
 
-    // Comes from any thread.
     public event Action? RunningChanged;
 
     public SharedGame(IGameStream stream)
@@ -40,8 +38,6 @@ internal sealed class SharedGame
         }
     }
 
-    // Whoever sees the game in another way only plays it, and takes no frames.
-    // Whoever turns them into video takes pictures, when the game has them.
     public GameViewer Open(bool takesFrames = true, bool takesPictures = false)
     {
         var viewer = new GameViewer(this, takesFrames, takesPictures && _pictures is not null);
@@ -80,10 +76,8 @@ internal sealed class SharedGame
                 return;
             }
 
-            // Not only at the first touch, which would change the size under the finger.
             Play(viewer);
 
-            // A game that stands still sends no new frame, so a second viewer starts with the last one.
             if (_picture != 0 && viewer.TakesFrames && viewer.TakesPictures)
             {
                 viewer.ReceivePicture(_picture);
@@ -144,7 +138,6 @@ internal sealed class SharedGame
         }
     }
 
-    // Only the keys of the one who plays are pressed.
     internal void ResetInput(GameViewer viewer)
     {
         lock (_lock)

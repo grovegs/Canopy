@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The size of a game's picture. With the empty one it follows the window.
 public readonly struct GameSize : IEquatable<GameSize>
 {
     private const int Min = 64;
@@ -18,7 +17,6 @@ public readonly struct GameSize : IEquatable<GameSize>
     [JsonIgnore]
     public bool IsEmpty => _width == 0 && _height == 0;
 
-    // Sizes come from files and other computers too, which can say anything.
     [JsonIgnore]
     public bool IsValid => _width is >= Min and <= Max && _height is >= Min and <= Max;
 
@@ -29,7 +27,6 @@ public readonly struct GameSize : IEquatable<GameSize>
         _height = height;
     }
 
-    // Reads what a person would write: 1080x1920, 1080 × 1920 or 1080 1920.
     public static bool TryParse(ReadOnlySpan<char> text, out GameSize size)
     {
         size = default;

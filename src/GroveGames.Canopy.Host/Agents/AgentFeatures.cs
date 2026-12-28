@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// What an agent offers in one project. An agent that offers nothing is still one to chat with.
 public readonly struct AgentFeatures
 {
     private readonly ImmutableArray<AgentOption> _options;

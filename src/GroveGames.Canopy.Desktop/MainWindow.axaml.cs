@@ -42,7 +42,6 @@ public sealed partial class MainWindow : Window
     private bool _isWaitingToClose;
     private bool _isClosing;
 
-    // The tabs the title bar belongs to.
     private WorkspacesPane Shown => _computer is not null && _panes.TryGetValue(_computer, out var pane) ? pane : _here;
 
     internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, TimeProvider timeProvider, string? directory)
@@ -127,7 +126,6 @@ public sealed partial class MainWindow : Window
         Confirm("Quit Canopy?", _workspaces.All.Any(static workspace => workspace.State.IsWorking) ? $"An agent is still working and will stop. {details}" : details, "Quit", () => Quit(null, string.Empty));
     }
 
-    // An engine may ask something first. Its answer comes back here and quitting goes on.
     private async void Quit(LocalWorkspace? answered, string answer)
     {
         if (_isWaitingToClose)
@@ -248,7 +246,6 @@ public sealed partial class MainWindow : Window
         ShowRemote();
     }
 
-    // Covers the tabs, which keep running. The user comes back to them.
     private void ShowPage(Control page)
     {
         HidePages();
@@ -324,13 +321,11 @@ public sealed partial class MainWindow : Window
 
     }
 
-    // The tabs of the other computers are out of sight, so the picker says when one of them asks.
     private void ShowWaiting()
     {
         WaitingDot.IsVisible = (_computer is not null && _workspaces.All.Any(static tab => tab.State.NeedsAnswer)) || _computers.All.Any(computer => computer != _computer && ComputerSummary.NeedsAnswer(computer));
     }
 
-    // The tabs of another computer are there once it has sent them. Until then a page says what it waits for.
     private void ShowComputerTabs()
     {
         foreach (var (computer, pane) in _panes)
@@ -380,7 +375,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // Which tab is open is remembered for the next start.
     private void OnSelectionChanged()
     {
         _workspaces.SetSelected(_here.Selected);
@@ -405,11 +399,9 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The menu shows that it is off, and turning it on says why.
         }
     }
 
-    // Comes from any thread. Only a click allows, because Enter could be meant for the chat.
     private Task<bool> AllowDeviceAsync(string name, CancellationToken cancellationToken)
     {
         return Dispatcher.UIThread.InvokeAsync(async () =>
@@ -426,7 +418,6 @@ public sealed partial class MainWindow : Window
             AllowDetails.Text = $"It opened your link and wants to use {ThisComputer.LabelInText}. It can then do everything your agents can do here.";
             AllowPanel.IsVisible = true;
 
-            // Whoever opened the link holds the other device and may have another window in front here. No button has the focus, so typing there answers nothing.
             AllowPanel.Focus();
             WindowState = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
             Activate();
@@ -437,7 +428,6 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    // A Unity game on this Mac is shown without a copy.
     private static IGameView? OpenLocalGame(IWorkspace workspace)
     {
         return OperatingSystem.IsMacOS() && workspace is LocalWorkspace { Link: { } link } local && local.OpenLinkPlayer() is { } player ? new GameView(link, player) : null;

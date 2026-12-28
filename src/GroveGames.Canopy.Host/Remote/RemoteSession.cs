@@ -10,8 +10,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Shows the tabs of this computer on one device and does what the device asks for.
-// Nothing waits in a queue for a slow device: it gets the newest state when it is ready for more.
 public sealed class RemoteSession
 {
     private const int MaxFiles = 16;
@@ -45,7 +43,6 @@ public sealed class RemoteSession
         _frame = [];
     }
 
-    // The context is the one the workspaces belong to. Returns when the device has left.
     public static async Task RunAsync(RemoteConnection connection, LocalWorkspaces workspaces, SynchronizationContext context)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -62,7 +59,6 @@ public sealed class RemoteSession
         }
         catch (JsonException)
         {
-            // It speaks another protocol, so there is nothing to talk about.
         }
         finally
         {
@@ -132,7 +128,6 @@ public sealed class RemoteSession
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
-            // The device left. The reader notices it too.
         }
     }
 
@@ -152,7 +147,6 @@ public sealed class RemoteSession
             tab.Collect(messages);
         }
 
-        // After the tabs, because a reply can name a new one.
         messages.AddRange(_replies);
         _replies.Clear();
         return messages;
@@ -184,7 +178,6 @@ public sealed class RemoteSession
                 case RemoteMessageKind.Command:
                     var command = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteCommand);
 
-                    // The next one waits until this one has begun, so a device cannot flood the UI thread.
                     await _context.InvokeAsync(() => HandleAsync(command)).ConfigureAwait(false);
                     break;
                 default:
@@ -254,7 +247,6 @@ public sealed class RemoteSession
 
     private async Task<RemoteReply> DoAsync(RemoteCommand command)
     {
-        // A device opens only what was open here before, and not any folder it names.
         if (command.Kind is RemoteCommandKind.Open or RemoteCommandKind.OpenCopy)
         {
             if (!_workspaces.Recent.Any(project => project.Directory == command.Text))
@@ -298,7 +290,6 @@ public sealed class RemoteSession
                 workspace.Start();
                 break;
             case RemoteCommandKind.Ask:
-                // The agent reads these without asking, so a device can only name what it has sent.
                 var isOwn = command.Files.All(path => IsReceived(workspace.Project, path));
                 return CreateReply(command, isOwn && await workspace.AskAsync(command.Text, command.Files));
             case RemoteCommandKind.BeginFile:
@@ -324,7 +315,6 @@ public sealed class RemoteSession
                 workspace.Choose(option, value);
                 break;
             case RemoteCommandKind.Resize:
-                // No text means no size.
                 workspace.Resize(GameSize.TryParse(command.Text, out var size) ? size : default);
                 break;
             case RemoteCommandKind.SendNow:

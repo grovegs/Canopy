@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The wire format: 24 little-endian bytes. The Unity package and its plugin declare the same layout.
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 internal readonly struct GameMessage
 {

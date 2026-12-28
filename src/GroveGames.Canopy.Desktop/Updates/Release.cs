@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Desktop.Updates;
 
-// A published version, with its file for this computer if Canopy can install it here by itself.
 internal sealed class Release
 {
     private readonly AppVersion _version;

@@ -10,13 +10,11 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// What is open on one computer. Its name on top leads to the others.
 public sealed partial class HomePage : UserControl
 {
     private readonly GameFilter _filter;
     private RemoteComputer? _shown;
 
-    // No workspace means a project that is not open yet.
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action? ComputersRequested;
     public event Action? ConnectChosen;
@@ -31,7 +29,6 @@ public sealed partial class HomePage : UserControl
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
-    // Without a computer the page says how to connect to the first one.
     public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? shown)
     {
         TitleText.IsVisible = Intro.IsVisible = ConnectButton.IsVisible = shown is null;
@@ -60,7 +57,6 @@ public sealed partial class HomePage : UserControl
         ShowTabs();
     }
 
-    // Says what the user would want to know before opening the tab.
     private static string Describe(IWorkspace workspace)
     {
         var state = workspace.State;

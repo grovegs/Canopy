@@ -12,7 +12,6 @@ public readonly struct RecentProject
     public string Name => _name ?? string.Empty;
     public string Directory => _directory ?? string.Empty;
 
-    // Both are empty for a project without a known engine.
     public string EngineName => _engineName ?? string.Empty;
     public string EngineIcon => _engineIcon ?? string.Empty;
 

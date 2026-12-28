@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Engines;
 
-// How opening or closing went. An engine that would show a dialog returns a question instead, and the user answers it in the tab.
 public readonly struct EngineResult
 {
     private readonly EngineStatus _status;
@@ -14,7 +13,6 @@ public readonly struct EngineResult
     public string Text => _text ?? string.Empty;
     public string Details => _details ?? string.Empty;
 
-    // The first one is the recommended one.
     public ImmutableArray<EngineChoice> Choices => _choices.IsDefault ? [] : _choices;
 
     private EngineResult(EngineStatus status, string text, string details, ImmutableArray<EngineChoice> choices)

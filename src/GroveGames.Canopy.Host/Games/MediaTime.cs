@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// CMTime of Core Media.
 [StructLayout(LayoutKind.Sequential)]
 internal readonly struct MediaTime
 {

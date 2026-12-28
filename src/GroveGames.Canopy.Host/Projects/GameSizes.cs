@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Projects;
 
-// The sizes the user can choose from in every project, and the one each project has.
 public sealed class GameSizes
 {
     private const int MaxCount = 32;
@@ -26,7 +25,6 @@ public sealed class GameSizes
         _chosen = saved.Chosen.Where(static pair => pair.Value.IsValid).ToImmutableDictionary();
     }
 
-    // Returns false when the list has it already or is full.
     public bool Add(GameSize size)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(size.IsValid, false, nameof(size));
@@ -41,7 +39,6 @@ public sealed class GameSizes
         return true;
     }
 
-    // Projects that have it go back to no size of their own.
     public bool Remove(GameSize size)
     {
         if (!_all.Contains(size))
@@ -86,7 +83,6 @@ public sealed class GameSizes
         }
         catch (Exception exception) when (exception is IOException or JsonException)
         {
-            // Nothing was saved yet.
         }
 
         return new SavedGameSizes(s_first, null);

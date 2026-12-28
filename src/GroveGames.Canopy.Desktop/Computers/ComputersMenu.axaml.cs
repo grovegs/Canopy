@@ -6,10 +6,8 @@ using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.Desktop.Computers;
 
-// Chooses the computer the window shows, and leads to everything about remote access.
 public sealed partial class ComputersMenu : UserControl
 {
-    // Nothing means this computer.
     public event Action<RemoteComputer?>? ComputerChosen;
     public event Action<RemoteComputer>? RemoveChosen;
     public event Action? ConnectChosen;

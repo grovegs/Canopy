@@ -5,7 +5,6 @@ using System.Threading.Channels;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// Talks to a browser in its DevTools protocol. Every message ends with a zero byte.
 internal sealed class BrowserChannel : IDisposable
 {
     public delegate void MessageHandler(BrowserMessage message);
@@ -28,7 +27,6 @@ internal sealed class BrowserChannel : IDisposable
 
     public Task Closed => _closed.Task;
 
-    // The handler runs on the channel's own thread.
     public BrowserChannel(Stream input, Stream output, MessageHandler handler)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -53,13 +51,11 @@ internal sealed class BrowserChannel : IDisposable
         _ = WriteAsync();
     }
 
-    // The page all further commands are for.
     public void SetSession(string session)
     {
         _session = session;
     }
 
-    // Never waits, so input from the user cannot be held up by a browser that hangs.
     public void Send(string method)
     {
         Send(method, 0, static (_, _) => { });
@@ -70,7 +66,6 @@ internal sealed class BrowserChannel : IDisposable
         Enqueue(Interlocked.Increment(ref _lastId), method, state, writeParameters);
     }
 
-    // Undefined when the browser refused the command.
     public async Task<JsonElement> AskAsync<T>(string method, T state, Action<Utf8JsonWriter, T> writeParameters, CancellationToken cancellationToken)
     {
         var id = Interlocked.Increment(ref _lastId);
@@ -131,7 +126,6 @@ internal sealed class BrowserChannel : IDisposable
             }
         }
 
-        // The browser has not read anything for a long time, or is gone.
         ArrayPool<byte>.Shared.Return(message.Array!);
         Dispose();
     }
@@ -148,7 +142,6 @@ internal sealed class BrowserChannel : IDisposable
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
-            // The browser is gone, which the reading thread notices too.
         }
     }
 
@@ -183,7 +176,6 @@ internal sealed class BrowserChannel : IDisposable
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException or JsonException)
         {
-            // Nothing sensible can follow.
         }
 
         Dispose();

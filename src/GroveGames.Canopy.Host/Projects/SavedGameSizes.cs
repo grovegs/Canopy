@@ -11,7 +11,6 @@ internal sealed class SavedGameSizes
 
     public ImmutableArray<GameSize> Sizes => _sizes;
 
-    // By the key of the project.
     public ImmutableDictionary<string, GameSize> Chosen => _chosen;
 
     [JsonConstructor]

@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Something the user did on another device. What the text and the number mean depends on the kind.
 internal sealed class RemoteCommand
 {
     private readonly RemoteCommandKind _kind;
@@ -16,7 +15,6 @@ internal sealed class RemoteCommand
     public RemoteCommandKind Kind => _kind;
     public ulong Tab => _tab;
 
-    // The reply carries it too. 0 wants none.
     public int Request => _request;
     public string Text => _text;
     public int Number => _number;
