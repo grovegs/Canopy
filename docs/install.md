@@ -88,7 +88,7 @@ A computer needs Canopy, a phone or tablet needs [the phone app](#the-phone-app)
 
 A code or link works once and for 5 minutes. For the next device open the same page again, it shows a new code. Whoever connects can do everything your agents can do, so allow only your own devices. You can remove a device in the same place.
 
-On the same network the devices connect directly. From anywhere else they go through a free Cloudflare tunnel that Canopy opens by itself, so you need no account and no change in your router. Your computer has to be awake. After it restarts, connect once on the same network, so that your other devices learn the new address.
+On the same network the devices connect directly. From anywhere else they go through a free Cloudflare tunnel that Canopy opens by itself, so you need no account and no change in your router. Your computer has to be awake and Canopy open. After you close Canopy and open it again, connect once on the same network, so that your other devices learn the new address.
 
 ### The phone app
 
