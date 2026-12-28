@@ -26,7 +26,7 @@ public sealed partial class ComputerPage : UserControl
         {
             RemoteComputerStatus.Connected or RemoteComputerStatus.Connecting => "Connecting…",
             RemoteComputerStatus.Removed => "This computer was removed there. Connect again with a new link.",
-            _ => "It does not answer. Canopy keeps trying.",
+            _ => "It does not answer. It has to be awake with Canopy open, and on the same network as this device. Canopy keeps trying.",
         };
     }
 }
