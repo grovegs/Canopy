@@ -140,6 +140,16 @@ public sealed class TunnelTests : IAsyncLifetime
         }
     }
 
+    // Advances again and again, because the tunnel may start to count only after the first time.
+    private Task WaitForAsync(Func<bool> condition, TimeSpan step)
+    {
+        return WaitForAsync(() =>
+        {
+            _time.Advance(step);
+            return condition();
+        });
+    }
+
     [Fact]
     public async Task Start_Connected_HasAnAddressAndLeadsToThePort()
     {
@@ -214,14 +224,14 @@ public sealed class TunnelTests : IAsyncLifetime
         var process = ReadProcess();
 
         _handler.Set("some-words-here.trycloudflare.com", isConnected: false, isOnline: false);
-        _time.Advance(TimeSpan.FromHours(1));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        var watch = Stopwatch.StartNew();
+        await WaitForAsync(() => watch.ElapsedMilliseconds > 100, TimeSpan.FromHours(1));
         Assert.Equal(process, ReadProcess());
         Assert.NotNull(tunnel.Address);
 
         _handler.Set("some-words-here.trycloudflare.com", isConnected: false, isOnline: true);
-        await WaitForAsync(() => _downloads == 2);
-        Assert.False(IsRunning(process));
+        await WaitForAsync(() => _downloads == 2, TimeSpan.FromHours(1));
+        await WaitForAsync(() => !IsRunning(process));
     }
 
     [Fact]
@@ -232,10 +242,8 @@ public sealed class TunnelTests : IAsyncLifetime
         var hasFailed = false;
         tunnel.Changed += () => hasFailed |= tunnel.Status == TunnelStatus.Failed;
         tunnel.Start(47810);
-        await WaitForAsync(() => _downloads == 1);
 
-        _time.Advance(TimeSpan.FromMinutes(1));
-        await WaitForAsync(() => hasFailed);
+        await WaitForAsync(() => hasFailed, TimeSpan.FromMinutes(1));
         _handler.Set("some-words-here.trycloudflare.com", isConnected: true, isOnline: true);
 
         await WaitForAsync(() => tunnel.Status == TunnelStatus.Ready);
