@@ -606,6 +606,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Windows and Linux are built for pull requests and releases, not again on `main`.
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
 - A release has `SHA256SUMS.txt` next to the installers.
+- The Unity package gets a tag of its own, `upm/v1.2.3`, which holds only the package (`tag-package.sh`). Unity shows the version in `package.json`, so the script writes it there. Our packages commit it to `main` instead, but that would need a way around the checks that `main` requires.
 
 ### Updates
 
