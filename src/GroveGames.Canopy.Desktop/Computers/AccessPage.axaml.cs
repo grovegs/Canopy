@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.Host.Remote;
@@ -106,12 +107,14 @@ public sealed partial class AccessPage : UserControl
     private void AddDevice(RemotePeer device)
     {
         var name = new TextBlock { Text = device.Name, TextTrimming = TextTrimming.CharacterEllipsis };
-        var seen = new TextBlock { Text = _access.IsConnected(device.Fingerprint) ? "Connected now" : $"Last connected {device.SeenAt.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)}", FontSize = 11 };
+        var seen = new TextBlock { Text = _access.IsConnected(device.Fingerprint) ? "Connected now" : $"Last connected {device.SeenAt.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)}" };
         seen.Classes.Add("secondary");
-        var remove = new Button { Content = "Remove" };
+        var remove = new Button { Content = "Remove", VerticalAlignment = VerticalAlignment.Center };
         remove.Click += async (_, _) => await _access.RemoveDeviceAsync(device.Fingerprint);
         Grid.SetColumn(remove, 1);
-        DeviceList.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Children = { name, seen } }, remove } });
+        var row = new Border { Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 4, Children = { name, seen } }, remove } } };
+        row.Classes.Add("line");
+        DeviceList.Children.Add(row);
     }
 
     private async void OnSwitched(object? sender, RoutedEventArgs e)

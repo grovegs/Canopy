@@ -22,6 +22,10 @@ internal sealed partial class GeneralPage : UserControl
         VersionText.Text = $"{ProductName.Value} · {AppVersion.Describe()}";
         CheckButton.Click += (_, _) => Check();
         UpdateButton.Click += (_, _) => UpdateChosen?.Invoke();
+        PrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
+        HelpButton.Click += (_, _) => OpenPage(ProjectPages.Help);
+        SourceButton.Click += (_, _) => OpenPage(ProjectPages.Repository);
+        LicensesButton.Click += (_, _) => OpenPage(ProjectPages.Licenses);
         Open();
     }
 
@@ -71,5 +75,13 @@ internal sealed partial class GeneralPage : UserControl
             _ => StatusText.Text,
         };
         Refresh();
+    }
+
+    private async void OpenPage(Uri page)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            await top.Launcher.LaunchUriAsync(page);
+        }
     }
 }

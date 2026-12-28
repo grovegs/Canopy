@@ -394,6 +394,7 @@ public sealed class MainWindowTests
 
             ChooseInMenu(window, "Settings…");
             Assert.True(IsShown(window, "Updates"));
+            Assert.True(IsShown(window, "Privacy policy"));
             Assert.False(IsShown(window, "Your devices"));
             Click(window, "Other devices");
             Assert.False(IsShown(window, "Updates"));
@@ -416,7 +417,7 @@ public sealed class MainWindowTests
             window.CheckForUpdates();
             await WaitForAsync(() => IsShown(window, "0.5.0 is available."));
 
-            window.GetLogicalDescendants().OfType<GeneralPage>().Single().GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown()).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.GetLogicalDescendants().OfType<GeneralPage>().Single().GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown() && Equals(button.Content, "Update")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.True(IsShown(window, "Update to"));
             await CloseAsync(window);
         });
