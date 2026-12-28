@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.Desktop.Settings.SettingsPage">
+  <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,*">
+    <Border Grid.ColumnSpan="2" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="16,8">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Settings" FontWeight="Medium" VerticalAlignment="Center" />
+        <Button x:Name="CloseButton" Grid.Column="1" Classes="quiet" Content="✕" AutomationProperties.Name="Close settings" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0" Padding="8">
+      <StackPanel Spacing="2">
+        <Button x:Name="GeneralButton" Classes="menu" Content="General" HorizontalAlignment="Stretch" />
+        <Button x:Name="DevicesButton" Classes="menu" Content="Other devices" HorizontalAlignment="Stretch" />
+      </StackPanel>
+    </Border>
+    <Panel x:Name="Sections" Grid.Row="1" Grid.Column="1" />
+  </Grid>
+</UserControl>

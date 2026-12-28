@@ -4,6 +4,7 @@ internal static class UnityIcon
 {
     private const string GuidMark = "guid: ";
     private const int GuidLength = 32;
+    private const string SettingsPath = "ProjectSettings/ProjectSettings.asset";
 
     private static readonly EnumerationOptions s_options = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
 
@@ -11,13 +12,31 @@ internal static class UnityIcon
     {
         try
         {
-            var guids = ReadGuids(File.ReadLines(Path.Combine(directory, "ProjectSettings", "ProjectSettings.asset")));
+            var guids = ReadGuids(File.ReadLines(Path.Combine(directory, SettingsPath)));
             return guids.Count == 0 ? null : FindFile(Path.Combine(directory, "Assets"), guids);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    public static string? FindAround(string directory)
+    {
+        for (var folder = Path.GetFullPath(directory); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            if (File.Exists(Path.Combine(folder, SettingsPath)))
+            {
+                return Find(folder);
+            }
+
+            if (Path.Exists(Path.Combine(folder, ".git")))
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     internal static List<string> ReadGuids(IEnumerable<string> settings)

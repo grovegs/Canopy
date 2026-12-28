@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GroveGames.Canopy.Desktop.AboutWindow"
+        Icon="avares://Canopy/Linux/canopy.png"
+        Width="320"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource SurfaceBrush}">
+  <StackPanel Margin="64,32" Spacing="8">
+    <Image Source="avares://Canopy/Linux/canopy.png" Width="64" Height="64" Margin="0,0,0,8" />
+    <TextBlock x:Name="NameText" FontSize="24" FontWeight="Medium" TextAlignment="Center" />
+    <SelectableTextBlock x:Name="VersionText" TextAlignment="Center" />
+    <TextBlock Classes="secondary" Text="Made by Grove Games" TextAlignment="Center" />
+    <StackPanel Spacing="8" Margin="0,16,0,0">
+      <Button x:Name="HelpButton" Content="Help" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+      <Button x:Name="SupportButton" Content="Get support" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+      <Button x:Name="LicensesButton" Content="Licenses" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+    </StackPanel>
+  </StackPanel>
+</Window>

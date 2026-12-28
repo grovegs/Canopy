@@ -127,6 +127,27 @@ public sealed class UpdaterTests
         });
     }
 
+    [Theory]
+    [InlineData("<html>", nameof(UpdateCheck.NoAnswer))]
+    [InlineData("[]", nameof(UpdateCheck.NothingNewer))]
+    public async Task CheckNowAsync_NothingFound_TellsAnAnswerFromNone(string answer, string expected)
+    {
+        await RunAsync(answer, "0.4.0", new TestInstaller(), async updater =>
+        {
+            Assert.Equal(expected, (await updater.CheckNowAsync()).ToString());
+        });
+    }
+
+    [Fact]
+    public async Task CheckNowAsync_NewerRelease_IsFound()
+    {
+        await RunAsync($"[{Describe("0.5.0", "00")}]", "0.4.0", new TestInstaller(), async updater =>
+        {
+            Assert.Equal(UpdateCheck.Found, await updater.CheckNowAsync());
+            Assert.Equal(UpdateStatus.Available, updater.Status);
+        });
+    }
+
     [Fact]
     public async Task DownloadAsync_PublishedFile_IsPreparedAndThenInstalled()
     {

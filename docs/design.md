@@ -90,7 +90,7 @@ Rubik is a sturdy font, so titles are Medium and only the largest ones SemiBold.
 
 "+" opens one of the recent projects of that computer, because its folders cannot be browsed from here, and closing a tab closes the engine there. The user's own tabs keep running and are back when they pick "This Mac". Tabs of two computers are never mixed in one row, because the same game on both would look the same. The picture comes only for the tab being looked at. Several devices can be connected at once and see the same conversation, and the first answer to a question closes it on all of them. With "Automatic" the game has the size of the window that opened or used it last.
 
-The picker is also where all of remote access is set up, so there is no settings page:
+The picker is also where all of remote access is set up, next to the tabs of the computers it is about:
 
 ```
 ✓ This Mac
@@ -98,11 +98,20 @@ The picker is also where all of remote access is set up, so there is no settings
   Work PC           offline
   ─────────
   + Connect to another computer…
-  Allow access to this Mac…            off
+  Use this Mac from another device…
+  ─────────
+  Settings…
+  About Canopy                 Version 1.2.3
 ```
 
 - **Connect to another computer** takes a link. The computer then stays in the list, and there can be any number of them. One that is not reachable shows as offline. "✕" removes it.
-- **Allow access to this Mac** is the other direction, and is off at first. Turning it on offers a link to copy for computers, and a QR code for phones and tablets. Both work once and for 5 minutes. A new device connects only after the user allows it by name on this computer. The question brings the window to the front, and the other device says that it waits for the answer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
+- **Use this Mac from another device** is the other direction, and is off at first. Turning it on shows a QR code for phones and tablets, and offers a link to copy for computers. While it is on, the page opens with a new code, so the next device is as easy to add as the first. The row says what it opens and not "on" or "off", because it then looks like a switch that a click turns off. A code or link works once and for 5 minutes, and a new one replaces it. A new device connects only after the user allows it by name on this computer. The question brings the window to the front, and the other device says that it waits for the answer. The same page lists the devices, each with "Remove", which also ends its connection. While access is on, the picker has a green ring.
+
+**Settings** has the sections General, with the version and the updates, and Other devices, which "Use this Mac from another device" opens too. It holds only what is about Canopy itself. What belongs to a chat or a project stays with it. ⌘, or Ctrl+, opens it, Escape closes it.
+
+**About Canopy** is a small window of its own, with the version, who made Canopy, help, support and the licenses.
+
+On macOS the application menu has About, Settings and "Check for Updates…" as well. Without a menu of Canopy, Avalonia puts a window about itself there.
 
 The tabs of the other computers are out of sight, so an orange dot at the picker says when one of them needs an answer.
 
@@ -202,7 +211,7 @@ Everything else, tabs, worktrees, history and the game view, knows no engine by 
 
 A question can follow another one. While one waits, the tab has the orange dot. An engine asks before anything that changes or discards the user's files. No choice leaves an engine running when it should close: Canopy opened it, so Canopy closes it.
 
-**Icons.** `FindGameIcon` returns the image the user chose for the game. For Unity that is the default icon in `ProjectSettings.asset`, else one of a platform, found by its GUID among the PNG and JPEG files in `Assets`.
+**Icons.** `FindGameIcon` returns the image the user chose for the game. For Unity that is the default icon in `ProjectSettings.asset`, else one of a platform, found by its GUID among the PNG and JPEG files in `Assets`. An HTML game uses an icon file next to its page, else the icon of the Unity project it is in, because such a game often is a folder in `StreamingAssets`.
 
 **Instructions.** The agent gets them with `--append-system-prompt` for each session, from `Engines/Unity/instructions.md`. Nothing is copied into the project.
 
@@ -627,7 +636,7 @@ The tests of parsers use what the real tools wrote, shortened and with paths rep
 
 ### Updates
 
-- The desktop app reads the releases on GitHub when it starts and once a day (`Updates/`). Canopy sees normal releases, Canopy Dev those that end in `-dev`. What somebody built has version 0.0.0 and never looks.
+- The desktop app reads the releases on GitHub when it starts and once a day (`Updates/`). Canopy sees normal releases, Canopy Dev those that end in `-dev`. What somebody built has version 0.0.0 and never looks. "Check for updates" in the settings looks at once, and tells "nothing newer" from "GitHub did not answer".
 - It downloads and installs only after a click, and closes in the normal way first, so engines are closed and questions are asked. The tabs come back by themselves.
 - The file must have the SHA-256 that GitHub shows for it. On macOS the new app must also meet the designated requirement of the running one, which is the same id and the same Developer ID. So on a Mac, control over the repository alone is not enough to replace Canopy.
 - **macOS:** everything that can fail happens before Canopy closes. The new app waits next to the old one, on the same disk, and takes its place in one step. The old one is removed at the next start. Tried with the published 0.4.0 and 0.4.1.

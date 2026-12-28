@@ -1,7 +1,10 @@
 ﻿using System.Collections.Immutable;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using GroveGames.Canopy.Desktop.Settings;
 using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Agents.Acp;
@@ -22,6 +25,11 @@ public sealed class CanopyApplication : Application
     {
         AvaloniaXamlLoader.Load(this);
         Name = ProductName.Value;
+        var about = CreateMenuItem($"About {ProductName.Value}", static window => window.ShowAbout());
+        var settings = CreateMenuItem("Settings…", static window => window.ShowSettings(SettingsSection.General));
+        settings.Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Meta);
+        var updates = CreateMenuItem("Check for Updates…", static window => window.CheckForUpdates());
+        NativeMenu.SetMenu(this, new NativeMenu { Items = { about, new NativeMenuItemSeparator(), settings, updates } });
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -37,6 +45,19 @@ public sealed class CanopyApplication : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private NativeMenuItem CreateMenuItem(string label, Action<MainWindow> action)
+    {
+        var item = new NativeMenuItem(label);
+        item.Click += (_, _) =>
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow window })
+            {
+                action(window);
+            }
+        };
+        return item;
     }
 
     private static ImmutableArray<IAgent> CreateAgents()

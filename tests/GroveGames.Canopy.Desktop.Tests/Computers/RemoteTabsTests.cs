@@ -310,7 +310,7 @@ public sealed class RemoteTabsTests
 
     private static async Task PairAsync(Window mac, Window notebook)
     {
-        ChooseInMenu(mac, $"Allow access to {ThisComputer.LabelInText}…");
+        ChooseInMenu(mac, $"Use {ThisComputer.LabelInText} from another device…");
         mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
         await WaitForAsync(() => IsShown(mac, "It works once"));
         Click(mac, "Copy link for a computer");
@@ -349,6 +349,7 @@ public sealed class RemoteTabsTests
     {
         ClickItem(window, "▾");
         ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
+        window.UpdateLayout();
     }
 
     private static void ClickItem(ILogical parent, string label)
@@ -646,7 +647,7 @@ public sealed class RemoteTabsTests
             await WaitForAsync(() => FindButton(notebook, "Send") is not null);
             Send(notebook, "first");
             await WaitForAsync(() => IsShown(notebook, "first"));
-            ChooseInMenu(mac, $"Allow access to {ThisComputer.LabelInText}…");
+            ChooseInMenu(mac, $"Use {ThisComputer.LabelInText} from another device…");
             var access = mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single();
 
             access.IsChecked = false;

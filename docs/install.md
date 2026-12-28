@@ -82,11 +82,11 @@ Install Godot 4.6 or later in the Applications folder, the .NET edition for a C#
 
 A computer needs Canopy, a phone or tablet needs [the phone app](#the-phone-app).
 
-1. Click **This Mac ▾** at the top left (**This computer** on Windows and Linux), choose **Allow access to this Mac…** and turn it on.
-2. Choose **Show code for a phone** and scan it with the camera of the phone. For a computer choose **Copy link for a computer**, and paste it there under **Connect to another computer…**.
+1. Click **This Mac ▾** at the top left (**This computer** on Windows and Linux), choose **Use this Mac from another device…** and turn it on. A QR code appears.
+2. Scan it with the camera of the phone or tablet. For a computer choose **Copy link for a computer**, and paste it there under **Connect to another computer…**.
 3. Your computer asks whether to allow the device. Choose **Allow**.
 
-A link works once and for 5 minutes. Whoever connects can do everything your agents can do, so allow only your own devices. You can remove a device in the same place.
+A code or link works once and for 5 minutes. For the next device open the same page again, it shows a new code. Whoever connects can do everything your agents can do, so allow only your own devices. You can remove a device in the same place.
 
 On the same network the devices connect directly. From anywhere else they go through a free Cloudflare tunnel that Canopy opens by itself, so you need no account and no change in your router. Your computer has to be awake. After it restarts, connect once on the same network, so that your other devices learn the new address.
 

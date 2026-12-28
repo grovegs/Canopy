@@ -10,6 +10,7 @@ using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Games;
+using GroveGames.Canopy.Desktop.Settings;
 using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
@@ -24,6 +25,8 @@ namespace GroveGames.Canopy.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    private static readonly KeyModifiers s_commandKey = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
     private readonly LocalWorkspaces _workspaces;
     private readonly PaneLayout _layout;
     private readonly WorkspacesPane _here;
@@ -32,13 +35,14 @@ public sealed partial class MainWindow : Window
     private readonly RemoteComputers _computers;
     private readonly Updater _updater;
     private readonly ComputersMenu _menu;
-    private readonly AccessPage _accessPage;
+    private readonly SettingsPage _settingsPage;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private RemoteComputer? _computer;
     private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
     private Action? _confirmed;
+    private AboutWindow? _about;
     private bool _isWaitingToClose;
     private bool _isClosing;
 
@@ -61,11 +65,11 @@ public sealed partial class MainWindow : Window
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
         _updater = updater;
         _menu = new ComputersMenu();
-        _accessPage = new AccessPage(_access) { IsVisible = false };
+        _settingsPage = new SettingsPage(_access, _updater) { IsVisible = false };
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
         InitializeComponent();
-        Pages.Children.AddRange([_here, _accessPage, _connectPage, _computerPage]);
+        Pages.Children.AddRange([_here, _settingsPage, _connectPage, _computerPage]);
         MenuHost.Child = _menu;
         _workspaces.QuitAnswered += Quit;
         _here.ConfirmRequested += Confirm;
@@ -78,10 +82,13 @@ public sealed partial class MainWindow : Window
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         _menu.ComputerChosen += ShowComputer;
-        _menu.AccessChosen += () => ShowPage(_accessPage);
+        _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
+        _menu.SettingsChosen += () => ShowSettings(SettingsSection.General);
+        _menu.AboutChosen += ShowAbout;
         _menu.ConnectChosen += () => ShowPage(_connectPage);
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
-        _accessPage.Closed += LeavePage;
+        _settingsPage.Closed += LeavePage;
+        _settingsPage.UpdateChosen += OfferUpdate;
         _connectPage.Closed += LeavePage;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += RemoveComputer;
@@ -98,6 +105,33 @@ public sealed partial class MainWindow : Window
         _ = RestoreAccessAsync();
         ShowRemote();
         ShowUpdate();
+    }
+
+    internal void ShowAbout()
+    {
+        ShowMenu(false);
+
+        if (_about is { } about)
+        {
+            about.Activate();
+            return;
+        }
+
+        _about = new AboutWindow();
+        _about.Closed += (_, _) => _about = null;
+        _about.Show(this);
+    }
+
+    internal void ShowSettings(SettingsSection section)
+    {
+        ShowPage(_settingsPage);
+        _settingsPage.Open(section);
+    }
+
+    internal void CheckForUpdates()
+    {
+        ShowPage(_settingsPage);
+        _settingsPage.CheckForUpdates();
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
@@ -184,6 +218,7 @@ public sealed partial class MainWindow : Window
             UpdateStatus.Failed => "Update failed",
             _ => "Update",
         };
+        _settingsPage.Refresh();
     }
 
     private void OfferUpdate()
@@ -228,7 +263,7 @@ public sealed partial class MainWindow : Window
 
         if (isShown)
         {
-            _menu.Show(_computers.All, _computer, _access.IsOn);
+            _menu.Show(_computers.All, _computer);
         }
     }
 
@@ -253,11 +288,7 @@ public sealed partial class MainWindow : Window
         _page = page;
         page.IsVisible = true;
 
-        if (page == _accessPage)
-        {
-            _accessPage.Open();
-        }
-        else
+        if (page == _connectPage)
         {
             _connectPage.Open();
         }
@@ -314,11 +345,10 @@ public sealed partial class MainWindow : Window
             ShowMenu(true);
         }
 
-        if (_page == _accessPage)
+        if (_page == _settingsPage)
         {
-            _accessPage.Refresh();
+            _settingsPage.Refresh();
         }
-
     }
 
     private void ShowWaiting()
@@ -450,7 +480,21 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+        if (e.Key == Key.Escape && _page == _settingsPage && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
+        {
+            LeavePage();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.OemComma && e.KeyModifiers == s_commandKey)
+        {
+            ShowSettings(SettingsSection.General);
+            e.Handled = true;
+            return;
+        }
+
+        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }
