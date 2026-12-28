@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text.Json;
+using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Agents.Claude;
 
@@ -41,6 +42,16 @@ internal static class ClaudeSessions
         }
 
         return found.ToImmutable();
+    }
+
+    public static string GetVersion(string directory, string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentException.ThrowIfNullOrEmpty(sessionId);
+
+        return Directory.Exists(directory) && Path.GetFileName(sessionId) == sessionId
+            ? FileVersions.Read([.. Directory.EnumerateDirectories(directory).Select(project => Path.Combine(project, sessionId + ".jsonl"))])
+            : string.Empty;
     }
 
     private static bool IsRunning(int processId, DateTimeOffset startedAt)

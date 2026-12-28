@@ -92,6 +92,11 @@ public sealed class MainWindowTests
             return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
+        public string GetChatVersion(string sessionId)
+        {
+            return string.Empty;
+        }
+
         public Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
         {
             return Task.FromResult<string?>(null);

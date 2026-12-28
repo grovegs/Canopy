@@ -49,30 +49,83 @@ public sealed class HoldingProgramTests
         Assert.Equal("Canopy", HoldingProgram.Read(Processes, 401, 7, "Codex")?.Name);
     }
 
+    [Theory]
+    [InlineData("codex,ChatGPT,explorer", 2, "ChatGPT", true)]
+    [InlineData("codex,Code,Code,explorer", 3, "Code", true)]
+    [InlineData("codex,node,pwsh,WindowsTerminal,explorer", 1, "Codex in a terminal", false)]
+    [InlineData("codex,explorer", 1, "Codex in the background", false)]
+    public void Choose_WindowsProcesses_NamesWhatTheUserKnows(string names, int programId, string name, bool isApp)
+    {
+        var parts = names.Split(',');
+        string?[] windows = ["ChatGPT", "Code", "WindowsTerminal", "explorer"];
+
+        var holder = HoldingProgram.Choose([.. parts.Select(static (part, i) => (i + 1, part))], 0, "Codex", id => windows.Contains(parts[id - 1]) ? parts[id - 1] : null);
+
+        Assert.NotNull(holder);
+        Assert.Equal((1, programId, name, isApp), (holder.ProcessId, holder.ProgramId, holder.Name, holder.IsApp));
+    }
+
+    private static async Task<Process> HoldAsync(string path)
+    {
+        var startInfo = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo("powershell.exe", ["-NoProfile", "-Command", $"$f = [IO.File]::Open('{path}', 'Open', 'ReadWrite', 'ReadWrite, Delete'); 'open'; [Console]::In.ReadLine()"])
+            : new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'; echo open; read -r line"]);
+        startInfo.RedirectStandardInput = true;
+        startInfo.RedirectStandardOutput = true;
+        var process = Process.Start(startInfo)!;
+        Assert.Equal("open", await process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken));
+        return process;
+    }
+
     [Fact]
     public async Task FindByFileAsync_FileNobodyHolds_IsNull()
     {
         var path = Path.GetTempFileName();
 
-        var holder = await HoldingProgram.FindByFileAsync(path, "Codex", TestContext.Current.CancellationToken);
+        var holder = await HoldingProgram.FindByFileAsync(path, 0, "Codex", TestContext.Current.CancellationToken);
 
         File.Delete(path);
         Assert.Null(holder);
     }
 
     [Fact]
-    public async Task FindByFileAsync_FileOfItsOwnChild_IsNull()
+    public async Task FindByFileAsync_HeldFile_FindsTheProcessUnlessItIsItsOwn()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no lsof.");
         var path = Path.GetTempFileName();
-        using var process = Process.Start(new ProcessStartInfo("/bin/sh", ["-c", $"exec 3< '{path}'; echo open; read -r line"]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
-        await process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken);
+        using var process = await HoldAsync(path);
 
-        var holder = await HoldingProgram.FindByFileAsync(path, "Codex", TestContext.Current.CancellationToken);
+        var holder = await HoldingProgram.FindByFileAsync(path, 0, "Codex", TestContext.Current.CancellationToken);
+        var own = await HoldingProgram.FindByFileAsync(path, Environment.ProcessId, "Codex", TestContext.Current.CancellationToken);
 
-        process.StandardInput.Close();
+        process.Kill();
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         File.Delete(path);
-        Assert.Null(holder);
+        Assert.Equal(process.Id, holder?.ProcessId);
+        Assert.Null(own);
+    }
+
+    [Fact]
+    public async Task CloseAsync_ProcessWithoutAWindow_EndsIt()
+    {
+        var path = Path.GetTempFileName();
+        using var process = await HoldAsync(path);
+
+        var isClosed = await new HoldingProgram(process.Id, process.Id, "Codex in the background", false).CloseAsync(TimeProvider.System, TestContext.Current.CancellationToken);
+
+        Assert.True(isClosed);
+        Assert.True(process.HasExited);
+        File.Delete(path);
+    }
+
+    [Fact]
+    public async Task CloseAsync_WindowsApp_ClosesItsWindow()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows needs it.");
+        using var process = Process.Start("charmap.exe");
+        process.WaitForInputIdle();
+
+        var program = new HoldingProgram(process.Id, process.Id, "Character Map", true);
+
+        Assert.True(await program.CloseAsync(TimeProvider.System, TestContext.Current.CancellationToken));
     }
 }

@@ -99,6 +99,11 @@ public sealed class AcpAgent : IAgent
         return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory)), _info, options));
     }
 
+    public string GetChatVersion(string sessionId)
+    {
+        return GetChatPath(sessionId) is { } path ? FileVersions.Read(path, path + "-wal") : string.Empty;
+    }
+
     public async Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
     {
         return (await FindProgramAsync(sessionId, cancellationToken).ConfigureAwait(false))?.Name;
@@ -114,11 +119,14 @@ public sealed class AcpAgent : IAgent
 
     private Task<HoldingProgram?> FindProgramAsync(string sessionId, CancellationToken cancellationToken)
     {
+        return GetChatPath(sessionId) is { } path ? HoldingProgram.FindByFileAsync(path, Environment.ProcessId, _info.Name, cancellationToken) : Task.FromResult<HoldingProgram?>(null);
+    }
+
+    private string? GetChatPath(string sessionId)
+    {
         ArgumentException.ThrowIfNullOrEmpty(sessionId);
 
-        return _info.ChatDirectory.Length > 0 && Path.GetFileName(sessionId) == sessionId
-            ? HoldingProgram.FindByFileAsync(Path.Combine(_info.ChatDirectory, sessionId + _info.ChatExtension), _info.Name, cancellationToken)
-            : Task.FromResult<HoldingProgram?>(null);
+        return _info.ChatDirectory.Length > 0 && Path.GetFileName(sessionId) == sessionId ? Path.Combine(_info.ChatDirectory, sessionId + _info.ChatExtension) : null;
     }
 
     private static string GetKey(string directory, string model)

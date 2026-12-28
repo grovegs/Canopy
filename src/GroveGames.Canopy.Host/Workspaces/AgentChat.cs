@@ -29,6 +29,7 @@ internal sealed class AgentChat : IAsyncDisposable
     private AgentFeatures _features;
     private Task _featuresTask;
     private string? _acceptedHolder;
+    private string _chatVersion;
     private string _lastPrompt;
     private ImmutableArray<string> _lastFiles;
     private string _activity;
@@ -87,6 +88,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _messages = [];
         _reply = new StringBuilder();
         _disposeSource = new CancellationTokenSource();
+        _chatVersion = string.Empty;
         _lastPrompt = string.Empty;
         _lastFiles = [];
         _settings = [];
@@ -536,6 +538,11 @@ internal sealed class AgentChat : IAsyncDisposable
                 return;
             }
 
+            if (_session is not null && !_agent.LocksChats && _log.SessionId is { } ownId && _agent.GetChatVersion(ownId) != _chatVersion)
+            {
+                await CloseSessionAsync();
+            }
+
             if (_session is not null && (settings.Length != _sessionSettings.Length || settings.Except(_sessionSettings).Any()))
             {
                 await CloseSessionAsync();
@@ -623,6 +630,7 @@ internal sealed class AgentChat : IAsyncDisposable
                 Changed?.Invoke();
                 break;
             case AgentEventKind.TurnCompleted:
+                _chatVersion = _log.SessionId is { } sessionId ? _agent!.GetChatVersion(sessionId) : string.Empty;
                 EndTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
                 _ = SendWaitingAsync(Task.CompletedTask);
                 break;
@@ -710,7 +718,7 @@ internal sealed class AgentChat : IAsyncDisposable
 
         if (isStillOpen)
         {
-            ShowNotice($"{holder} is still open", "It did not close. It may be asking you something in its own window.", close, again, later);
+            ShowNotice($"{holder} is still open", "It did not close. It may be asking you something in its own window, or still be running in the background. Quit it there, then go on here.", close, again, later);
             return;
         }
 
