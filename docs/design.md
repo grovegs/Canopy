@@ -74,7 +74,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 
 **Look.** Canopy looks like the other Grove Games tools: Rubik, the Grove green `#00873C` for the main action and for what is selected, and the dark colours of the Grove website. It is always dark, so the game stands out. The colours are in `CanopyApplication.axaml` and nowhere else, except the shade behind a dialog. Rubik is in the app, under the SIL Open Font License next to it.
 
-**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges.
+**Logo.** Someone looks up from under the leaves: the agent, at the game it works on. It is a product of its own, so it does not follow the Grove logo. `logo/canopy.svg` is the source and `logo/generate.sh` makes the icons of all apps from it. Only the Android icon is a vector of its own, because its mask can be round and shows more at the edges. Its DEV badge sits closer to the middle for the same reason.
 
 Rubik is a sturdy font, so titles are Medium and only the largest ones SemiBold. macOS draws light text on a dark background 19 to 24% heavier than the font is (measured on macOS 15.4 with Avalonia 12.2.2). Canopy turns that off for itself with `AppleFontSmoothing`, unless the user has set it. The text options of Avalonia do not help at the sizes of the interface.
 
@@ -596,7 +596,8 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Development and Production work as in our games and packages. Both build, sign and tag the same way, so what was tested is what gets released. Only Production becomes the latest release.
 - A `-dev` version is an app of its own, as in our games: **Canopy Dev**, `com.grovegames.canopy.dev`, with a DEV badge on the icon (`logo/dev.svg`). It installs next to Canopy. Only the version decides this (`IsDevelopmentVersion`), so there is no setting to forget. Both use `~/.canopy`, because the Unity package looks for the desktop there, so a project is open in only one of them at a time.
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
-- A Development release also builds Canopy Dev for iPhone and iPad and sends it to the testers in Firebase App Distribution, as our games do. It runs only on devices in the provisioning profile. A problem there does not hold up the installers.
+- A Development release also builds Canopy Dev for iOS and for Android and sends both to the testers in Firebase App Distribution, as our games do. On iPhone and iPad it runs only on devices in the provisioning profile. A problem there does not hold up the installers.
+- The number of the release run is the build number of the mobile apps. Android installs an update only over a lower one.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
 - The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
@@ -620,13 +621,13 @@ Canopy is an application, so it has its own workflows and takes only the format 
 
 Grove Games publishes one official Canopy, and the mobile app connects to the user's own computer. Nobody has to publish a version of their own, and there is no server that costs money or holds data. Whoever does publish one uses another name, logo and account.
 
-| System  | Where                                                      | Signed                                                                                                             |
-| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| macOS   | `.dmg` on GitHub                                           | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
-| Windows | Microsoft Store, and setup on GitHub                       | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
-| Linux   | `.deb` and `.tar.gz` on GitHub                             | Not needed. Checksums tell whether the download is intact                                                          |
-| iOS     | Firebase for Canopy Dev, then TestFlight and the App Store | By Apple                                                                                                           |
-| Android | Google Play, and an APK on GitHub                          | With our own key                                                                                                   |
+| System  | Where                                                          | Signed                                                                                                             |
+| ------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `.dmg` on GitHub                                               | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
+| Windows | Microsoft Store, and setup on GitHub                           | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
+| Linux   | `.deb` and `.tar.gz` on GitHub                                 | Not needed. Checksums tell whether the download is intact                                                          |
+| iOS     | Firebase for Canopy Dev, then TestFlight and the App Store     | By Apple                                                                                                           |
+| Android | Firebase for Canopy Dev, then Google Play and an APK on GitHub | With our own key                                                                                                   |
 
 - The apps are `com.grovegames.canopy` on every system, and `com.grovegames.canopy.dev` for development versions, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
