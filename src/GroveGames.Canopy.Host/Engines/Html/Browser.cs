@@ -88,6 +88,9 @@ internal sealed class Browser : IAsyncDisposable
 
             // Its own profile holds no passwords, so it never asks for the user's keychain.
             "--use-mock-keychain",
+
+            // On macOS it links to its own app at the start, and the system reports that as Canopy modifying apps.
+            "--disable-features=MacAppCodeSignClone",
             "--no-startup-window",
         ];
         var input = commands.GetClientHandleAsString();
