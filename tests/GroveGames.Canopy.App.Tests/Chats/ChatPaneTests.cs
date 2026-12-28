@@ -69,22 +69,24 @@ public sealed class ChatPaneTests
         private readonly List<string?> _resumed;
         private readonly List<string> _settings;
         private readonly string _name;
-        private readonly bool _isInstalled;
+        private readonly AgentInstallResult _installResult;
+        private bool _isInstalled;
         private AgentStatus _status;
 
         public string Id => _name.ToLowerInvariant();
         public string Name => _name;
         public string Icon => "M1,8 H15";
-        public string InstallHint => "install test";
+        public string InstallCommand => "install test";
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
         public TestSession Session => _session;
         public List<string?> Resumed => _resumed;
         public List<string> Settings => _settings;
 
-        public TestAgent(AgentStatus status, string name = "Test", bool isInstalled = true)
+        public TestAgent(AgentStatus status, string name = "Test", bool isInstalled = true, AgentInstallResult installResult = AgentInstallResult.Installed)
         {
             _name = name;
             _isInstalled = isInstalled;
+            _installResult = installResult;
             _session = new TestSession();
             _resumed = [];
             _settings = [];
@@ -94,6 +96,13 @@ public sealed class ChatPaneTests
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(_isInstalled);
+        }
+
+        public Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken)
+        {
+            _isInstalled = _installResult == AgentInstallResult.Installed;
+            _status = AgentStatus.Ready;
+            return Task.FromResult(_installResult);
         }
 
         public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
@@ -232,6 +241,60 @@ public sealed class ChatPaneTests
         {
             Assert.Contains(VisibleText(window), t => t.Contains("install test"));
             return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Install_Succeeds_OpensTheChat()
+    {
+        return RunAsync(AgentStatus.NotInstalled, async (window, _) =>
+        {
+            Click(window, "Install Test");
+
+            await WaitForAsync(() => VisibleText(window).Contains("game"));
+        });
+    }
+
+    [Theory]
+    [InlineData(AgentInstallResult.Failed, "internet")]
+    [InlineData(AgentInstallResult.NeedsNode, "nodejs.org")]
+    public Task Install_Fails_SaysWhatHelpsAndOffersItAgain(AgentInstallResult result, string help)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await RunAsync([new TestAgent(AgentStatus.NotInstalled, "One", isInstalled: false, installResult: result), new TestAgent(AgentStatus.NotInstalled, "Two", isInstalled: false)], data, async window =>
+            {
+                ClickIcon(window, "One");
+                Click(window, "Install One");
+                await WaitForAsync(() => VisibleText(window).Contains("One could not be installed"));
+
+                Assert.Contains(VisibleText(window), text => text.Contains(help) && text.Contains("install test"));
+                Click(window, "Install One");
+            });
+
+            Directory.Delete(data, recursive: true);
+        });
+    }
+
+    [Fact]
+    public Task Start_SeveralAgents_ListsThemByNameAndAllAlike()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await RunAsync([new TestAgent(AgentStatus.Ready, "Two"), new TestAgent(AgentStatus.Ready, "One")], data, window =>
+            {
+                var choices = window.GetLogicalDescendants().OfType<Button>().Where(static button => button.IsShown() && button.GetLogicalDescendants().OfType<TextBlock>().Any(static block => block.Text is "One" or "Two")).ToArray();
+
+                Assert.Equal(["One", "Two"], choices.Select(static button => button.GetLogicalDescendants().OfType<TextBlock>().Single().Text));
+                Assert.DoesNotContain(choices, static button => button.Classes.Contains("accent"));
+                return Task.CompletedTask;
+            });
+
+            Directory.Delete(data, recursive: true);
         });
     }
 

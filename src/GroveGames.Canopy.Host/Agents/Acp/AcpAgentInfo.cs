@@ -10,18 +10,19 @@ public sealed class AcpAgentInfo
     private readonly string _icon;
     private readonly string _command;
     private readonly ImmutableArray<string> _arguments;
-    private readonly string _installHint;
+    private readonly string _installCommand;
     private readonly AgentSignInMethod _signInMethod;
     private readonly string _skipMode;
     private readonly string _skipCommand;
 
+    // In the user's own folder, because the one of npm often belongs to the administrator. There Windows needs nothing special, but its PowerShell may refuse the script called npm.
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
         "Codex",
         "M8,1.8 L13.4,4.9 V11.1 L8,14.2 L2.6,11.1 V4.9 Z M5.4,6.2 L7.4,8 L5.4,9.8 M8.6,10 H10.8",
         "codex-acp",
         [],
-        "npm install -g @agentclientprotocol/codex-acp",
+        OperatingSystem.IsWindows() ? "npm.cmd install -g @agentclientprotocol/codex-acp" : "npm install -g --prefix ~/.local @agentclientprotocol/codex-acp",
         new AgentSignInMethod("chat-gpt", "Sign in with ChatGPT"),
         "agent-full-access",
         "logout");
@@ -54,14 +55,14 @@ public sealed class AcpAgentInfo
     public string Icon => _icon;
     public string Command => _command;
     public ImmutableArray<string> Arguments => _arguments;
-    public string InstallHint => _installHint;
+    public string InstallCommand => _installCommand;
     public AgentSignInMethod SignInMethod => _signInMethod;
 
     // The mode and the command that skip permissions or sign the user out. Canopy offers neither.
     public string SkipMode => _skipMode;
     public string SkipCommand => _skipCommand;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installHint, AgentSignInMethod signInMethod, string skipMode, string skipCommand)
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -72,7 +73,7 @@ public sealed class AcpAgentInfo
         _icon = icon;
         _command = command;
         _arguments = arguments;
-        _installHint = installHint;
+        _installCommand = installCommand;
         _signInMethod = signInMethod;
         _skipMode = skipMode;
         _skipCommand = skipCommand;

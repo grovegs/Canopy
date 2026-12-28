@@ -19,7 +19,7 @@ public sealed class AcpAgent : IAgent
     public string Id => _info.Id;
     public string Name => _info.Name;
     public string Icon => _info.Icon;
-    public string InstallHint => _info.InstallHint;
+    public string InstallCommand => _info.InstallCommand;
     public ImmutableArray<AgentSignInMethod> SignInMethods => [_info.SignInMethod];
 
     public AcpAgent(AcpAgentInfo info, string? command, TimeProvider timeProvider)
@@ -38,6 +38,11 @@ public sealed class AcpAgent : IAgent
         _path = await LoginShell.GetPathAsync(cancellationToken).ConfigureAwait(false);
         _command = _configuredCommand ?? LoginShell.Find(_info.Command, LoginShell.AddUserFolder(_path));
         return _command is not null;
+    }
+
+    public Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken)
+    {
+        return AgentInstaller.RunAsync(InstallCommand, cancellationToken);
     }
 
     // Only a new conversation shows whether the user is signed in. It also shows what the agent offers, which is kept.

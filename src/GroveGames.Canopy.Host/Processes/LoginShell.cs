@@ -78,6 +78,12 @@ public static class LoginShell
         var fallback = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         var shell = Environment.GetEnvironmentVariable("SHELL");
 
+        // An installer changes the PATH of the user, which a running app does not notice.
+        if (OperatingSystem.IsWindows())
+        {
+            return fallback + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User);
+        }
+
         if (string.IsNullOrEmpty(shell))
         {
             return fallback;

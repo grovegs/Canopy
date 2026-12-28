@@ -59,12 +59,17 @@ public sealed class MainWindowTests
         public string Id => "test";
         public string Name => "Test";
         public string Icon => "M1,8 H15";
-        public string InstallHint => string.Empty;
+        public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
 
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(true);
+        }
+
+        public Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(AgentInstallResult.Installed);
         }
 
         public Task<AgentStatus> GetStatusAsync(string directory, CancellationToken cancellationToken)
