@@ -403,7 +403,7 @@ Codex, Antigravity and Grok share one client for the [Agent Client Protocol](htt
 
 Antigravity is the one from Google. Gemini CLI was here first, but since June 2026 it only takes company licenses and paid API keys.
 
-Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 against a local mock API: status, options, commands, a file, an edit after asking, stopping while it asks, continuing, a lost conversation. Grok 1.0.116 was checked up to choosing a model, because it always talks to its own server. **Not checked: signing in, and a real model behind any of them.**
+Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 against a local mock API: status, options, commands, a file, an edit after asking, stopping while it asks, continuing, a lost conversation. Grok 1.0.116 was checked up to choosing a model, because it always talked to its own server. Grok 2.0.30 takes another one (`GROK_AGENT_HOST_MODEL_ENDPOINT`), and with that a message, continuing and a conversation open elsewhere were checked too. **Not checked: signing in, and a real model behind any of them.**
 
 - **Signed in or not** shows only when a conversation starts: `session/new` then fails with `-32000`. The same try tells what the agent offers, so it is made once per folder and model, and closed again.
 - **A lost conversation** is an error of its own, but Antigravity says only on `session/load` that it is gone, and on `session/resume` that it could not read it. So Canopy loads when resuming fails for a reason it does not know.
