@@ -1,6 +1,6 @@
 ﻿using System.Reflection;
 
-namespace GroveGames.Canopy.Desktop.Updates;
+namespace GroveGames.Canopy.App;
 
 internal readonly struct AppVersion
 {

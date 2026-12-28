@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
+using GroveGames.Canopy.App;
 
 namespace GroveGames.Canopy.Desktop.Updates;
 

@@ -3,7 +3,9 @@
         x:Class="GroveGames.Canopy.App.Theme">
   <Styles.Resources>
     <FontFamily x:Key="ContentControlThemeFontFamily">avares://GroveGames.Canopy.App/Assets/Fonts#Rubik</FontFamily>
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#101412" />
     <SolidColorBrush x:Key="RaisedBrush" Color="#1A231D" />
     <SolidColorBrush x:Key="CodeBrush" Color="#0A0D0B" />
@@ -33,8 +35,16 @@
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
     <Setter Property="Padding" Value="14" />
+  </Style>
+  <Style Selector="Border.card.group">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.divider">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{StaticResource ButtonBackgroundPointerOver}" />
   </Style>
   <Style Selector="Border.tab">
     <Setter Property="Background" Value="Transparent" />
@@ -59,7 +69,7 @@
   <Style Selector="Border.dialog">
     <Setter Property="Width" Value="400" />
     <Setter Property="Padding" Value="24" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
@@ -78,7 +88,7 @@
   </Style>
   <Style Selector="Border.user">
     <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
-    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
     <Setter Property="Padding" Value="14,10" />
     <Setter Property="Margin" Value="48,0,0,0" />
     <Setter Property="HorizontalAlignment" Value="Right" />
@@ -101,7 +111,7 @@
     <Setter Property="FontSize" Value="12.5" />
   </Style>
   <Style Selector="Button">
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
   </Style>
   <Style Selector="Button.accent">
     <Setter Property="FontWeight" Value="Medium" />

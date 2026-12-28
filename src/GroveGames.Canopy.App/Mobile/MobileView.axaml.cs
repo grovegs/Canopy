@@ -21,12 +21,12 @@ public sealed partial class MobileView : UserControl
     private const double EdgeWidth = 28;
     private const double SwipeLength = 80;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
-    private static readonly Uri s_privacy = new("https://github.com/grovegs/Canopy/blob/main/PRIVACY.md");
 
     private readonly RemoteComputers _computers;
     private readonly TimeProvider _timeProvider;
     private readonly PaneLayout _layout;
     private readonly AgentConsent _consent;
+    private readonly SettingsPage _settings;
     private readonly HomePage _home;
     private readonly ComputersSheet _sheet;
     private readonly string _shownPath;
@@ -46,6 +46,7 @@ public sealed partial class MobileView : UserControl
     private bool _isConnecting;
     private bool _isAway;
     private bool _isTyping;
+    private bool _isInSettings;
 
     private RemoteComputer? Shown => _computers.All.FirstOrDefault(computer => computer.Fingerprint == _shownId) ?? _computers.All.FirstOrDefault();
     private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
@@ -61,6 +62,7 @@ public sealed partial class MobileView : UserControl
         _timeProvider = timeProvider;
         _layout = new PaneLayout(dataDirectory, isTouch: true, AllowSending);
         _consent = new AgentConsent(dataDirectory);
+        _settings = new SettingsPage(_consent) { IsVisible = false };
         _home = new HomePage();
         _sheet = new ComputersSheet { Margin = new Thickness(8, 16) };
         _shownPath = Path.Combine(dataDirectory, "computer");
@@ -71,16 +73,17 @@ public sealed partial class MobileView : UserControl
         _panes = [];
         InitializeComponent();
         TopLevel.SetAutoSafeAreaPadding(this, false);
-        Pages.Children.AddRange([_home, _connectPage, _computerPage]);
+        Pages.Children.AddRange([_home, _connectPage, _computerPage, _settings]);
         ComputersHost.Child = _sheet;
         BackButton.Click += (_, _) => GoBack();
         _layout.BackRequested += () => GoBack();
         _layout.GameRequested += () => ShowGame(true);
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
-        ConfirmPrivacyButton.Click += (_, _) => OpenPrivacy();
-        Welcome.PrivacyChosen += OpenPrivacy;
-        _sheet.PrivacyChosen += OpenPrivacy;
+        ConfirmPrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
+        _settings.PageRequested += OpenPage;
+        Welcome.SettingsChosen += ShowSettings;
+        _home.SettingsChosen += ShowSettings;
         _home.Chosen += Open;
         Welcome.ConnectChosen += () => ShowConnect(string.Empty);
         Welcome.ExampleChosen += OpenExample;
@@ -260,6 +263,7 @@ public sealed partial class MobileView : UserControl
     private void GoHome()
     {
         CloseExample();
+        _isInSettings = false;
         _connectPage.Stop();
         _isConnecting = false;
         _computer = null;
@@ -294,6 +298,13 @@ public sealed partial class MobileView : UserControl
         }
     }
 
+    private void ShowSettings()
+    {
+        _isInSettings = true;
+        _settings.Show();
+        Refresh();
+    }
+
     private void ShowConnect(string link)
     {
         GoHome();
@@ -314,7 +325,8 @@ public sealed partial class MobileView : UserControl
         var isReady = _computer is { Workspaces.IsLoaded: true };
         _connectPage.IsVisible = _isConnecting;
         _computerPage.IsVisible = _computer is not null && !isReady;
-        var isHome = _computer is null && _examplePane is null && !_isConnecting;
+        var isHome = _computer is null && _examplePane is null && !_isConnecting && !_isInSettings;
+        _settings.IsVisible = _isInSettings;
         Welcome.IsVisible = isHome && Shown is null;
         _home.IsVisible = isHome && Shown is not null;
         _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
@@ -338,7 +350,7 @@ public sealed partial class MobileView : UserControl
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
-        Bar.IsVisible = isOnGame || (_computer is not null && (_workspace is null || !_computer.Workspaces.IsLoaded));
+        Bar.IsVisible = _isInSettings || isOnGame || (_computer is not null && (_workspace is null || !_computer.Workspaces.IsLoaded));
 
         if (!Bar.IsVisible)
         {
@@ -346,7 +358,7 @@ public sealed partial class MobileView : UserControl
         }
 
         var needsAnswer = isOnGame && _workspace!.State.Permission is not null;
-        BarTitle.Text = isOnGame ? _workspace!.State.Title : _computer!.Name;
+        BarTitle.Text = _isInSettings ? "Settings" : isOnGame ? _workspace!.State.Title : _computer!.Name;
         BarDetails.Text = needsAnswer ? "The agent needs an answer" : isOnGame ? _workspace!.Info.Name : string.Empty;
         BarDetails.IsVisible = BarDetails.Text.Length > 0 && BarDetails.Text != BarTitle.Text;
         BarDetails.Classes.Set("attention", needsAnswer);
@@ -441,11 +453,11 @@ public sealed partial class MobileView : UserControl
         return false;
     }
 
-    private async void OpenPrivacy()
+    private async void OpenPage(Uri page)
     {
         if (_top is { } top)
         {
-            await top.Launcher.LaunchUriAsync(s_privacy);
+            await top.Launcher.LaunchUriAsync(page);
         }
     }
 

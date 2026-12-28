@@ -16,8 +16,6 @@ public sealed partial class ConnectPage : UserControl
     private const string ReachingHelp = "Looking for the other computer.";
     private const string AskingTitle = "Now allow it there";
 
-    private static readonly Uri s_download = new("https://github.com/grovegs/Canopy");
-
     private readonly RemoteComputers _computers;
     private string _reachingHelp;
     private bool _isPhone;
@@ -159,7 +157,7 @@ public sealed partial class ConnectPage : UserControl
     {
         if (TopLevel.GetTopLevel(this) is { } top)
         {
-            await top.Launcher.LaunchUriAsync(s_download);
+            await top.Launcher.LaunchUriAsync(ProjectPages.Repository);
         }
     }
 

@@ -4,16 +4,18 @@
   <ScrollViewer>
     <StackPanel MaxWidth="640" Margin="24" Spacing="16">
       <TextBlock Text="Updates" FontSize="20" FontWeight="Medium" />
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="4" Margin="0,0,16,0">
-          <TextBlock x:Name="VersionText" />
-          <TextBlock x:Name="StatusText" Classes="secondary" TextWrapping="Wrap" />
-        </StackPanel>
-        <Panel Grid.Column="1" VerticalAlignment="Center">
-          <Button x:Name="CheckButton" Content="Check for updates" />
-          <Button x:Name="UpdateButton" Classes="accent" Content="Update" />
-        </Panel>
-      </Grid>
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4" Margin="0,0,16,0">
+            <TextBlock x:Name="VersionText" />
+            <TextBlock x:Name="StatusText" Classes="secondary" TextWrapping="Wrap" />
+          </StackPanel>
+          <Panel Grid.Column="1" VerticalAlignment="Center">
+            <Button x:Name="CheckButton" Content="Check for updates" />
+            <Button x:Name="UpdateButton" Classes="accent" Content="Update" />
+          </Panel>
+        </Grid>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

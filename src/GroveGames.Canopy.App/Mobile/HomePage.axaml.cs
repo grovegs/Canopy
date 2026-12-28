@@ -17,6 +17,7 @@ public sealed partial class HomePage : UserControl
 
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action? ComputersRequested;
+    public event Action? SettingsChosen;
 
     public HomePage()
     {
@@ -24,6 +25,7 @@ public sealed partial class HomePage : UserControl
         _filter = new GameFilter();
         _filter.Changed += ShowTabs;
         FilterHost.Child = _filter;
+        SettingsButton.Click += (_, _) => SettingsChosen?.Invoke();
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
