@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Computers;
+using GroveGames.Canopy.App.Examples;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -32,6 +33,8 @@ public sealed partial class MobileView : UserControl
     private string _shownId;
     private RemoteComputer? _computer;
     private IWorkspace? _workspace;
+    private ExampleWorkspaces? _examples;
+    private WorkspacesPane? _examplePane;
     private Action? _confirmed;
     private TopLevel? _top;
     private long _leftAt;
@@ -72,7 +75,8 @@ public sealed partial class MobileView : UserControl
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         _home.Chosen += Open;
-        _home.ConnectChosen += () => ShowConnect(string.Empty);
+        Welcome.ConnectChosen += () => ShowConnect(string.Empty);
+        Welcome.ExampleChosen += OpenExample;
         _home.ComputersRequested += () => ShowComputers(true);
         ComputersPanel.PointerPressed += OnComputersPanelPressed;
         _sheet.Chosen += ShowComputer;
@@ -130,7 +134,7 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
-        if (_home.IsVisible)
+        if (_home.IsVisible || Welcome.IsVisible)
         {
             return false;
         }
@@ -209,8 +213,46 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
+    private void OpenExample()
+    {
+        GoHome();
+        _examples = new ExampleWorkspaces(_timeProvider);
+        var pane = new WorkspacesPane(_examples, string.Empty, _layout);
+        pane.ConfirmRequested += Confirm;
+        pane.SelectionChanged += OnExampleSelected;
+        pane.StateChanged += ShowBar;
+        _examplePane = pane;
+        Pages.Children.Add(pane);
+        _workspace = _examples.All[0];
+        pane.Select(_workspace);
+        Refresh();
+    }
+
+    private void CloseExample()
+    {
+        if (_examplePane is not { } pane)
+        {
+            return;
+        }
+
+        _examplePane = null;
+        pane.Show(false);
+        Pages.Children.Remove(pane);
+        _examples!.Dispose();
+        _examples = null;
+    }
+
+    private void OnExampleSelected()
+    {
+        if (_examplePane is { Selected: null })
+        {
+            GoHome();
+        }
+    }
+
     private void GoHome()
     {
+        CloseExample();
         _connectPage.Stop();
         _isConnecting = false;
         _computer = null;
@@ -265,13 +307,17 @@ public sealed partial class MobileView : UserControl
         var isReady = _computer is { Workspaces.IsLoaded: true };
         _connectPage.IsVisible = _isConnecting;
         _computerPage.IsVisible = _computer is not null && !isReady;
-        _home.IsVisible = _computer is null && !_isConnecting;
+        var isHome = _computer is null && _examplePane is null && !_isConnecting;
+        Welcome.IsVisible = isHome && Shown is null;
+        _home.IsVisible = isHome && Shown is not null;
         _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
 
         foreach (var (computer, pane) in _panes)
         {
             pane.Show(isReady && computer == _computer && !_isAway);
         }
+
+        _examplePane?.Show(!_isAway);
 
         if (_computerPage.IsVisible)
         {
@@ -285,7 +331,7 @@ public sealed partial class MobileView : UserControl
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
-        Bar.IsVisible = _computer is not null && (isOnGame || _workspace is null || !_computer.Workspaces.IsLoaded);
+        Bar.IsVisible = isOnGame || (_computer is not null && (_workspace is null || !_computer.Workspaces.IsLoaded));
 
         if (!Bar.IsVisible)
         {
@@ -388,6 +434,7 @@ public sealed partial class MobileView : UserControl
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
+        Welcome.SetSafeArea(safe);
         ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
         ShowBar();
     }

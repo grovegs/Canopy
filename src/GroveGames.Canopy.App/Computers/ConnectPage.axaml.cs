@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using GroveGames.Canopy.Host.Remote;
@@ -10,11 +11,17 @@ public sealed partial class ConnectPage : UserControl
 {
     private const string Title = "Connect to another computer";
     private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Use … from another device” and copy the link. Then paste it here.";
+    private const string PhoneTitle = "Connect to your computer";
+    private const string ScannedHelp = "The link of your computer is here. Tap Connect to go on.";
     private const string ReachingHelp = "Looking for the other computer.";
     private const string AskingTitle = "Now allow it there";
 
+    private static readonly Uri s_download = new("https://github.com/grovegs/Canopy");
+
     private readonly RemoteComputers _computers;
     private string _reachingHelp;
+    private bool _isPhone;
+    private bool _isScanned;
     private CancellationTokenSource? _attempt;
 
     public event Action<RemoteComputer>? Connected;
@@ -30,15 +37,18 @@ public sealed partial class ConnectPage : UserControl
         ShowWaiting(false);
         LinkBox.KeyDown += OnLinkKeyDown;
         ConnectButton.Click += async (_, _) => await ConnectAsync();
+        DownloadButton.Click += OnDownloadClick;
         CancelButton.Click += (_, _) => Close();
     }
 
     public void Open(string link = "")
     {
         LinkBox.Text = link;
+        _isScanned = link.Length > 0;
         ShowStatus(string.Empty);
+        ShowWaiting(_attempt is not null);
 
-        if (link.Length == 0)
+        if (link.Length == 0 && !_isPhone)
         {
             LinkBox.Focus();
         }
@@ -46,11 +56,13 @@ public sealed partial class ConnectPage : UserControl
 
     internal void UseThumbReach()
     {
+        _isPhone = true;
         _reachingHelp = $"{ReachingHelp} If this device asks whether Canopy may find devices on your network, allow it.";
         Body.VerticalAlignment = VerticalAlignment.Bottom;
         Buttons.Orientation = Orientation.Vertical;
         ConnectButton.Classes.Add("wide");
         CancelButton.Classes.Add("wide");
+        ShowWaiting(false);
     }
 
     public void Stop()
@@ -119,8 +131,10 @@ public sealed partial class ConnectPage : UserControl
 
     private void ShowWaiting(bool isWaiting)
     {
-        TitleText.Text = isWaiting ? "Connecting…" : Title;
-        HelpText.Text = isWaiting ? _reachingHelp : Help;
+        TitleText.Text = isWaiting ? "Connecting…" : _isPhone ? PhoneTitle : Title;
+        HelpText.Text = isWaiting ? _reachingHelp : _isPhone ? ScannedHelp : Help;
+        Steps.IsVisible = _isPhone && !_isScanned && !isWaiting;
+        HelpText.IsVisible = !Steps.IsVisible;
         Progress.IsVisible = isWaiting;
         LinkBox.IsVisible = !isWaiting;
         ConnectButton.IsVisible = !isWaiting;
@@ -139,6 +153,14 @@ public sealed partial class ConnectPage : UserControl
     {
         StatusText.Text = text;
         StatusText.IsVisible = text.Length > 0;
+    }
+
+    private async void OnDownloadClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            await top.Launcher.LaunchUriAsync(s_download);
+        }
     }
 
     private async void OnLinkKeyDown(object? sender, KeyEventArgs e)

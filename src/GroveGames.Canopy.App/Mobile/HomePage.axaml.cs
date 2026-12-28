@@ -17,7 +17,6 @@ public sealed partial class HomePage : UserControl
 
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action? ComputersRequested;
-    public event Action? ConnectChosen;
 
     public HomePage()
     {
@@ -25,13 +24,11 @@ public sealed partial class HomePage : UserControl
         _filter = new GameFilter();
         _filter.Changed += ShowTabs;
         FilterHost.Child = _filter;
-        ConnectButton.Click += (_, _) => ConnectChosen?.Invoke();
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
     public void Show(ImmutableArray<RemoteComputer> computers, RemoteComputer? shown)
     {
-        TitleText.IsVisible = Intro.IsVisible = ConnectButton.IsVisible = shown is null;
         ComputerButton.IsVisible = shown is not null;
         Tabs.Children.Clear();
 
