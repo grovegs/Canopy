@@ -10,12 +10,14 @@ public sealed partial class WelcomePage : UserControl
 
     public event Action? ConnectChosen;
     public event Action? ExampleChosen;
+    public event Action? PrivacyChosen;
 
     public WelcomePage()
     {
         InitializeComponent();
         ConnectButton.Click += (_, _) => ConnectChosen?.Invoke();
         ExampleButton.Click += (_, _) => ExampleChosen?.Invoke();
+        PrivacyButton.Click += (_, _) => PrivacyChosen?.Invoke();
         Arrange(false);
     }
 

@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
@@ -8,6 +9,7 @@ internal sealed class PaneLayout
 
     private readonly string _path;
     private readonly bool _isTouch;
+    private readonly Func<IWorkspace, Action, bool>? _allowSending;
     private double _gameShare;
     private PaneMode _mode;
 
@@ -21,12 +23,13 @@ internal sealed class PaneLayout
     public event Action? GameRequested;
     public event Action? BackRequested;
 
-    public PaneLayout(string dataDirectory, bool isTouch = false)
+    public PaneLayout(string dataDirectory, bool isTouch = false, Func<IWorkspace, Action, bool>? allowSending = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
 
         _path = Path.Combine(dataDirectory, "layout.json");
         _isTouch = isTouch;
+        _allowSending = allowSending;
         _gameShare = Load();
     }
 
@@ -48,6 +51,14 @@ internal sealed class PaneLayout
 
         _mode = mode;
         ModeChanged?.Invoke();
+    }
+
+    public bool AllowSending(IWorkspace workspace, Action allowed)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(allowed);
+
+        return _allowSending is null || _allowSending(workspace, allowed);
     }
 
     public void RequestGame()

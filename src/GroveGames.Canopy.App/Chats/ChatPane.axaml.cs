@@ -30,6 +30,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ChatMenu _menu;
     private readonly AgentOptionsButton _options;
     private readonly bool _isTouch;
+    private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private int _firstNew;
@@ -42,12 +43,13 @@ public sealed partial class ChatPane : UserControl
     public event Action? GameRequested;
     public event Action? BackRequested;
 
-    public ChatPane(IWorkspace workspace, bool isTouch = false)
+    public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
         _workspace = workspace;
         _isTouch = isTouch;
+        _allowSending = allowSending;
         _firstNew = NothingNew;
         InitializeComponent();
 
@@ -426,6 +428,11 @@ public sealed partial class ChatPane : UserControl
         var files = Files.Children.OfType<AttachedFile>().ToArray();
 
         if ((text.Length == 0 && files.Length == 0) || Array.Exists(files, static file => file.Path is null) || _isSending)
+        {
+            return;
+        }
+
+        if (_allowSending is not null && !_allowSending(() => _ = SendAsync()))
         {
             return;
         }

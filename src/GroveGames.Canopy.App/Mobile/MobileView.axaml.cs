@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Examples;
 using GroveGames.Canopy.App.Workspaces;
+using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -20,10 +21,12 @@ public sealed partial class MobileView : UserControl
     private const double EdgeWidth = 28;
     private const double SwipeLength = 80;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
+    private static readonly Uri s_privacy = new("https://github.com/grovegs/Canopy/blob/main/PRIVACY.md");
 
     private readonly RemoteComputers _computers;
     private readonly TimeProvider _timeProvider;
     private readonly PaneLayout _layout;
+    private readonly AgentConsent _consent;
     private readonly HomePage _home;
     private readonly ComputersSheet _sheet;
     private readonly string _shownPath;
@@ -56,7 +59,8 @@ public sealed partial class MobileView : UserControl
 
         _computers = computers;
         _timeProvider = timeProvider;
-        _layout = new PaneLayout(dataDirectory, isTouch: true);
+        _layout = new PaneLayout(dataDirectory, isTouch: true, AllowSending);
+        _consent = new AgentConsent(dataDirectory);
         _home = new HomePage();
         _sheet = new ComputersSheet { Margin = new Thickness(8, 16) };
         _shownPath = Path.Combine(dataDirectory, "computer");
@@ -74,6 +78,9 @@ public sealed partial class MobileView : UserControl
         _layout.GameRequested += () => ShowGame(true);
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
+        ConfirmPrivacyButton.Click += (_, _) => OpenPrivacy();
+        Welcome.PrivacyChosen += OpenPrivacy;
+        _sheet.PrivacyChosen += OpenPrivacy;
         _home.Chosen += Open;
         Welcome.ConnectChosen += () => ShowConnect(string.Empty);
         Welcome.ExampleChosen += OpenExample;
@@ -411,7 +418,35 @@ public sealed partial class MobileView : UserControl
         ConfirmText.Text = text;
         ConfirmDetails.Text = details;
         ConfirmButton.Content = label;
+        ConfirmPrivacyButton.IsVisible = false;
         ConfirmPanel.IsVisible = true;
+    }
+
+    private bool AllowSending(IWorkspace workspace, Action allowed)
+    {
+        var agent = workspace.State.AgentName;
+
+        if (_examplePane is not null || _consent.IsGiven(agent))
+        {
+            return true;
+        }
+
+        var maker = AgentMaker.Find(agent) ?? "the company that makes it";
+        Confirm($"Send your messages to {agent}?", $"{agent} runs on your computer. It sends what you write, the files you add and what it reads in your game to {maker}, under your account there. Grove Games gets none of it.", $"Allow {agent}", () =>
+        {
+            _consent.Give(agent);
+            allowed();
+        });
+        ConfirmPrivacyButton.IsVisible = true;
+        return false;
+    }
+
+    private async void OpenPrivacy()
+    {
+        if (_top is { } top)
+        {
+            await top.Launcher.LaunchUriAsync(s_privacy);
+        }
     }
 
     private void EndConfirm(bool isConfirmed)

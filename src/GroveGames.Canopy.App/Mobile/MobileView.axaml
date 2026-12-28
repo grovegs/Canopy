@@ -76,6 +76,7 @@
         <StackPanel Margin="20" Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
+          <Button x:Name="ConfirmPrivacyButton" Classes="quiet" Content="How Canopy treats your data" Padding="0,4" />
           <Button x:Name="ConfirmButton" Classes="wide accent" Margin="0,8,0,0" />
           <Button x:Name="CancelButton" Classes="wide" Content="Cancel" />
         </StackPanel>
