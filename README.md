@@ -19,7 +19,7 @@ Your game on the left, your coding agent on the right, and the engine out of sig
 Canopy is a desktop app for making games with AI coding agents. Every job gets a tab with its own agent, engine and running game. You can open the same tabs on another computer or a phone, and play from there.
 
 > [!NOTE]
-> Canopy is young. So far there are only [test versions](https://github.com/grovegs/Canopy/releases), and some parts have only been tried in tests. [What works today](#what-works-today) says which.
+> Canopy is young. The [first versions](https://github.com/grovegs/Canopy/releases/latest) are out, and some parts have only been tried in tests. [What works today](#what-works-today) says which.
 
 ## Why
 
@@ -76,7 +76,7 @@ You install the agent and sign in with your own account. All but Claude Code con
 
 ## Try it
 
-1. [Download Canopy](https://github.com/grovegs/Canopy/releases) for macOS, Windows or Linux and install it.
+1. [Download Canopy](https://github.com/grovegs/Canopy/releases/latest) for macOS, Windows or Linux and install it.
 2. Install [Claude Code](https://code.claude.com/docs) or [another agent](docs/install.md#2-install-an-agent). For the game below you also need Chrome or Edge.
 3. Get the small game in this repository, and open its folder `sandbox/HtmlGame` in Canopy:
 

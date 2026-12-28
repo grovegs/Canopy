@@ -2,7 +2,7 @@
 
 ## 1. Get Canopy
 
-Download it from the [releases page](https://github.com/grovegs/Canopy/releases). Versions that end in `-dev` are for testing and install as **Canopy Dev**, next to Canopy. So far there are only those.
+Download the [latest version](https://github.com/grovegs/Canopy/releases/latest). Versions that end in `-dev` are for testing and install as **Canopy Dev**, next to Canopy. They are on the [releases page](https://github.com/grovegs/Canopy/releases).
 
 | System                | File                 | Then                                                                                                                     |
 | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
