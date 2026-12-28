@@ -616,6 +616,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
 - A Development release also builds Canopy Dev for iOS and for Android and sends both to the testers in Firebase App Distribution, as our games do. On iPhone and iPad it runs only on devices in the provisioning profile. A problem there does not hold up the installers.
 - A Production release builds Canopy for iOS and sends it to TestFlight. From there it goes to the App Store by hand, because the page and the review need a person. `PrivacyInfo.xcprivacy` lists the APIs that .NET itself uses and Apple wants named, and says that Canopy collects nothing. A problem with TestFlight does not hold up the release on GitHub.
+- It builds the app bundle for Google Play as well and sends it to the internal testing track, from where a person moves it on. Google takes the first bundle of a new app only by hand, so the bundle is also kept with the run for 30 days, and nothing is sent while the repository has no `GOOGLEPLAY_CREDENTIALS`. The key in `ANDROID_KEYSTORE` is the upload key. Google signs what people install.
 - The number of the release run is the build number of the mobile apps. Android installs an update only over a lower one.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
@@ -660,7 +661,7 @@ Grove Games publishes one official Canopy, and the mobile app connects to the us
 | Windows | Microsoft Store, and setup on GitHub                           | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
 | Linux   | `.deb` and `.tar.gz` on GitHub                                 | Not needed. Checksums tell whether the download is intact                                                          |
 | iOS     | Firebase for Canopy Dev, then TestFlight and the App Store     | By Apple                                                                                                           |
-| Android | Firebase for Canopy Dev, then Google Play and an APK on GitHub | With our own key                                                                                                   |
+| Android | Firebase for Canopy Dev, then Google Play and an APK on GitHub | Our upload key, Google signs                                                                                       |
 
 - The apps are `com.grovegames.canopy` on every system, and `com.grovegames.canopy.dev` for development versions, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
