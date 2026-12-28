@@ -426,7 +426,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 | iOS     | `dotnet workload install ios` and the Xcode version that it names (27.3 for .NET 11.0.101) |
 | Android | `dotnet workload install android`, the Android SDK with API 37, and JDK 21                 |
 
-With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build was not tried.
+With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build works in the same way: tried with Xcode 26.3, where the default registrar fails because the SDK of iOS 26.2 lacks newer types. The project sets these for a device, and `build-dotnet` of `grovegs/actions` builds and signs it.
 
 - Android reports its insets unscaled before the window has its size, so they are read again after a resize. When it replaces the window, it tells that the old one left but not that the new one came.
 - Both simulators showed an HTML game from a Mac at 60 FPS (iPhone 16 Pro, and Android as a phone and as a tablet). Real devices were not tried.
@@ -587,6 +587,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Development and Production work as in our games and packages. Both build, sign and tag the same way, so what was tested is what gets released. Only Production becomes the latest release.
 - A `-dev` version is an app of its own, as in our games: **Canopy Dev**, `com.grovegames.canopy.dev`, with a DEV badge on the icon (`logo/dev.svg`). It installs next to Canopy. Only the version decides this (`IsDevelopmentVersion`), so there is no setting to forget. Both use `~/.canopy`, because the Unity package looks for the desktop there, so a project is open in only one of them at a time.
 - The version comes from the git tags and the commits since the last one. The version in the repository is only for local builds.
+- A Development release also builds Canopy Dev for iPhone and iPad and sends it to the testers in Firebase App Distribution, as our games do. It runs only on devices in the provisioning profile. A problem there does not hold up the installers.
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
 - The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
@@ -600,13 +601,13 @@ Canopy is an application, so it has its own workflows and takes only the format 
 
 Grove Games publishes one official Canopy, and the mobile app connects to the user's own computer. Nobody has to publish a version of their own, and there is no server that costs money or holds data. Whoever does publish one uses another name, logo and account.
 
-| System  | Where                                | Signed                                                                                                             |
-| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| macOS   | `.dmg` on GitHub                     | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
-| Windows | Microsoft Store, and setup on GitHub | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
-| Linux   | `.deb` and `.tar.gz` on GitHub       | Not needed. Checksums tell whether the download is intact                                                          |
-| iOS     | TestFlight, then the App Store       | By Apple                                                                                                           |
-| Android | Google Play, and an APK on GitHub    | With our own key                                                                                                   |
+| System  | Where                                                      | Signed                                                                                                             |
+| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| macOS   | `.dmg` on GitHub                                           | Developer ID and notarized. The Mac App Store is no option: its sandbox does not let Canopy run agents and engines |
+| Windows | Microsoft Store, and setup on GitHub                       | The Store signs its own. The one on GitHub stays unsigned at first, and Windows warns                              |
+| Linux   | `.deb` and `.tar.gz` on GitHub                             | Not needed. Checksums tell whether the download is intact                                                          |
+| iOS     | Firebase for Canopy Dev, then TestFlight and the App Store | By Apple                                                                                                           |
+| Android | Google Play, and an APK on GitHub                          | With our own key                                                                                                   |
 
 - The apps are `com.grovegames.canopy` on every system, and `com.grovegames.canopy.dev` for development versions, like the Unity package. An id cannot change once an app is in a store.
 - macOS is the one where signing cannot wait. It refuses a downloaded app that is not notarized until the user allows it in System Settings.
