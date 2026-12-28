@@ -80,7 +80,6 @@ jobs:
 
   ios:
     name: iOS
-    if: inputs.environment == 'Development'
     needs: prepare
     runs-on: macos-26
     timeout-minutes: 30
@@ -109,12 +108,14 @@ jobs:
           filename: Canopy-${{ needs.prepare.outputs.version }}-ios
           ios-certificate: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
           ios-certificate-password: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-          ios-provisioning-profile: ${{ secrets.IOS_PROVISIONING_PROFILE_DEV }}
+          ios-provisioning-profile: ${{ inputs.environment == 'Production' && secrets.IOS_PROVISIONING_PROFILE || secrets.IOS_PROVISIONING_PROFILE_DEV }}
 
       - name: 🔧 Setup Firebase
+        if: inputs.environment == 'Development'
         uses: grovegs/actions/.github/actions/setup-firebase@v1
 
       - name: 🧪 Publish to Firebase
+        if: inputs.environment == 'Development'
         uses: grovegs/actions/.github/actions/publish-firebase@v1
         with:
           file: ${{ steps.build.outputs.file }}
@@ -122,6 +123,15 @@ jobs:
           credentials: ${{ secrets.FIREBASE_CREDENTIALS_DEV }}
           release-notes: ${{ needs.prepare.outputs.changelog }}
           tester-groups: internal-testers
+
+      - name: 🚀 Publish to TestFlight
+        if: inputs.environment == 'Production'
+        uses: grovegs/actions/.github/actions/publish-testflight@v1
+        with:
+          file: ${{ steps.build.outputs.file }}
+          api-key: ${{ secrets.APPLE_API_KEY }}
+          api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
+          api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
 
   android:
     name: Android

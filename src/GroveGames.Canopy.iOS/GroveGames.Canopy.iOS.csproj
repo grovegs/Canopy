@@ -29,6 +29,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <BundleResource Include="PrivacyInfo.xcprivacy" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia.iOS" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
