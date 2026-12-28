@@ -70,7 +70,7 @@ You install the agent and sign in with your own account. All but Claude Code con
 ### Good to know
 
 - **Other devices:** reaching your tabs from another device works with a Mac. With Windows and Linux it was not tried yet.
-- **Phones and tablets:** the iOS and Android apps work in simulators. They were not tried on real devices and are not in a store yet.
+- **Phones and tablets:** the iOS and Android apps come to the App Store and Google Play soon. Until then you can [build them yourself](docs/install.md#the-phone-app). So far they were mostly tried in simulators.
 - **Missing yours?** More engines and more agents are welcome. The guide says [how to add one](CONTRIBUTING.md#add-an-engine-or-an-agent).
 - **Next:** what comes and in which order is in the [design document](docs/design.md).
 

@@ -46,7 +46,7 @@ Some parts need more:
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Native AOT app      | `src/GroveGames.Canopy.Desktop/MacOS/bundle.sh`, needs the Xcode command line tools                         |
 | Installers          | `MacOS/dmg.sh`, `Windows/setup.ps1` and `Linux/package.sh` in the same project; each says what it needs     |
-| iOS and Android     | Not in `Canopy.slnx`, because they need workloads. See [the design document](docs/design.md#building)       |
+| iOS and Android     | Not in `Canopy.slnx`, because they need workloads. See [the phone app](docs/install.md#the-phone-app)       |
 | Unity native plugin | `src/GroveGames.Canopy.Unity/Native/build.sh` after a change to `CanopySurface.mm`; commit the new `.dylib` |
 
 ## Find your way
