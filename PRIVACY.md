@@ -2,7 +2,7 @@
 
 This is about the Canopy apps for desktop, phone and tablet, made by Grove Games.
 
-**Canopy collects nothing.** We run no server for it. It has no account, no analytics, no ads and no crash reports, and it does not look for updates. We never see your games, your chats or your devices.
+**Canopy collects nothing.** We run no server for it. It has no account, no analytics, no ads and no crash reports. We never see your games, your chats or your devices.
 
 ## What stays on your devices
 
@@ -13,6 +13,7 @@ To remove it, delete the app and that folder. Look into `.canopy/worktrees` and 
 ## What leaves your devices
 
 - **To your agent.** Canopy hands your messages, attached files and answers to the agent you installed. The agent sends them, and what it reads in your project, to its maker, under your account and that maker's privacy policy. Canopy does not see your password or keys.
+- **To GitHub.** Once a day, and when it starts, the desktop app asks GitHub whether there is a newer version. GitHub sees your internet address, as with every page you open, and nothing about you or your games. Canopy downloads a new version only when you say so.
 - **Between your own devices.** When you turn on access from other devices, your tabs, chats and the picture of the game go from one to the other. The connection is encrypted from device to device. On the same network it is direct. From another network it goes through Cloudflare, which sees the internet addresses of your devices and how much is sent, but not what. For that, Canopy downloads the program `cloudflared` from GitHub when you turn access on. It keeps running after you close Canopy, until you turn access off or restart the computer.
 
 Engines, browsers and the games you make can send data of their own. That is between you and their makers.

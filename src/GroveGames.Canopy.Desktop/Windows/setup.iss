@@ -35,3 +35,11 @@ Name: "{autoprograms}\{#Name}"; Filename: "{app}\Canopy.exe"
 
 [Run]
 Filename: "{app}\Canopy.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Canopy.exe"; Flags: nowait; Check: IsUpdate
+
+; Canopy passes /UPDATE when it replaces itself.
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := Pos('/UPDATE', Uppercase(GetCmdTail)) > 0;
+end;

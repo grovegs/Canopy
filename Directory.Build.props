@@ -24,7 +24,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <!-- Not a real version, so what is built by hand never looks for updates. -->
+    <Version>0.0.0</Version>
     <!-- A version such as 1.2.3-dev becomes Canopy Dev, an app of its own next to Canopy. -->
     <IsDevelopmentVersion Condition="$(Version.EndsWith('-dev'))">true</IsDevelopmentVersion>
     <PackageId>$(AssemblyName)</PackageId>

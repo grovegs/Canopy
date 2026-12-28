@@ -18,6 +18,7 @@ using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Games;
+using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
@@ -305,7 +306,7 @@ public sealed class RemoteTabsTests
 
     private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
     {
-        var window = new MainWindow([agent], [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), TimeProvider.System, directory);
+        var window = new MainWindow([agent], [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), new Updater(data, default, new HttpClient(), null, TimeProvider.System), TimeProvider.System, directory);
         window.Show();
         return window;
     }
