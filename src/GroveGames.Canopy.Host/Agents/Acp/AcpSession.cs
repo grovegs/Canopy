@@ -227,13 +227,18 @@ internal sealed class AcpSession : IAgentSession
         {
             answer = await _connection.RequestAsync("session/resume", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false);
 
-            if (!answer.IsError || answer.NeedsSignIn || answer.IsSessionLost || _connection.Completion.IsCompleted)
+            if (!answer.IsError || answer.NeedsSignIn || answer.IsSessionLost || IsInUse(answer) || _connection.Completion.IsCompleted)
             {
                 return answer;
             }
         }
 
         return canLoad ? await _connection.RequestAsync("session/load", writer => AcpRequest.WriteSession(writer, sessionId, _start.WorkingDirectory, systemPrompt), cancellationToken).ConfigureAwait(false) : answer;
+    }
+
+    private bool IsInUse(AcpResponse answer)
+    {
+        return answer.IsError && _info.LockError.Length > 0 && answer.Error.Contains(_info.LockError, StringComparison.Ordinal);
     }
 
     private async Task ChooseAsync(CancellationToken cancellationToken)
@@ -279,6 +284,7 @@ internal sealed class AcpSession : IAgentSession
         _needsSignIn = answer.NeedsSignIn;
         var failure = answer.NeedsSignIn ? AgentEvent.SignInRequired()
             : _start.SessionId is not null && answer.IsSessionLost ? AgentEvent.SessionLost()
+            : _start.SessionId is not null && IsInUse(answer) ? AgentEvent.SessionInUse()
             : AgentEvent.Stopped(answer.Error);
         await _events.Writer.WriteAsync(failure, cancellationToken).ConfigureAwait(false);
         return false;

@@ -98,6 +98,28 @@ public sealed class AcpAgent : IAgent
         return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory)), _info, options));
     }
 
+    public async Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        return (await FindFileHolderAsync(sessionId, cancellationToken).ConfigureAwait(false))?.Name;
+    }
+
+    public async Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(holder);
+
+        var found = await FindFileHolderAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        return found is null || (found.Name == holder && await found.CloseAsync(_timeProvider, cancellationToken).ConfigureAwait(false));
+    }
+
+    private Task<FileHolder?> FindFileHolderAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sessionId);
+
+        return _info.LockDirectory.Length > 0 && Path.GetFileName(sessionId) == sessionId
+            ? FileHolder.FindAsync(Path.Combine(_info.LockDirectory, sessionId + ".lock"), _info.Name, cancellationToken)
+            : Task.FromResult<FileHolder?>(null);
+    }
+
     private static string GetKey(string directory, string model)
     {
         return directory + "\n" + model;

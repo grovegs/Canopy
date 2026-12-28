@@ -4,6 +4,7 @@ public enum AgentEventKind
 {
     SessionStarted,
     SessionLost,
+    SessionInUse,
     TextReceived,
     MessageCompleted,
     ToolStarted,

@@ -70,7 +70,10 @@ public sealed class ChatPaneTests
         private readonly List<string> _settings;
         private readonly string _name;
         private readonly AgentInstallResult _installResult;
+        private readonly Queue<string?> _holders;
+        private readonly List<string> _closed;
         private bool _isInstalled;
+        private bool _canClose;
         private AgentStatus _status;
 
         public string Id => _name.ToLowerInvariant();
@@ -81,6 +84,8 @@ public sealed class ChatPaneTests
         public TestSession Session => _session;
         public List<string?> Resumed => _resumed;
         public List<string> Settings => _settings;
+        public Queue<string?> Holders => _holders;
+        public List<string> Closed => _closed;
 
         public TestAgent(AgentStatus status, string name = "Test", bool isInstalled = true, AgentInstallResult installResult = AgentInstallResult.Installed)
         {
@@ -90,7 +95,26 @@ public sealed class ChatPaneTests
             _session = new TestSession();
             _resumed = [];
             _settings = [];
+            _holders = [];
+            _closed = [];
+            _canClose = true;
             _status = status;
+        }
+
+        public void RefuseToClose()
+        {
+            _canClose = false;
+        }
+
+        public Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_holders.TryDequeue(out var holder) ? holder : null);
+        }
+
+        public Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken)
+        {
+            _closed.Add($"{holder} {sessionId}");
+            return Task.FromResult(_canClose);
         }
 
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
@@ -773,6 +797,81 @@ public sealed class ChatPaneTests
             Assert.Equal(2, agent.Resumed.Count);
             Assert.Contains("Test stopped and starts again.", VisibleText(window));
             Assert.DoesNotContain("Next:", VisibleText(window));
+        });
+    }
+
+    private static async Task HoldAsync(Window window, TestAgent agent, params string?[] holders)
+    {
+        foreach (var holder in holders)
+        {
+            agent.Holders.Enqueue(holder);
+        }
+
+        Send(window, "first");
+        await WaitForAsync(() => agent.Session.Calls.Count == 1);
+        agent.Session.Raise(AgentEvent.SessionStarted("7"));
+        agent.Session.Raise(AgentEvent.SessionInUse());
+        await WaitForAsync(() => VisibleText(window).Any(static text => text.Contains("has this chat open")));
+    }
+
+    [Fact]
+    public Task SessionInUse_UserClosesTheProgram_SendsTheMessageAgain()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await HoldAsync(window, agent, "ChatGPT");
+            Assert.Empty(agent.Closed);
+
+            Click(window, "Close ChatGPT");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal(["send first", "dispose", "send first"], agent.Session.Calls);
+            Assert.Equal(["ChatGPT 7"], agent.Closed);
+            Assert.Equal([null, "7"], agent.Resumed);
+            Assert.DoesNotContain(VisibleText(window), static text => text.Contains("has this chat open"));
+        });
+    }
+
+    [Fact]
+    public Task SessionInUse_ProgramStaysOpen_AsksAgain()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            agent.RefuseToClose();
+            await HoldAsync(window, agent, "ChatGPT", "ChatGPT");
+
+            Click(window, "Close ChatGPT");
+
+            await WaitForAsync(() => VisibleText(window).Contains("ChatGPT is still open"));
+            Assert.Equal(["send first", "dispose"], agent.Session.Calls);
+        });
+    }
+
+    [Fact]
+    public Task SessionInUse_NotNow_LeavesTheProgramAlone()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await HoldAsync(window, agent, "ChatGPT");
+
+            Click(window, "Not now");
+
+            await WaitForAsync(() => VisibleText(window).Contains("Your last message was not sent."));
+            Assert.Empty(agent.Closed);
+            Assert.Equal(["send first", "dispose"], agent.Session.Calls);
+        });
+    }
+
+    [Fact]
+    public Task SessionInUse_ProgramIsUnknown_OffersToTryAgain()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await HoldAsync(window, agent, [null]);
+
+            Click(window, "Try again");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
         });
     }
 

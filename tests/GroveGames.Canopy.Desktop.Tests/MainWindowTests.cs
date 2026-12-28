@@ -91,6 +91,16 @@ public sealed class MainWindowTests
             return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
+        public Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(false);
+        }
+
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
         {
             return Task.FromResult<IAgentSession>(new TestSession());

@@ -105,6 +105,16 @@ public sealed class ClaudeAgent : IAgent
         return new AgentFeatures(ClaudeOptions.Create(offer, chosen), offer.Commands);
     }
 
+    public Task<string?> FindHolderAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<string?>(null);
+    }
+
+    public Task<bool> CloseHolderAsync(string sessionId, string holder, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(false);
+    }
+
     public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

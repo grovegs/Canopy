@@ -596,6 +596,9 @@ internal sealed class AgentChat : IAsyncDisposable
             case AgentEventKind.SessionLost:
                 _ = RestartAsync();
                 break;
+            case AgentEventKind.SessionInUse:
+                _ = AskToCloseHolderAsync(string.Empty);
+                break;
             case AgentEventKind.TextReceived:
                 _reply.Append(agentEvent.Text);
                 break;
@@ -665,6 +668,77 @@ internal sealed class AgentChat : IAsyncDisposable
         await CloseSessionAsync();
         AddMessage(ChatMessageKind.Notice, $"{_agent!.Name} no longer remembers the messages above and starts fresh.");
         await SendAsync(_lastPrompt, _lastFiles);
+    }
+
+    private async Task AskToCloseHolderAsync(string stillOpen)
+    {
+        try
+        {
+            await CloseSessionAsync();
+            var agent = _agent!;
+            var sessionId = _log.SessionId!;
+            var holder = await agent.FindHolderAsync(sessionId, _disposeSource.Token);
+            EndTurn(string.Empty);
+
+            var again = _actions.Add("Try again", holder is null, () => _ = SendAgainAsync());
+            var later = _actions.Add("Not now", false, LeaveHolder);
+            _isChoosing = true;
+
+            if (holder is null)
+            {
+                ShowNotice("Another program has this chat open", $"{agent.Name} lets only one program use a chat at a time. Close the chat or quit the program there, then try again.", again, later);
+                return;
+            }
+
+            var close = _actions.Add($"Close {holder}", true, () => _ = CloseHolderAsync(agent, sessionId, holder));
+            var details = holder == stillOpen
+                ? "It did not close. It may be asking you something in its own window."
+                : $"{agent.Name} lets only one program use a chat at a time. Canopy can close it and send your message again. Anything {holder} is doing now stops.";
+            ShowNotice(holder == stillOpen ? $"{holder} is still open" : $"{holder} has this chat open", details, close, again, later);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task CloseHolderAsync(IAgent agent, string sessionId, string holder)
+    {
+        _isChoosing = false;
+        ShowNotice($"Closing {holder}…", string.Empty);
+
+        try
+        {
+            if (await agent.CloseHolderAsync(sessionId, holder, _disposeSource.Token))
+            {
+                await SendAgainAsync();
+                return;
+            }
+
+            await AskToCloseHolderAsync(holder);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task SendAgainAsync()
+    {
+        CloseNotice();
+        return SendAsync(_lastPrompt, _lastFiles);
+    }
+
+    private void LeaveHolder()
+    {
+        CloseNotice();
+        AddMessage(ChatMessageKind.Notice, "Your last message was not sent.");
+        Changed?.Invoke();
+    }
+
+    private void CloseNotice()
+    {
+        _actions.Remove(_notice);
+        _notice = null;
+        _isChoosing = false;
     }
 
     private void ShowReply()

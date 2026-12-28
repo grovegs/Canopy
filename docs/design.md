@@ -411,6 +411,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 - **What Canopy tells the agent about the engine** goes into `systemPrompt` where the agent takes it (Codex), and before the first message elsewhere. It waits when that message is a command.
 - **Continuing** uses `session/resume`, or `session/load`, which repeats everything and is ignored. A lost conversation is error `-32002`.
 - **A permission** can come without the change it is about: Codex shows it once, before it asks. Canopy remembers it, so the user sees what they allow.
+- **A conversation open elsewhere.** Codex lets one program at a time use a conversation and locks `~/.codex/thread-writer-locks/<id>.lock` for it. The ChatGPT app keeps that lock while it runs, even without a window. Canopy finds who has the file open (`lsof`, `ps`), names the app the user knows and asks: close it and send the message again, try again, or not now. It asks an app to quit as the Dock does and never forces it. A terminal keeps running, only the agent in it stops. The question knows no agent: an `AcpAgentInfo` with a `LockDirectory` and a `LockError` gets it. Windows has no such lookup, so there it asks without a name.
 - **Closing.** `codex-acp` does not leave when its input ends. `session/close` comes first, and then it is stopped after 200 ms.
 - Canopy offers no file or terminal access of its own to the agent, so the agent uses its tools and asks as it always does.
 

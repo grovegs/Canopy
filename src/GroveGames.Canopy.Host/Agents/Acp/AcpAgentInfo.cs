@@ -13,6 +13,8 @@ public sealed class AcpAgentInfo
     private readonly AgentSignInMethod _signInMethod;
     private readonly string _skipMode;
     private readonly string _skipCommand;
+    private readonly string _lockDirectory;
+    private readonly string _lockError;
 
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
@@ -23,7 +25,9 @@ public sealed class AcpAgentInfo
         OperatingSystem.IsWindows() ? "npm.cmd install -g @agentclientprotocol/codex-acp" : "npm install -g --prefix ~/.local @agentclientprotocol/codex-acp",
         new AgentSignInMethod("chat-gpt", "Sign in with ChatGPT"),
         "agent-full-access",
-        "logout");
+        "logout",
+        Path.Combine(Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"), "thread-writer-locks"),
+        "already has an active writer");
 
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
         "antigravity",
@@ -57,8 +61,10 @@ public sealed class AcpAgentInfo
 
     public string SkipMode => _skipMode;
     public string SkipCommand => _skipCommand;
+    public string LockDirectory => _lockDirectory;
+    public string LockError => _lockError;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand)
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string lockDirectory = "", string lockError = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -73,5 +79,7 @@ public sealed class AcpAgentInfo
         _signInMethod = signInMethod;
         _skipMode = skipMode;
         _skipCommand = skipCommand;
+        _lockDirectory = lockDirectory;
+        _lockError = lockError;
     }
 }

@@ -217,6 +217,22 @@ public sealed class AcpSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task SendAsync_AnotherProgramHasTheConversation_SaysSoWithoutLoading()
+    {
+        var recording = """
+            {"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"resume":{}}}}}
+            {"jsonrpc":"2.0","id":2,"error":{"code":-32600,"message":"Invalid request: This Codex session is in use by another Codex client (the Codex app, the CLI or an IDE extension). Close the session there or quit that client, then try again.","data":{"reason":"thread_active_writer","threadId":"1","details":"thread 1 already has an active writer"}}}
+
+            """;
+        await using var session = Start(AcpAgentInfo.Codex, recording.ReplaceLineEndings("\n"), string.Empty, "1");
+
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+
+        await ReadUntilAsync(session, AgentEventKind.SessionInUse);
+        Assert.Equal(2, ReadReceived().Length);
+    }
+
+    [Fact]
     public async Task InterruptAsync_WhileItAsks_CancelsTheQuestionAndTheTurn()
     {
         await using var session = Start(AcpAgentInfo.Codex, ReadRecording("codex.jsonl"));
