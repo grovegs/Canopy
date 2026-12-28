@@ -493,11 +493,9 @@ public sealed class UnityCli : IEngine
             return false;
         }
 
-        // The command opens a project by the path that Unity Hub knows, which may lead there through a link.
         var path = arguments[(start + option.Length)..];
         var resolved = Project.Resolve(directory);
 
-        // Nothing marks the end of a path that may have spaces, so every place where an option could follow is tried.
         for (var end = path.IndexOf(" -", StringComparison.Ordinal); end >= 0; end = path.IndexOf(" -", end + 1, StringComparison.Ordinal))
         {
             if (IsFolder(path[..end], directory, resolved))
