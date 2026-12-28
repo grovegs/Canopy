@@ -1,0 +1,20 @@
+{
+    "name": "GroveGames.Canopy.Unity.Editor",
+    "rootNamespace": "GroveGames.Canopy.Unity.Editor",
+    "references": [
+        "GroveGames.Canopy.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_EDITOR_OSX"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
