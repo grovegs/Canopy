@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// The handles are valid during the event that brings them, and longer for whoever retains them.
 public readonly struct GameSurfaces
 {
     private readonly int _width;

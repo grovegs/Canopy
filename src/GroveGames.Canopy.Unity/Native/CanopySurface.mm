@@ -1,4 +1,3 @@
-// Copies the captured Game view into IOSurfaces that Canopy opens, and announces finished frames.
 #import <AppKit/AppKit.h>
 #import <IOSurface/IOSurface.h>
 #import <Metal/Metal.h>
@@ -82,7 +81,6 @@ static void ReadAlert(NSView* view, NSMutableArray<NSString*>* texts, NSMutableA
         NSButton* button = (NSButton*)view;
         bool isCheckBox = ((NSButtonCell*)button.cell).showsStateBy != NSNoCellMask;
         if (button.title.length > 0 && !isCheckBox) {
-            // The default button comes first.
             if ([button.keyEquivalent isEqualToString:@"\r"]) [buttons insertObject:button atIndex:0];
             else [buttons addObject:button];
         }
@@ -93,7 +91,6 @@ static void ReadAlert(NSView* view, NSMutableArray<NSString*>* texts, NSMutableA
     for (NSView* child in view.subviews) ReadAlert(child, texts, buttons);
 }
 
-// Nobody sees the dialogs of a hidden Editor, so Canopy shows them and sends back which button to press. Progress windows are not alerts.
 static void CheckAlert(NSString* directory) {
     static __weak NSWindow* asked;
     static NSString* identifier;
@@ -104,7 +101,6 @@ static void CheckAlert(NSString* directory) {
     if (![NSStringFromClass([window class]) containsString:@"Alert"]) window = nil;
 
     if (identifier && (!window || window != asked)) {
-        // The next dialog waits for the next check, so Canopy sees that this one is gone.
         [files removeItemAtPath:question error:nil];
         [files removeItemAtPath:reply error:nil];
         identifier = nil;
@@ -215,7 +211,6 @@ void UNITY_INTERFACE_EXPORT CanopySurface_KeepAwake(int on) {
     }
 }
 
-// The windows stay open, or the Game view would stop rendering. Main thread only.
 void UNITY_INTERFACE_EXPORT CanopySurface_HideEditor(const char* directory) {
     static id observer;
     if (observer) return;

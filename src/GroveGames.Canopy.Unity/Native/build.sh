@@ -1,5 +1,4 @@
 #!/bin/sh
-# Builds the plugin into the package. UNITY_APP points to the Unity.app whose plugin headers are used.
 set -e
 cd "$(dirname "$0")"
 unity="${UNITY_APP:-$(ls -d /Applications/Unity/Hub/Editor/*/Unity.app | tail -1)}"

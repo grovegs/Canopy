@@ -7,7 +7,6 @@ using UnityEngine;
 
 namespace GroveGames.Canopy.Unity
 {
-    // Canopy names a tab's socket after the project folder, so each game finds its own tab.
     internal static class ProjectKey
     {
         private const int KeyBytes = 8;

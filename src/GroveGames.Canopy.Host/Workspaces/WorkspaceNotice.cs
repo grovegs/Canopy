@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// A few words in the place of the game or of the chat, with what the user can do about it.
 public sealed class WorkspaceNotice
 {
     private readonly string _text;

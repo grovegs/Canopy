@@ -4,7 +4,6 @@ namespace GroveGames.Canopy.App.Games;
 
 internal static class GamePicture
 {
-    // As large as fits, in the middle.
     public static Rect Fit(Size bounds, int width, int height)
     {
         var scale = Math.Min(bounds.Width / width, bounds.Height / height);

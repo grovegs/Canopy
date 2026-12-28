@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Games;
 
-// Keeps the newest frame until it is taken. A frame nobody took in time is replaced.
 internal sealed class FrameBuffer
 {
     private readonly Lock _lock;
@@ -38,7 +37,6 @@ internal sealed class FrameBuffer
         }
     }
 
-    // Takes the caller's buffer and gives another one for it.
     public void Trade(ref byte[] frame, int length)
     {
         ArgumentNullException.ThrowIfNull(frame);

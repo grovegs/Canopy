@@ -2,7 +2,6 @@ using UnityEngine.InputSystem;
 
 namespace GroveGames.Canopy.Unity
 {
-    // USB HID keyboard usages (HID Usage Tables, page 0x07).
     internal static class KeyUsage
     {
         public static Key GetKey(uint usage)

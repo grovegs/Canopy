@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// What the user wrote while the agent was working. It goes out when the agent is done.
 public sealed class WaitingMessage
 {
     private readonly string _text;
@@ -25,7 +24,6 @@ public sealed class WaitingMessage
         return new WaitingMessage(_text + separator + text, _files.AddRange(files));
     }
 
-    // What the user sees of the files is their names.
     public string Describe()
     {
         if (_files.IsEmpty)

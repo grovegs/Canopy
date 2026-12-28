@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// What tells one agent of the Agent Client Protocol from another.
 public sealed class AcpAgentInfo
 {
     private readonly string _id;
@@ -15,7 +14,6 @@ public sealed class AcpAgentInfo
     private readonly string _skipMode;
     private readonly string _skipCommand;
 
-    // In the user's own folder, because the one of npm often belongs to the administrator. There Windows needs nothing special, but its PowerShell may refuse the script called npm.
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
         "Codex",
@@ -27,7 +25,6 @@ public sealed class AcpAgentInfo
         "agent-full-access",
         "logout");
 
-    // It offers no mode that skips permissions, and does not list its command to sign out.
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
         "antigravity",
         "Antigravity",
@@ -58,7 +55,6 @@ public sealed class AcpAgentInfo
     public string InstallCommand => _installCommand;
     public AgentSignInMethod SignInMethod => _signInMethod;
 
-    // The mode and the command that skip permissions or sign the user out. Canopy offers neither.
     public string SkipMode => _skipMode;
     public string SkipCommand => _skipCommand;
 

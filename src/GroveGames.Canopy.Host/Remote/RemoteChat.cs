@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The messages from an index on. The first one continues what the device already has of it, so a long reply is not sent again and again.
 internal sealed class RemoteChat
 {
     private readonly ulong _tab;

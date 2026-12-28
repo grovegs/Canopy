@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Tests.Engines.Godot;
 
 public sealed class GodotMessageTests
 {
-    // Sent by Godot 4.8 when a game starts.
     private const string ProcessId = "1C000000030000000400000007000000" + "7365745F70696400" + "0200000001000000" + "1C00000001000000" + "0200000001630000";
 
     [Fact]

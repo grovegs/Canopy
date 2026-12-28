@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Desktop.Updates;
 
-// Reads the releases on GitHub. Canopy only sees its own kind: Canopy Dev the development versions, Canopy the others.
 internal static class ReleaseFeed
 {
     private const string HashPrefix = "sha256:";

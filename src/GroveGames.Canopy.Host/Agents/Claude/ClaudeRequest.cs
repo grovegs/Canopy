@@ -83,7 +83,6 @@ internal static class ClaudeRequest
         output.Write("\n"u8);
     }
 
-    // The CLI reads what is mentioned like this right away, images too. A path alone makes it ask first.
     private static string AddFiles(string text, ImmutableArray<string> files)
     {
         if (files.IsDefaultOrEmpty)
@@ -95,7 +94,6 @@ internal static class ClaudeRequest
 
         foreach (var file in files)
         {
-            // A quote would end the mention, so the agent has to ask for such a file.
             result.Append(file.Contains('"') ? $"\n{file}" : $"\n@\"{file}\"");
         }
 

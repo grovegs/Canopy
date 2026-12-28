@@ -27,7 +27,6 @@ using SkiaSharp;
 
 namespace GroveGames.Canopy.Desktop.Tests.Computers;
 
-// Two Canopys in one process, connected as they would be over a network.
 public sealed class RemoteTabsTests
 {
     private sealed class TestSession : IAgentSession
@@ -276,7 +275,6 @@ public sealed class RemoteTabsTests
         }
     }
 
-    // The Mac has the project One open, and the notebook is connected to it.
     private static Task RunAsync(Func<Window, Window, TestAgent, TestEngine, Task> test)
     {
         return HeadlessApplication.RunAsync(async () =>
@@ -296,7 +294,6 @@ public sealed class RemoteTabsTests
         });
     }
 
-    // The Mac needs the same port again after its access was off.
     private static int FindFreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -402,7 +399,6 @@ public sealed class RemoteTabsTests
     {
         var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
 
-        // It shows how things are when it opens.
         menu.Close();
         menu.Flyout!.ShowAt(menu);
         return ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Single(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label));
@@ -521,7 +517,6 @@ public sealed class RemoteTabsTests
             Send(notebook, "jump higher");
             await WaitForAsync(() => FindButton(notebook, "Stop") is not null);
 
-            // The message stays in the box while the one before it is still on its way.
             await WaitForAsync(() =>
             {
                 Send(notebook, "/play");
@@ -704,7 +699,6 @@ public sealed class RemoteTabsTests
             await File.WriteAllTextAsync(Path.Combine(remote.Info.Directory, "Goblin.cs"), string.Empty, TestContext.Current.CancellationToken);
             Assert.Equal(["Goblin.cs"], await remote.FindFilesAsync("goblin"));
 
-            // A file that did not come from the device is not the device's to name.
             Assert.False(await FindTab(notebook)!.View.Workspace.AskAsync("read this", [path]));
             Assert.False(await FindTab(notebook)!.View.Workspace.AskAsync("read this", [Path.Combine(Path.GetDirectoryName(received)!, "..", "..", "chat.jsonl")]));
 

@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// The answers one request takes. An agent names them as it likes, but says what kind each of them is.
 internal readonly struct AcpPermission
 {
     private readonly string? _allowOnce;
@@ -48,7 +47,6 @@ internal readonly struct AcpPermission
         return new AcpPermission(allowOnce, allowAlways, reject);
     }
 
-    // Never answers with more than the user allowed. Null cancels the request.
     public string? Choose(AgentPermissionAnswer answer)
     {
         return answer switch

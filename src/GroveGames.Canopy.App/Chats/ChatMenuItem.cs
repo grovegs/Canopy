@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.App.Chats;
 
-// One line of the menu above a chat.
 internal sealed class ChatMenuItem
 {
     private readonly string _icon;
@@ -11,11 +10,9 @@ internal sealed class ChatMenuItem
     private readonly Func<bool>? _isEnabled;
     private readonly Func<string>? _details;
 
-    // The path of a drawing of 16 by 16.
     public string Icon => _icon;
     public string Label => _label;
 
-    // Leads to another page of the menu instead of closing it.
     public bool IsPage => _isPage;
     public bool StartsGroup => _startsGroup;
     public Action Action => _action;

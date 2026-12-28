@@ -6,14 +6,11 @@ using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Connects to another computer's Canopy.
 public sealed class RemoteClient
 {
-    // An address on the internet waits this long, so on the same network the direct way wins.
     private static readonly TimeSpan s_detourDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(5);
 
-    // A phone refuses its apps the local network until the user has answered whether they may use it.
     private static readonly TimeSpan s_pairPatience = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_pairPause = TimeSpan.FromSeconds(1);
 
@@ -32,7 +29,6 @@ public sealed class RemoteClient
         _timeProvider = timeProvider;
     }
 
-    // Waits for the user of the other computer to allow this one. Tells from any thread when that computer was reached.
     public async Task<RemoteConnectResult> PairAsync(PairingLink link, Action? reached, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -44,7 +40,6 @@ public sealed class RemoteClient
         {
             var result = await ConnectAsync(link.Addresses, link.Fingerprint, link.Secret, OnReached, cancellationToken).ConfigureAwait(false);
 
-            // The secret works once, so a computer that was reached is not asked again.
             if (result.Status != RemoteConnectStatus.Unreachable || isReached || _timeProvider.GetElapsedTime(start) >= s_pairPatience)
             {
                 return result;
@@ -93,7 +88,6 @@ public sealed class RemoteClient
             attempts.Add(OpenAsync(address, fingerprint, stop.Token));
         }
 
-        // Some addresses never answer, such as one of a VPN or behind a firewall, so all are tried at once.
         while (attempts.Count > 0)
         {
             var attempt = await Task.WhenAny(attempts).ConfigureAwait(false);
@@ -109,12 +103,10 @@ public sealed class RemoteClient
             }
             catch (AuthenticationException)
             {
-                // Another computer has this address now.
                 status = RemoteConnectStatus.WrongComputer;
             }
             catch (Exception exception) when (IsUnreachable(exception))
             {
-                // Another address may work. After a cancellation all of them end at once.
             }
         }
 
@@ -133,7 +125,6 @@ public sealed class RemoteClient
             }
             catch (Exception exception) when (exception is AuthenticationException || IsUnreachable(exception))
             {
-                // Nothing to close.
             }
         }
     }

@@ -7,12 +7,10 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// A tab of this computer.
 public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 {
     private const int MaxQuickExits = 3;
     private const int MaxIcon = 8 * 1024 * 1024;
-    // An engine takes about a second for a new size, so it gets one when the user is done dragging.
     private static readonly TimeSpan s_viewDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_quickExit = TimeSpan.FromMinutes(1);
 
@@ -46,7 +44,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     public WorkspaceInfo Info => _info;
     public IReadOnlyList<ChatMessage> Messages => _chat.Messages;
 
-    // Shows the game without copying its pictures, which only works on this computer.
     public GameLink? Link => _link;
 
     public WorkspaceState State => _state ??= new WorkspaceState(
@@ -71,7 +68,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     public event Action? StateChanged;
     public event Action<int>? MessagesChanged;
 
-    // The user answered what the engine asked before it closes.
     internal event Action<LocalWorkspace, string>? CloseRequested;
 
     public LocalWorkspace(Project project, ImmutableArray<IAgent> agents, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
@@ -117,7 +113,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.TurnEnded += OnTurnEnded;
     }
 
-    // The caller disposes it when nobody looks any more.
     public GameViewer? OpenGame(bool takesPictures = false)
     {
         return _game?.Open(takesPictures: takesPictures);
@@ -135,7 +130,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
         if (size.IsEmpty && !_view.IsEmpty)
         {
-            // The window makes room first.
             _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
             return;
         }
@@ -143,13 +137,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         ResizeEngine();
     }
 
-    // For the window that shows the link itself: it plays the game, but takes no frames.
     public GameViewer? OpenLinkPlayer()
     {
         return _linkStream is null ? null : _game?.Open(takesFrames: false);
     }
 
-    // A tab does nothing until it is first looked at, so many tabs do not start many engines at once.
     public void Start()
     {
         if (_isStarted || _disposed)
@@ -175,7 +167,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true);
     }
 
-    // Those of the engine come first, also when the agent has one with the same name.
     public async Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
     {
         var commands = await _chat.GetCommandsAsync();
@@ -204,7 +195,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.Choose(optionId, value);
     }
 
-    // The agent runs here too and reads the file where it is.
     public Task<string?> AddFileAsync(string path, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -254,13 +244,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         return Task.FromResult(_chat.Log.ListSaved());
     }
 
-    // A large project has many files to look through.
     public Task<byte[]?> ReadIconAsync()
     {
         return Task.Run(ReadIcon);
     }
 
-    // Returns false when the user must decide something before the engine can close.
     public async Task<bool> CloseEngineAsync(string answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -313,7 +301,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         return OpenGame();
     }
 
-    // A page follows its window by itself, and has no view here.
     private GameSize GetEngineSize()
     {
         return State.Size.IsEmpty ? _view : State.Size;
@@ -342,7 +329,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
     }
 
-    // Works while the agent does too. Returns false when the message has to stay in the box.
     private bool TryRunCommand(IEngine engine, string name)
     {
         if (_disposed || _isRunningCommand || _chat.Notice is not null)
@@ -429,7 +415,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _engineTask = RunEngineAsync(_engine, answer, _engineSource);
     }
 
-    // Opens the engine, and opens it again when it crashes, unless it keeps crashing right away.
     private async Task RunEngineAsync(IEngine engine, string answer, CancellationTokenSource source)
     {
         var quickExits = 0;
@@ -439,7 +424,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         {
             while (true)
             {
-                // A page that lays itself out only once has to start with its size.
                 await engine.ResizeAsync(_project.Directory, GetEngineSize(), source.Token);
                 var result = await engine.OpenAsync(_project.Directory, answer, source.Token);
                 answer = string.Empty;
@@ -467,7 +451,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // The tab is closing the engine.
             return;
         }
         catch (IOException exception)
@@ -482,7 +465,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
     }
 
-    // Returns when the engine is gone, and asks what it asks until then.
     private async Task WatchAsync(IEngine engine, CancellationToken cancellationToken)
     {
         var known = EngineStatus.Open;
@@ -502,7 +484,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
     }
 
-    // The engine takes one size at a time, and a newer one follows it.
     private async void ResizeEngine(IEngine engine, CancellationToken cancellationToken)
     {
         if (_isResizing)
@@ -525,7 +506,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
         catch (Exception exception) when (exception is OperationCanceledException or IOException)
         {
-            // The engine closes. It gets the size when it opens again.
         }
         finally
         {
@@ -563,7 +543,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         ShowStatus($"{engine.Name} did not open.", result.Details, _actions.Add("Try again", true, StartEngine));
     }
 
-    // Every engine asks through here, so nothing it needs to know hides behind a dialog nobody sees.
     private void ShowQuestion(EngineResult question, Action<string> answer)
     {
         var actions = new WorkspaceAction[question.Choices.Length];
@@ -611,7 +590,6 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         {
             _isAgentAsked = false;
 
-            // An engine that asked while it was open waits for an answer. Otherwise it opens now.
             if (_engine is not null && _engineSource is not null)
             {
                 AnswerEngine(_engine, string.Empty);

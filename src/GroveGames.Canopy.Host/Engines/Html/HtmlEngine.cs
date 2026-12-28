@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// Games that are a web page, also inside a Unity project that only wraps the page for the stores.
 public sealed class HtmlEngine : IEngine
 {
     private const string Restart = "restart";
@@ -102,7 +101,6 @@ public sealed class HtmlEngine : IEngine
         return Task.CompletedTask;
     }
 
-    // A page has nothing unsaved: its files are on disk, and the browser keeps what the game stored.
     public async Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
     {
         await GetPage(directory).CloseAsync().ConfigureAwait(false);

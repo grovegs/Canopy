@@ -13,7 +13,6 @@ internal readonly struct ClaudeModel
     public string Name => _name;
     public string Description => _description;
 
-    // Empty when the model has no such choice.
     public ImmutableArray<string> Efforts => _efforts;
 
     public ClaudeModel(string value, string name, string description, ImmutableArray<string> efforts)

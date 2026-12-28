@@ -1,5 +1,4 @@
 #!/bin/sh
-# Builds the macOS installer, a disk image to drag Canopy.app out of. Usage: VERSION=1.2.3 dmg.sh OUTPUT_DIR
 set -e
 : "${VERSION:?}"
 output="${1:?}"

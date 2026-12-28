@@ -20,7 +20,6 @@ internal static class JpegSize
         {
             var marker = rest[1];
 
-            // The frame headers are C0 to CF, without three that mean something else.
             if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
             {
                 height = BinaryPrimitives.ReadUInt16BigEndian(rest[5..]);

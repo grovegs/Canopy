@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The connection a running game sends its pictures over: the length of a JPEG, then the JPEG.
 internal sealed class GodotPictures : IDisposable
 {
     private const int HeaderSize = 4;
@@ -18,7 +17,6 @@ internal sealed class GodotPictures : IDisposable
 
     public Task Closed => _closed.Task;
 
-    // Pictures are written and told from the connection's own thread.
     public GodotPictures(Socket socket, FrameBuffer frames, Action received)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -72,7 +70,6 @@ internal sealed class GodotPictures : IDisposable
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
         {
-            // The game is gone, which its process tells.
         }
 
         Dispose();

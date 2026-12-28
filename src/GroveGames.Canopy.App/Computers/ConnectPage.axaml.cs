@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Computers;
 
-// Pairs with a computer by the link it gave.
 public sealed partial class ConnectPage : UserControl
 {
     private const string Title = "Connect to another computer";
@@ -34,7 +33,6 @@ public sealed partial class ConnectPage : UserControl
         CancelButton.Click += (_, _) => Close();
     }
 
-    // A link that was opened is filled in, and connecting stays a decision of the user.
     public void Open(string link = "")
     {
         LinkBox.Text = link;
@@ -46,7 +44,6 @@ public sealed partial class ConnectPage : UserControl
         }
     }
 
-    // On a phone the thumb reaches the lower half, and the keyboard pushes this up.
     internal void UseThumbReach()
     {
         _reachingHelp = $"{ReachingHelp} If this device asks whether Canopy may find devices on your network, allow it.";
@@ -56,7 +53,6 @@ public sealed partial class ConnectPage : UserControl
         CancelButton.Classes.Add("wide");
     }
 
-    // Leaving the page gives up, so the other computer does not let in someone who went away.
     public void Stop()
     {
         _attempt?.Cancel();
@@ -101,7 +97,6 @@ public sealed partial class ConnectPage : UserControl
         }
         catch (OperationCanceledException)
         {
-            // The user left the page.
         }
         finally
         {
@@ -122,7 +117,6 @@ public sealed partial class ConnectPage : UserControl
         };
     }
 
-    // Takes the place of the link, so it is clear that a tap did something.
     private void ShowWaiting(bool isWaiting)
     {
         TitleText.Text = isWaiting ? "Connecting…" : Title;

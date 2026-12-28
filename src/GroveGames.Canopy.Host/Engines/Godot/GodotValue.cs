@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// The few kinds of Variant that Canopy sends.
 internal readonly struct GodotValue
 {
     private readonly GodotValueKind _kind;

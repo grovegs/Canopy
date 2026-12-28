@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The first message of a device. The secret is empty unless it pairs. An older Canopy does not say that it takes video, and gets JPEGs.
 internal sealed class RemoteHello
 {
     private readonly string _name;

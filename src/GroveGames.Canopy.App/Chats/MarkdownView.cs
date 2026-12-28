@@ -17,7 +17,6 @@ internal sealed class MarkdownView : StackPanel
         Spacing = 8;
     }
 
-    // While a reply streams in, only its last block changes, so the blocks before it keep their controls.
     public void SetText(string text)
     {
         _parsed.Clear();
@@ -52,7 +51,6 @@ internal sealed class MarkdownView : StackPanel
         }
     }
 
-    // Nothing will be added to the text.
     public void Complete()
     {
         if (Children.Count > 0)

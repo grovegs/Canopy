@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// Runs the maker's own installer, the same command the user could paste into a terminal.
 internal static class AgentInstaller
 {
     public static async Task<AgentInstallResult> RunAsync(string command, CancellationToken cancellationToken)
@@ -31,7 +30,6 @@ internal static class AgentInstaller
         }
     }
 
-    // Without pipefail a download that failed looks like a success, because the shell behind it had nothing to do.
     private static ProcessStartInfo CreateStartInfo(string command)
     {
         return OperatingSystem.IsWindows()

@@ -4,7 +4,6 @@ using System.Text;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Lets one device in, for a short time. A new one replaces the last.
 internal sealed class PairingSecret
 {
     private const int Bytes = 16;

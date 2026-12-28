@@ -155,7 +155,6 @@ public sealed class MobileViewTests
         }
     }
 
-    // A phone next to a computer that has one tab open.
     private static Task RunAsync(Func<Window, MobileView, RemoteAccess, LocalWorkspaces, Task> test, double width = 400, double height = 800, bool hasAgent = true)
     {
         return HeadlessApplication.RunAsync(async () =>

@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.App.Games;
 
-// Chooses the size of the game. The list is the same in every project.
 internal sealed class GameSizeMenu : UserControl
 {
     private readonly StackPanel _items;

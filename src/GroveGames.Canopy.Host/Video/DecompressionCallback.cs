@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Video;
 
-// VTDecompressionOutputCallbackRecord. The two times are passed by value, so the callback takes them as MediaTime.
 [StructLayout(LayoutKind.Sequential)]
 internal readonly struct DecompressionCallback
 {

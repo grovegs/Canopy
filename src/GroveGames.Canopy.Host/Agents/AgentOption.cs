@@ -3,8 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// Something the user can choose about an agent, such as its model. Only the agent knows what it means.
-// It has the shape of a config option in the Agent Client Protocol, so other agents fit in.
 public readonly struct AgentOption
 {
     private readonly string _id;
@@ -15,7 +13,6 @@ public readonly struct AgentOption
     public string Id => _id ?? string.Empty;
     public string Name => _name ?? string.Empty;
 
-    // The value of the choice that counts now.
     public string Value => _value ?? string.Empty;
     public ImmutableArray<AgentChoice> Choices => _choices.IsDefault ? [] : _choices;
 

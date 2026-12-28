@@ -4,7 +4,6 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Claude;
 
-// The models the CLI offers this user, how hard each of them can think, whether it plans first, and its commands.
 internal static class ClaudeOptions
 {
     public const string ModeId = "mode";
@@ -16,10 +15,8 @@ internal static class ClaudeOptions
     private const string PlanMode = "plan";
     private const string SkipMode = "bypassPermissions";
 
-    // Many of the built-in commands are about the terminal, or do what Canopy has a button for.
     private static readonly FrozenSet<string> s_commands = FrozenSet.Create("batch", "code-review", "compact", "context", "deep-research", "goal", "init", "recap", "security-review", "simplify", "usage", "verify");
 
-    // Reads the answer to an initialize request. Null when there is none.
     public static ClaudeOffer? Read(string output)
     {
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -38,20 +35,17 @@ internal static class ClaudeOptions
             }
             catch (Exception exception) when (exception is JsonException or InvalidOperationException)
             {
-                // Another version, or something that is no message at all.
             }
         }
 
         return null;
     }
 
-    // The CLI takes one name for the usual mode and reports it with another.
     public static string NameMode(string value)
     {
         return value is "default" or "" ? AskMode : value;
     }
 
-    // How hard to think depends on the model, so the second option follows the first.
     public static ImmutableArray<AgentOption> Create(ClaudeOffer offer, ImmutableArray<AgentSetting> chosen)
     {
         ArgumentNullException.ThrowIfNull(offer);
@@ -72,7 +66,6 @@ internal static class ClaudeOptions
             }
             else if (setting.Id == ModeId && setting.Value != SkipMode)
             {
-                // A continued conversation keeps its mode, so leaving it has to be said.
                 arguments.AddRange(["--permission-mode", setting.Value]);
             }
         }
@@ -97,7 +90,6 @@ internal static class ClaudeOptions
         }
     }
 
-    // The user's own mode is there to go back to. Canopy never offers one that skips permissions.
     private static void AddMode(ImmutableArray<AgentOption>.Builder options, string own, ImmutableArray<AgentSetting> chosen)
     {
         if (own == SkipMode)
@@ -149,7 +141,6 @@ internal static class ClaudeOptions
             }
         }
 
-        // The user's own commands first.
         return [.. result.OrderBy(static command => s_commands.Contains(command.Name)).ThenBy(static command => command.Name, StringComparer.Ordinal)];
     }
 
@@ -169,7 +160,6 @@ internal static class ClaudeOptions
                 continue;
             }
 
-            // "Opus" is described as "Opus 5.6 · For complex work", which says more.
             var end = description.IndexOf(" · ", StringComparison.Ordinal);
 
             if (end > 0 && name.Length > 0 && description.StartsWith(name + " ", StringComparison.Ordinal))

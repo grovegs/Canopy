@@ -8,7 +8,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// One project's running game. It runs again when its files change.
 internal sealed class GodotGame : IGameStream
 {
     private const int MinSide = 16;
@@ -98,7 +97,6 @@ internal sealed class GodotGame : IGameStream
         return EngineResult.Open();
     }
 
-    // Completes when the game is no longer in the known status.
     public async Task<EngineResult> WaitAsync(EngineStatus known, CancellationToken cancellationToken)
     {
         while (true)
@@ -119,7 +117,6 @@ internal sealed class GodotGame : IGameStream
         }
     }
 
-    // Does nothing when it runs already.
     public void Restart()
     {
         _runs.Writer.TryWrite(true);
@@ -177,7 +174,6 @@ internal sealed class GodotGame : IGameStream
         }
     }
 
-    // The empty size is that of the view.
     public void SetSize(GameSize size)
     {
         lock (_lock)
@@ -255,7 +251,6 @@ internal sealed class GodotGame : IGameStream
         await resource.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
     }
 
-    // Until the tab closes. Files that change start the next run, and so does the user after the game ended.
     private async Task RunAsync(string editor, string runner, EngineResult result, CancellationToken cancellationToken)
     {
         GodotProcess? process = null;
@@ -266,7 +261,6 @@ internal sealed class GodotGame : IGameStream
             {
                 var next = _runs.Reader.ReadAsync(cancellationToken).AsTask();
 
-                // The picture of the last run stays until the next one has its own.
                 _channel = null;
 
                 if (process is not null)
@@ -309,7 +303,6 @@ internal sealed class GodotGame : IGameStream
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // The tab closes.
         }
 
         _channel = null;
@@ -322,7 +315,6 @@ internal sealed class GodotGame : IGameStream
         ShowRunning(false);
     }
 
-    // Returns a question when the game ended, and the state of an open one when it should run again.
     private async Task<EngineResult> WatchAsync(GodotProcess process, Task next, CancellationToken cancellationToken)
     {
         if (await process.ConnectAsync(cancellationToken).ConfigureAwait(false) is { } channel)
@@ -360,7 +352,6 @@ internal sealed class GodotGame : IGameStream
         ]);
     }
 
-    // Builds and imports what changed. A question when the game cannot run.
     private async Task<EngineResult> PrepareAsync(string editor, CancellationToken cancellationToken)
     {
         try
@@ -380,7 +371,6 @@ internal sealed class GodotGame : IGameStream
         }
         catch (Exception exception) when (exception is Win32Exception or IOException)
         {
-            // It goes wrong again when the game starts, and is told then.
             _log.Write(exception.Message);
         }
 
@@ -394,7 +384,6 @@ internal sealed class GodotGame : IGameStream
             : "The .NET SDK is not installed, or not in the PATH of your shell.";
     }
 
-    // Runs on the channel's thread.
     private void OnMessage(GodotMessage message)
     {
         if (message.Name.SequenceEqual("canopy:ready"u8))
@@ -406,7 +395,6 @@ internal sealed class GodotGame : IGameStream
         }
     }
 
-    // Runs on the thread of the pictures.
     private void OnPicture()
     {
         if (_isPaused)
@@ -419,7 +407,6 @@ internal sealed class GodotGame : IGameStream
         FrameReady?.Invoke();
     }
 
-    // What the editor says about the screen: its scale, dots per inch, the largest scale, its number and its brightness. Without it a point would be two pixels.
     private static void SendDisplay(GodotChannel channel)
     {
         var display = new byte[32];
@@ -448,7 +435,6 @@ internal sealed class GodotGame : IGameStream
         _watcher.EnableRaisingEvents = true;
     }
 
-    // Several files usually change together.
     private void OnFileChanged(object sender, FileSystemEventArgs e)
     {
         if (GodotProject.IsSource(Path.GetRelativePath(_project.Directory, e.FullPath)))

@@ -151,7 +151,6 @@ jobs:
         with:
           version: ${{ needs.prepare.outputs.version }}
 
-      # A pre-release never becomes the latest release, so nobody gets it without looking for it.
       - name: 🚀 Publish to GitHub
         uses: grovegs/actions/.github/actions/publish-github@v1
         with:

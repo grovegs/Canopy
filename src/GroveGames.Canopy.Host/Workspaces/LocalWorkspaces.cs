@@ -6,7 +6,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// The tabs of this computer. They come back after a restart.
 public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 {
     private const int MaxRecent = 50;
@@ -33,7 +32,6 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
     public event Action? Changed;
 
-    // The user answered what an engine asked while Canopy was quitting, which can now go on.
     public event Action<LocalWorkspace, string>? QuitAnswered;
 
     public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider)
@@ -55,7 +53,6 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _closeTask = Task.FromResult(true);
     }
 
-    // Opens the tabs of last time and returns the one to show. A directory opens on top of them.
     public IWorkspace? Restore(string? directory)
     {
         var saved = _file.Load();
@@ -146,7 +143,6 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _all.Find(candidate => candidate == workspace) is { } open ? CloseAsync(open, string.Empty) : Task.FromResult(true);
     }
 
-    // Closes every engine. Returns the first tab that asks something, or null when Canopy can go.
     public async Task<IWorkspace?> QuitAsync(LocalWorkspace? answered, string answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -187,7 +183,6 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     {
         var engine = FindEngine(project.Directory);
 
-        // A window with a link would wait for a game to connect to it.
         var link = engine?.GetStream(project.Directory) is null ? _createLink(project) : null;
         var workspace = new LocalWorkspace(project, _agents, engine, link, _sizes, _timeProvider);
         workspace.CloseRequested += OnCloseAnswered;

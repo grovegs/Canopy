@@ -14,7 +14,6 @@ public readonly struct AgentSessionOptions
     public string? SessionId => _sessionId;
     public ImmutableArray<AgentSetting> Settings => _settings;
 
-    // A session id continues that conversation.
     public AgentSessionOptions(string workingDirectory, string instructions, string? sessionId, ImmutableArray<AgentSetting> settings)
     {
         ArgumentException.ThrowIfNullOrEmpty(workingDirectory);

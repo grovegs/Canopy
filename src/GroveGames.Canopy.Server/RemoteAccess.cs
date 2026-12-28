@@ -6,7 +6,6 @@ using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Server;
 
-// Whether other devices may use this computer, and which ones. Off until the user turns it on, and then on until they turn it off.
 public sealed class RemoteAccess : IAsyncDisposable
 {
     private readonly string _directory;
@@ -27,10 +26,8 @@ public sealed class RemoteAccess : IAsyncDisposable
     public TunnelStatus Tunnel => _tunnel?.Status ?? TunnelStatus.Off;
     public ImmutableArray<RemotePeer> Devices => _devices.Peers;
 
-    // Comes from any thread.
     public event Action? Changed;
 
-    // The serve function talks to one device until it leaves. Without a tunnel only devices on the same network get here.
     public RemoteAccess(string dataDirectory, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, Func<RemoteConnection, Task> serve, Tunnel? tunnel, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -53,7 +50,6 @@ public sealed class RemoteAccess : IAsyncDisposable
         _tunnel?.Changed += OnTunnelChanged;
     }
 
-    // Turns it on if it was on when Canopy closed.
     public async Task RestoreAsync(CancellationToken cancellationToken)
     {
         if (File.Exists(_onPath))
@@ -62,7 +58,6 @@ public sealed class RemoteAccess : IAsyncDisposable
         }
     }
 
-    // Throws IOException when the port is taken, for example by a second Canopy.
     public async Task TurnOnAsync(CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -148,7 +143,6 @@ public sealed class RemoteAccess : IAsyncDisposable
         }
     }
 
-    // When only Canopy closes, the tunnel stays, so the devices find the same address later.
     private async Task StopAsync(bool isForGood)
     {
         await _gate.WaitAsync().ConfigureAwait(false);

@@ -84,7 +84,6 @@ public sealed class GameLinkTests
         }
     }
 
-    // A socket path has to stay short, so this does not use the long temporary directory of macOS.
     private static string CreatePath()
     {
         return $"/tmp/canopy-test-{Guid.NewGuid():N}/game.sock";

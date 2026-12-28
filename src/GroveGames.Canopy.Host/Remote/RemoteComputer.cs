@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Another computer this one is paired with. Stays connected for as long as it can.
 public sealed class RemoteComputer : IAsyncDisposable
 {
     private static readonly TimeSpan s_firstDelay = TimeSpan.FromSeconds(2);
@@ -25,7 +24,6 @@ public sealed class RemoteComputer : IAsyncDisposable
     public RemoteComputerStatus Status => _status;
     public RemoteWorkspaces Workspaces => _workspaces;
 
-    // Comes from any thread.
     public event Action? Changed;
 
     internal RemoteComputer(RemotePeer peer, RemoteClient client, RemotePeersFile file, SynchronizationContext context, TimeProvider timeProvider)
@@ -60,14 +58,12 @@ public sealed class RemoteComputer : IAsyncDisposable
         _disposeSource.Dispose();
     }
 
-    // For a phone that was asleep. Its connection may be dead without a sign, and waiting for the next attempt would take long.
     public void Reconnect()
     {
         _retry.TrySetResult();
         _ = _connection?.DisposeAsync().AsTask();
     }
 
-    // Right after pairing there is a connection already.
     internal void Start(RemoteConnection? connection)
     {
         _task = RunAsync(connection, _disposeSource.Token);
@@ -115,7 +111,6 @@ public sealed class RemoteComputer : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // Canopy is closing, or the user removed the computer.
         }
     }
 

@@ -7,7 +7,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Html;
 
-// Runs a real browser where there is one, because only it can tell whether the page works.
 public sealed class HtmlEngineTests : IAsyncLifetime
 {
     private const string Page = """
@@ -81,7 +80,6 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
     }
 
-    // From the part of a JPEG that starts with FF C0 or FF C2.
     private static GameSize ReadSize(ReadOnlySpan<byte> jpeg)
     {
         var position = 2;

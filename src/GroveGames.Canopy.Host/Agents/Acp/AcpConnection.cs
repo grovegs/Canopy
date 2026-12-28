@@ -7,11 +7,9 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Host.Agents.Acp;
 
-// JSON-RPC with a process, one message per line.
 internal sealed class AcpConnection : IAsyncDisposable
 {
     private const int MethodNotFound = -32601;
-    // Codex does not leave when its input ends. A conversation is closed before this, so nothing is lost.
     private static readonly TimeSpan s_exitTimeout = TimeSpan.FromMilliseconds(200);
 
     private readonly Process _process;
@@ -27,7 +25,6 @@ internal sealed class AcpConnection : IAsyncDisposable
     private volatile bool _isClosed;
     private volatile int _disposed;
 
-    // Ends when the process does.
     public Task Completion => _readTask;
     public string Error => _error;
 
@@ -49,7 +46,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         _readTask = ReadAsync(_disposeSource.Token);
     }
 
-    // Gets what the agent sends by itself, one message after the other. Set it before the first request.
     public void Receive(Func<JsonElement, ValueTask> receive)
     {
         ArgumentNullException.ThrowIfNull(receive);
@@ -79,7 +75,6 @@ internal sealed class AcpConnection : IAsyncDisposable
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            // The process can end between the two lines above, after which nobody answers.
             return _isClosed ? AcpResponse.Closed(_error) : await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -104,7 +99,6 @@ internal sealed class AcpConnection : IAsyncDisposable
             cancellationToken);
     }
 
-    // The id goes back exactly as it came, because it can be a number or a text.
     public Task AnswerAsync(string id, Action<Utf8JsonWriter> write, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
@@ -139,7 +133,6 @@ internal sealed class AcpConnection : IAsyncDisposable
             cancellationToken);
     }
 
-    // For an agent that does not even answer the first request.
     public void Kill()
     {
         try
@@ -148,7 +141,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         }
         catch (InvalidOperationException)
         {
-            // It is gone already.
         }
     }
 
@@ -201,7 +193,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
         {
-            // The process is gone, and the read loop reports that.
         }
         finally
         {
@@ -237,7 +228,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException)
         {
-            // Disposed while reading.
         }
         finally
         {
@@ -261,7 +251,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         }
         catch (JsonException)
         {
-            // Some tools greet the terminal before they speak the protocol.
             return;
         }
 
@@ -285,7 +274,6 @@ internal sealed class AcpConnection : IAsyncDisposable
         }
     }
 
-    // A tool that does not start prints a whole stack. The first line that names the error says the most.
     private async Task ReadErrorsAsync()
     {
         while (await _process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)

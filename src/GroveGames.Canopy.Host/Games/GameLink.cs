@@ -4,7 +4,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Games;
 
-// Waits for the running game of one project on a local socket. Events are raised on the link's own thread.
 public sealed class GameLink : IDisposable
 {
     public const int SlotCount = 3;
@@ -57,7 +56,6 @@ public sealed class GameLink : IDisposable
         _thread.Start();
     }
 
-    // A game that gets no surface back has none to draw into, so it stops copying frames nobody sees.
     public void SetWatched(bool isWatched)
     {
         lock (_slotLock)
@@ -87,7 +85,6 @@ public sealed class GameLink : IDisposable
     {
         lock (_slotLock)
         {
-            // A frame of surfaces that are gone means nothing to the new ones.
             if (_users[slot] == 0 || --_users[slot] > 0)
             {
                 return;
@@ -120,7 +117,6 @@ public sealed class GameLink : IDisposable
         }
     }
 
-    // Positions are 0 to 1 from the top left of the picture.
     public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
     {
         Send(new GameMessage(GameMessageKind.Pointer, (uint)phase, (uint)button, 0, (float)x, (float)y));
@@ -131,7 +127,6 @@ public sealed class GameLink : IDisposable
         Send(new GameMessage(GameMessageKind.Scroll, 0, 0, 0, (float)x, (float)y));
     }
 
-    // Keys are USB HID keyboard usages, which describe the physical key and belong to no engine.
     public void SendKey(ushort usage, bool isPressed)
     {
         Send(new GameMessage(GameMessageKind.Key, usage, isPressed ? 1u : 0u, 0, 0, 0));
@@ -173,7 +168,6 @@ public sealed class GameLink : IDisposable
                 var client = _listener.AcceptAsync(_disposeSource.Token).AsTask().GetAwaiter().GetResult();
                 client.SendTimeout = SendTimeout;
 
-                // Surfaces of a game that is gone would be taken for those of the new one.
                 while (_surfaces.TryReceive(TimeSpan.Zero, out var stale))
                 {
                     ReleaseSurfaces(new GameSurfaces(1, 1, stale));
@@ -195,7 +189,6 @@ public sealed class GameLink : IDisposable
             }
             catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException)
             {
-                // The game is gone, or this link is closing.
             }
 
             CloseClient();

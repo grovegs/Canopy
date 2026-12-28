@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// The answer to a hello. The addresses replace the ones the device knew.
 internal sealed class RemoteWelcome
 {
     private readonly RemoteConnectStatus _status;

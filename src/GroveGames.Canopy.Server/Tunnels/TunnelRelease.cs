@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Server.Tunnels;
 
-// The file of one cloudflared release for one kind of computer.
 internal readonly struct TunnelRelease
 {
     private const string Version = "2026.12.2";
@@ -16,7 +15,6 @@ internal readonly struct TunnelRelease
     public string Name => $"cloudflared-{Version}{(_file.EndsWith(".exe", StringComparison.Ordinal) ? ".exe" : string.Empty)}";
     public Uri Address => new($"https://github.com/cloudflare/cloudflared/releases/download/{Version}/{_file}");
 
-    // The hash is the SHA-256 that GitHub shows for the file. It changes together with the version.
     public TunnelRelease(string file, string hash)
     {
         _file = file;
@@ -34,7 +32,6 @@ internal readonly struct TunnelRelease
                 : new TunnelRelease("cloudflared-darwin-amd64.tgz", "f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97");
         }
 
-        // There is none for Windows on ARM, which runs this one too.
         if (OperatingSystem.IsWindows())
         {
             return new TunnelRelease("cloudflared-windows-amd64.exe", "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264");

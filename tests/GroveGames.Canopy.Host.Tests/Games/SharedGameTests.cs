@@ -227,7 +227,6 @@ public sealed class SharedGameTests
         jpeg.SetPaused(false);
         Assert.Contains("wanted True True", stream.Calls);
 
-        // Any object of the system can be counted like a picture.
         var picture = AppleMedia.CreateNumber(1);
         stream.ShowPicture(picture);
         stream.Show([1]);

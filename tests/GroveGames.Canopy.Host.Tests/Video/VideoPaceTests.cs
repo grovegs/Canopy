@@ -45,7 +45,6 @@ public sealed class VideoPaceTests
     {
         SendAndReceive(100, 1);
 
-        // Six frames are on their way before the first one arrives.
         for (var i = 0; i < 6; i++)
         {
             Assert.True(_pace.CanSend);

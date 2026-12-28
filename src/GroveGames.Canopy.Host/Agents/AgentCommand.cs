@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// Something the agent does when a message starts with a slash and this name.
 public readonly struct AgentCommand
 {
     private readonly string _name;

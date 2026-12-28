@@ -156,7 +156,6 @@ public sealed class ChatPaneTests
         window.Close();
     }
 
-    // Clicks a button that has more than its text.
     private static void ClickIcon(Window window, string text)
     {
         window.GetLogicalDescendants().OfType<Button>()
@@ -186,7 +185,6 @@ public sealed class ChatPaneTests
     {
         var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
 
-        // It shows how things are when it opens.
         menu.Close();
         menu.Flyout!.ShowAt(menu);
         return ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Single(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label));

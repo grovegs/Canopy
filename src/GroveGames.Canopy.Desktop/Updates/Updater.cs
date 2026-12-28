@@ -4,7 +4,6 @@ using System.Text.Json;
 
 namespace GroveGames.Canopy.Desktop.Updates;
 
-// Looks for a newer version once a day. It downloads and installs only when the user says so.
 internal sealed class Updater : IAsyncDisposable
 {
     private static readonly TimeSpan s_interval = TimeSpan.FromDays(1);
@@ -26,10 +25,8 @@ internal sealed class Updater : IAsyncDisposable
     public int Percent => _percent;
     public Release? Release => _release;
 
-    // Comes from any thread.
     public event Action? Changed;
 
-    // Without an installer Canopy only tells that there is a newer version.
     public Updater(string dataDirectory, AppVersion current, HttpClient http, IUpdateInstaller? installer, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -72,7 +69,6 @@ internal sealed class Updater : IAsyncDisposable
         }
     }
 
-    // Afterwards the update is ready, or has failed.
     public async Task DownloadAsync()
     {
         if (_release is not { File: { } address } release || _installer is null || _status is not (UpdateStatus.Available or UpdateStatus.Failed))
@@ -96,7 +92,6 @@ internal sealed class Updater : IAsyncDisposable
         }
     }
 
-    // The last thing Canopy does.
     public void Install()
     {
         if (_status == UpdateStatus.Ready)
@@ -137,7 +132,6 @@ internal sealed class Updater : IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Canopy closes.
         }
     }
 
@@ -156,7 +150,6 @@ internal sealed class Updater : IAsyncDisposable
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or KeyNotFoundException or InvalidOperationException or UriFormatException)
         {
-            // Offline, or GitHub has a problem. The next day is soon enough.
         }
     }
 
@@ -204,7 +197,6 @@ internal sealed class Updater : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The setup program may still run. The next start tries again.
         }
     }
 

@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// A button. Its id is never used again, so a late click from another device cannot mean something new.
 public readonly struct WorkspaceAction
 {
     private readonly int _id;
@@ -14,7 +13,6 @@ public readonly struct WorkspaceAction
     public string Label => _label ?? string.Empty;
     public bool IsPrimary => _isPrimary;
 
-    // The path of a drawing of 16 by 16, or empty.
     public string Icon => _icon ?? string.Empty;
 
     [JsonConstructor]

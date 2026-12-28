@@ -109,7 +109,6 @@ internal sealed class ClaudeSession : IAgentSession
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
         {
-            // The process is gone, and the read loop reports that.
         }
         finally
         {
@@ -153,7 +152,6 @@ internal sealed class ClaudeSession : IAgentSession
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException)
         {
-            // Disposed while reading.
         }
         finally
         {

@@ -15,7 +15,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Shows the conversation of a tab, wherever the agent runs.
 public sealed partial class ChatPane : UserControl
 {
     private const int NothingNew = int.MaxValue;
@@ -90,14 +89,12 @@ public sealed partial class ChatPane : UserControl
         ShowState();
     }
 
-    // A long message can be read while it is written, and the conversation stays in sight.
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
-    // The game has its own page when it does not fit next to the chat.
     internal void ShowGameButton(bool isShown)
     {
         _isGameElsewhere = isShown && _workspace.Info.EngineName.Length > 0;
@@ -139,14 +136,12 @@ public sealed partial class ChatPane : UserControl
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");
 
-        // A button that took the focus would close the keyboard and move away from under the finger.
         AddFileButton.Focusable = _options.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
     }
 
-    // Only one button matters at a time: stop while the agent works, and send as soon as there is something to send.
     private void ShowMessageBox()
     {
         var hasText = !string.IsNullOrWhiteSpace(Input.Text);
@@ -162,7 +157,6 @@ public sealed partial class ChatPane : UserControl
 
         ShowGame();
 
-        // One line until the user writes, so that more of the conversation is in sight.
         var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
         Grid.SetRow(Input, isOpen ? 0 : 1);
         Grid.SetColumn(Input, isOpen ? 0 : 1);
@@ -197,7 +191,6 @@ public sealed partial class ChatPane : UserControl
         SendNowButton.IsVisible = state.IsWorking;
         WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
-        // The keyboard comes when the user wants to write.
         if (!wasShown && ChatView.IsVisible && !_isTouch)
         {
             Input.Focus();
@@ -209,7 +202,6 @@ public sealed partial class ChatPane : UserControl
         ChatView.IsVisible = notice is null;
         StartView.IsVisible = notice is not null;
 
-        // The engine can ask something before there is an agent.
         var gameHost = notice is null ? GameHost : StartGameHost;
 
         if (gameHost.Child is null)
@@ -251,7 +243,6 @@ public sealed partial class ChatPane : UserControl
 
     private void ShowPermission(WorkspacePermission? permission)
     {
-        // The rest of the state changes while the user reads. An agent that starts again also starts to count again.
         if (permission?.Id == _permission?.Id && permission?.Text == _permission?.Text)
         {
             return;
@@ -263,12 +254,10 @@ public sealed partial class ChatPane : UserControl
         var text = permission?.Text.Trim('\r', '\n');
         PermissionText.Text = permission is not null && string.IsNullOrWhiteSpace(text) ? $"{_workspace.State.AgentName} did not say what exactly it wants to do." : text;
 
-        // Else it stays where the user has scrolled the one before to, and shows only the end of this one.
         PermissionScroll.ScrollToHome();
         AlwaysAllowButton.IsVisible = permission?.CanAlwaysAllow == true;
     }
 
-    // Text that arrives while the window draws is shown together in the next round.
     private void OnMessagesChanged(int first)
     {
         var isLonger = first == Messages.Children.Count - 1 && first == _workspace.Messages.Count - 1 && first > 0;
@@ -328,7 +317,6 @@ public sealed partial class ChatPane : UserControl
                 shown.Add(CreateMessage(message));
             }
 
-            // A message after this one, or no work, means that it is finished.
             if (i > 0)
             {
                 (shown[i - 1] as MarkdownView)?.Complete();
@@ -382,7 +370,6 @@ public sealed partial class ChatPane : UserControl
         return Scroller.Offset.Y + Scroller.Viewport.Height >= Scroller.Extent.Height - 40;
     }
 
-    // The keyboard and a turned phone change the room, and the last message has to stay in sight.
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (e.ViewportDelta == default)
@@ -438,7 +425,6 @@ public sealed partial class ChatPane : UserControl
         var text = Input.Text?.Trim() ?? string.Empty;
         var files = Files.Children.OfType<AttachedFile>().ToArray();
 
-        // A file that is still on its way would be missing.
         if ((text.Length == 0 && files.Length == 0) || Array.Exists(files, static file => file.Path is null) || _isSending)
         {
             return;
@@ -449,7 +435,6 @@ public sealed partial class ChatPane : UserControl
 
         if (s_isPhone)
         {
-            // The keyboard would cover the reply.
             TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
         }
 
@@ -465,7 +450,6 @@ public sealed partial class ChatPane : UserControl
             }
         }
 
-        // The connection is gone, for example.
         if (!isSent && string.IsNullOrEmpty(Input.Text))
         {
             Input.Text = text;
@@ -495,7 +479,6 @@ public sealed partial class ChatPane : UserControl
         file.SetPath(added);
     }
 
-    // Phones lend a file to the app without a path that stays readable.
     private async Task AddPickedFileAsync(IStorageFile picked)
     {
         var folder = Directory.CreateTempSubdirectory("canopy-");
@@ -596,7 +579,6 @@ public sealed partial class ChatPane : UserControl
         }
     }
 
-    // What the clipboard holds is known only later, so text is pasted in a second round.
     private async void OnPasting(object? sender, RoutedEventArgs e)
     {
         if (_isPastingText || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)

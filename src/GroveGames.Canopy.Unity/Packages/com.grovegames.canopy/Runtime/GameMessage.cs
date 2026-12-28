@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace GroveGames.Canopy.Unity
 {
-    // The same 24 bytes as GameMessage in GroveGames.Canopy.Host.
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal readonly struct GameMessage
     {

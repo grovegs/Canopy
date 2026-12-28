@@ -5,7 +5,6 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// Finds a game in a list by its name and engine. Out of the way as long as the list is short.
 internal sealed class GameFilter : StackPanel
 {
     private const int MinGames = 6;
@@ -36,7 +35,6 @@ internal sealed class GameFilter : StackPanel
         ShowChoices();
     }
 
-    // The names of the engines, one for each game.
     public void Show(IReadOnlyList<string> games)
     {
         IsVisible = games.Count >= MinGames;
@@ -77,7 +75,6 @@ internal sealed class GameFilter : StackPanel
         return false;
     }
 
-    // Without culture data the Turkish letters are not the same as "i" to .NET.
     private static string Fold(string text)
     {
         return text.Replace('İ', 'i').Replace('ı', 'i');

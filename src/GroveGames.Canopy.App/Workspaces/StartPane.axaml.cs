@@ -8,7 +8,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// The page of a new tab, where the user picks a project.
 public sealed partial class StartPane : UserControl
 {
     private readonly string _computerName;
@@ -22,7 +21,6 @@ public sealed partial class StartPane : UserControl
     public event Action<RecentProject>? CopyRequested;
     public event Action<ulong>? SwitchRequested;
 
-    // The name is empty for this computer.
     public StartPane(string computerName)
     {
         ArgumentNullException.ThrowIfNull(computerName);

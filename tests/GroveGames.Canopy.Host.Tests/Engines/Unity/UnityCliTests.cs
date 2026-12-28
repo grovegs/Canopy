@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Engines.Unity;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Unity;
 
-// The answers were recorded from the unity command 1.0.1 with Unity 6000.7.0f1, with paths replaced.
 public sealed class UnityCliTests : IDisposable
 {
     private const string Editor = "66558 /Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity -projectpath /game -acceptSoftwareTermsForThisRunOnly -canopyHidden -useHub";

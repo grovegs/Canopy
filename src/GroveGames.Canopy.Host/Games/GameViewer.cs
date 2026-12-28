@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Games;
 
-// One device that watches a game. Paused until it says otherwise.
 public sealed class GameViewer : IGameStream, IDisposable
 {
     private readonly SharedGame _game;

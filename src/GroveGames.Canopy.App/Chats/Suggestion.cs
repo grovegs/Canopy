@@ -6,7 +6,6 @@ internal readonly struct Suggestion
     private readonly string _label;
     private readonly string _details;
 
-    // What goes into the message.
     public string Text => _text;
     public string Label => _label;
     public string Details => _details;

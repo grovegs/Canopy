@@ -20,7 +20,6 @@ public sealed class GitWorktreesTests : IDisposable
 
     public void Dispose()
     {
-        // Git makes its files read-only, and Windows does not delete those.
         foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
         {
             File.SetAttributes(file, FileAttributes.Normal);

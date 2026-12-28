@@ -606,6 +606,19 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.
 - A release has `SHA256SUMS.txt` next to the installers.
 
+### Recordings in the tests
+
+The tests of parsers use what the real tools wrote, shortened and with paths replaced:
+
+| Tool        | Version                      |
+| ----------- | ---------------------------- |
+| Unity CLI   | 1.0.1, with Unity 6000.7.0f1 |
+| Godot       | 4.8                          |
+| Codex       | 2.18.0                       |
+| Antigravity | 1.6.2                        |
+| cloudflared | 2026.12.2                    |
+| GitHub API  | 2026-12-28                   |
+
 ### Updates
 
 - The desktop app reads the releases on GitHub when it starts and once a day (`Updates/`). Canopy sees normal releases, Canopy Dev those that end in `-dev`. What somebody built has version 0.0.0 and never looks.

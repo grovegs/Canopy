@@ -3,7 +3,6 @@ using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Computers;
 
-// Stands in the place of the tabs while the other computer has not sent them.
 public sealed partial class ComputerPage : UserControl
 {
     private RemoteComputer? _computer;

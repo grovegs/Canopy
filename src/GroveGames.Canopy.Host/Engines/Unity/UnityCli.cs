@@ -23,14 +23,11 @@ public sealed class UnityCli : IEngine
     private const string EditorProgram = "/Unity.app/Contents/MacOS/Unity";
     private const int MaxLines = 10;
 
-    // Section 2.8 of Unity's Editor terms. A plan can allow more, which nothing on this computer tells.
     private const int MaxEditors = 3;
 
-    // Without a limit a command waits forever for an Editor that hangs.
     private const string CommandTimeoutSeconds = "10";
     private const string SaveTimeoutSeconds = "60";
 
-    // The first import of a large project can take a long time.
     private const string OpenTimeoutSeconds = "3600";
 
     private static readonly TimeSpan s_closeInterval = TimeSpan.FromSeconds(1);
@@ -41,7 +38,6 @@ public sealed class UnityCli : IEngine
     private static readonly TimeSpan s_resizeTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan s_logInterval = TimeSpan.FromMilliseconds(500);
 
-    // Unity can compile again at start and get further, so a dialog is only assumed when nothing follows.
     private static readonly TimeSpan s_dialogGrace = TimeSpan.FromSeconds(8);
     private static readonly ImmutableArray<EngineCommand> s_commands =
     [
@@ -60,7 +56,6 @@ public sealed class UnityCli : IEngine
 
     public string Name => "Unity";
 
-    // A plain cube, because the Unity logo is a trademark.
     public ImmutableArray<EngineCommand> Commands => s_commands;
     public string Icon => "M8,1 L14,4.5 L14,11.5 L8,15 L2,11.5 L2,4.5 Z M2,4.5 L8,8 L14,4.5 M8,8 L8,15";
 
@@ -112,11 +107,9 @@ public sealed class UnityCli : IEngine
             return;
         }
 
-        // Unity keeps one size with this name and changes it, so the user's own list stays as it is.
         var script = string.Create(CultureInfo.InvariantCulture, $"UnityEditor.PlayModeWindow.SetCustomRenderingResolution({size.Width}, {size.Height}, \"Canopy\"); return \"done\";");
         var started = _timeProvider.GetTimestamp();
 
-        // An Editor that compiles takes no commands.
         while (ReadText(await EvaluateAsync(directory, script, CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false)) is null
             && _timeProvider.GetElapsedTime(started) < s_resizeTimeout)
         {
@@ -128,7 +121,6 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        // Its picture reaches Canopy through macOS, and only there Canopy can hide the Editor.
         if (!OperatingSystem.IsMacOS())
         {
             return EngineResult.Failed("Unity games only run on macOS for now. You can use one on a Mac from here: add that Mac in the menu with the computers.");
@@ -150,7 +142,6 @@ public sealed class UnityCli : IEngine
 
         if (isOpen && ReadDialogFile(directory) is not null)
         {
-            // The command would wait for the dialog. WaitAsync asks about it.
             return EngineResult.Open();
         }
 
@@ -189,7 +180,6 @@ public sealed class UnityCli : IEngine
             throw new IOException("Unity is not open.");
         }
 
-        // Unity does not compile while the game runs.
         if (!await TrySetPlayingAsync(directory, false, cancellationToken).ConfigureAwait(false))
         {
             throw new IOException("Unity did not stop the game.");
@@ -204,7 +194,6 @@ public sealed class UnityCli : IEngine
 
         if (ReadCompileErrors(output) is { } compileErrors)
         {
-            // Unity names old errors only the first time.
             return $"The scripts have errors:\n{(compileErrors.Length > 0 ? compileErrors : GameLog.ReadErrors(logPath))}".TrimEnd();
         }
 
@@ -227,7 +216,6 @@ public sealed class UnityCli : IEngine
                 return EngineResult.Closed();
             }
 
-            // The user opened this one, sees its dialogs, and may close it whenever they like.
             await Task.Delay(Timeout.InfiniteTimeSpan, _timeProvider, cancellationToken).ConfigureAwait(false);
             return EngineResult.Closed();
         }
@@ -250,7 +238,6 @@ public sealed class UnityCli : IEngine
         }
         catch (ArgumentException)
         {
-            // Gone already.
         }
 
         return EngineResult.Closed();
@@ -261,7 +248,6 @@ public sealed class UnityCli : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
         ArgumentException.ThrowIfNullOrEmpty(answer);
 
-        // Moved into place, so the Editor never reads half of it.
         var path = GetPath(directory, DialogAnswerFile);
         await File.WriteAllTextAsync(path + ".new", answer, cancellationToken).ConfigureAwait(false);
         File.Move(path + ".new", path, true);
@@ -271,7 +257,6 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        // An Editor the user opened is theirs to close.
         if (await FindEditorAsync(directory, true).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
         {
             return EngineResult.Closed();
@@ -294,15 +279,12 @@ public sealed class UnityCli : IEngine
 
         while (_timeProvider.GetElapsedTime(started) < s_closeTimeout)
         {
-            // The Editor cannot close while a dialog is open.
             if (ReadDialogFile(directory) is { } question)
             {
                 return question;
             }
 
-            // Closing in Play mode leads to a recovery dialog at the next start.
             await RunAsync(["command", "editor.playmode", "stop", "--project-path", directory, "--timeout", CommandTimeoutSeconds], cancellationToken).ConfigureAwait(false);
-            // The unity command only looks at scenes, so a prefab that is being edited would be lost without a word.
             var unsaved = ReadText(await EvaluateAsync(directory, ReadResource("unsaved.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false));
 
             if (unsaved is { Length: > 0 } && mustSave)
@@ -333,12 +315,10 @@ public sealed class UnityCli : IEngine
         return AskToForce("It has been busy for a minute.");
     }
 
-    // The text a script returned. Null means that the Editor is too busy to run it.
     internal static string? ReadText(string output)
     {
         try
         {
-            // The command can add a line of its own.
             using var document = JsonDocument.Parse(output.AsMemory(0, output.IndexOf('\n') is var end and >= 0 ? end : output.Length));
             return document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetString() : null;
         }
@@ -348,7 +328,6 @@ public sealed class UnityCli : IEngine
         }
     }
 
-    // An Editor that compiles or reloads cannot tell yet whether something is unsaved.
     internal static bool IsBusy(string output)
     {
         using var document = Parse(output);
@@ -381,7 +360,6 @@ public sealed class UnityCli : IEngine
         return AskToForce(error);
     }
 
-    // Null when the scripts compile, and empty when Unity does not say what is wrong with them.
     internal static string? ReadCompileErrors(string output)
     {
         if (ReadError(output) is null)
@@ -424,7 +402,6 @@ public sealed class UnityCli : IEngine
             : "Unity did not start or close as expected.";
     }
 
-    // Finds out from the log which dialog Unity shows, or null when it shows none.
     internal static EngineResult? ReadDialog(IReadOnlyList<string> log)
     {
         var errors = string.Join('\n', log.Where(line => line.Contains("): error ", StringComparison.Ordinal)).Distinct().Take(MaxLines));
@@ -445,7 +422,6 @@ public sealed class UnityCli : IEngine
             return null;
         }
 
-        // Unity asks this once per change, so opening again without an update works. Its own update is skipped then, so the agent does it.
         var warnings = string.Join('\n', log.Where(line => line.Contains("(UnityUpgradable)", StringComparison.Ordinal)).Distinct().Take(MaxLines));
         return EngineResult.Question(
             "Some scripts use an old Unity API. Unity wants to update them.",
@@ -456,7 +432,6 @@ public sealed class UnityCli : IEngine
             ]);
     }
 
-    // What the Editor's plugin wrote about the dialog that is open.
     internal static EngineResult? ReadOpenDialog(string json)
     {
         using var document = Parse(json);
@@ -479,7 +454,6 @@ public sealed class UnityCli : IEngine
 
     internal static bool IsEditor(string arguments, string directory, bool isHidden)
     {
-        // Import workers name the project too, but are not the Editor.
         if (arguments.Contains(" -adb2 ", StringComparison.Ordinal) || (isHidden && !arguments.Contains(HiddenArgument, StringComparison.Ordinal)))
         {
             return false;
@@ -496,7 +470,6 @@ public sealed class UnityCli : IEngine
         return end == arguments.Length || arguments[end] == ' ';
     }
 
-    // Counts the Editors of all projects, and the ones on their way that are not running yet.
     internal static int CountEditors(IReadOnlyList<string> processes, IReadOnlyList<string> opening)
     {
         return processes.Count(IsAnyEditor) + opening.Count(directory => !processes.Any(process => IsEditor(process, directory, false)));
@@ -522,7 +495,6 @@ public sealed class UnityCli : IEngine
         }
     }
 
-    // A crash leaves scene backups that make the next start ask a question. They may hold unsaved work, so they are kept.
     internal static void SetBackupsAside(string directory, string destination)
     {
         var backups = Path.Combine(directory, "Temp", "__Backupscenes");
@@ -580,7 +552,6 @@ public sealed class UnityCli : IEngine
         var program = process.AsSpan().TrimStart().TrimStart("0123456789").TrimStart();
         var end = program.IndexOf(EditorProgram, StringComparison.Ordinal);
 
-        // Another program can have the path of an Editor among its arguments.
         if (end < 0 || program[0] != '/' || program[..end].Contains(" /", StringComparison.Ordinal) || program[..end].Contains(" -", StringComparison.Ordinal))
         {
             return false;
@@ -649,7 +620,6 @@ public sealed class UnityCli : IEngine
 
             if (first == dialog && !cancellationToken.IsCancellationRequested)
             {
-                // Unity waits for an answer where nobody can see it, and takes no commands. The user is asked in the tab instead.
                 await stop.CancelAsync().ConfigureAwait(false);
                 await IgnoreCancellationAsync(Task.WhenAll(open, openDialog)).ConfigureAwait(false);
                 await TerminateAsync(directory).ConfigureAwait(false);
@@ -672,7 +642,6 @@ public sealed class UnityCli : IEngine
         }
     }
 
-    // Tabs can open at the same time, and it takes a while until their Editors are among the running programs.
     private async Task<bool> TryTakePlaceAsync(string directory, bool isForced)
     {
         var processes = await ReadProcessesAsync().ConfigureAwait(false);
@@ -695,7 +664,6 @@ public sealed class UnityCli : IEngine
         return result.Output.Split('\n');
     }
 
-    // Asking the running programs also finds an Editor that an earlier Canopy left behind.
     private static async Task<int?> FindEditorAsync(string directory, bool isHidden)
     {
         if (OperatingSystem.IsWindows())
@@ -725,11 +693,9 @@ public sealed class UnityCli : IEngine
         }
         catch (OperationCanceledException)
         {
-            // It was asked to stop.
         }
     }
 
-    // The package hides the Editor for good, but it loads late. Until then this keeps the splash screen away.
     private static Process? StartHider()
     {
         if (!OperatingSystem.IsMacOS())
@@ -777,7 +743,6 @@ public sealed class UnityCli : IEngine
         return _command is not null;
     }
 
-    // Only for an Editor that is still starting: it is not in Play mode, holds nothing to save and takes no commands yet.
     private async Task TerminateAsync(string directory)
     {
         if (await FindEditorAsync(directory, true).ConfigureAwait(false) is not null)
@@ -799,7 +764,6 @@ public sealed class UnityCli : IEngine
         }
         catch (IOException)
         {
-            // No dialog is open.
             return null;
         }
     }
@@ -858,7 +822,6 @@ public sealed class UnityCli : IEngine
         return RunAsync(["command", "eval", script, "--project-path", directory, "--timeout", timeoutSeconds, "--json"], cancellationToken);
     }
 
-    // The command writes nothing when it worked.
     private async Task<bool> TrySetPlayingAsync(string directory, bool isPlaying, CancellationToken cancellationToken)
     {
         var result = await RunCommandAsync(["command", "editor.playmode", isPlaying ? "start" : "stop", "--project-path", directory, "--json"], cancellationToken).ConfigureAwait(false);

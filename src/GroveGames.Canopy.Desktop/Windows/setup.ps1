@@ -1,4 +1,3 @@
-# Publishes Canopy with Native AOT and builds the Windows installer. Needs Inno Setup 6. Usage: setup.ps1 VERSION OUTPUT_DIR
 param(
     [Parameter(Mandatory)] [string] $Version,
     [Parameter(Mandatory)] [string] $Output

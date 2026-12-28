@@ -9,7 +9,6 @@ public static class CommandRunner
         return RunAsync(startInfo, null, cancellationToken);
     }
 
-    // Closes the input after the text. Without a text it stays open.
     public static async Task<CommandResult> RunAsync(ProcessStartInfo startInfo, string? input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(startInfo);

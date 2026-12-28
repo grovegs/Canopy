@@ -8,10 +8,8 @@ using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// One run of the game, without a window. It ends by itself when Canopy is gone.
 internal sealed partial class GodotProcess : IAsyncDisposable
 {
-    // Godot 4.8 says this on every import, whatever is in the project.
     private const string ImportNoise = "ERROR: Parameter \"singleton\" is null.";
 
     private const int MaxErrors = 6;
@@ -30,7 +28,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
     private volatile GodotPictures? _pictures;
     private volatile bool _isQuiet;
 
-    // The first errors of this run, for the user.
     public string Errors
     {
         get
@@ -53,7 +50,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         _output = Task.WhenAll(CopyAsync(process.StandardOutput), CopyAsync(process.StandardError));
     }
 
-    // Throws IOException when the program does not start.
     public static GodotProcess Start(string editor, string directory, string runner, string socketPath, GodotChannel.MessageHandler handler, GameLog log, TimeProvider timeProvider)
     {
         File.Delete(socketPath);
@@ -66,13 +62,11 @@ internal sealed partial class GodotProcess : IAsyncDisposable
             var startInfo = CreateStartInfo(editor, [
                 "--path", directory,
 
-                // How the editor shows a game inside its own window: with a debugger, and drawing into no window of its own.
                 "--embedded",
                 "--remote-debug", "unix://" + socketPath,
                 "--wid", "1",
                 "--editor-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture),
 
-                // A game that stops at an error would stand still with nobody to go on.
                 "--ignore-error-breaks",
                 "--skip-breakpoints",
                 "--no-header",
@@ -87,7 +81,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
     }
 
-    // The errors of the compiler, or empty. Godot could build it too, but hides the errors and rewrites old projects without asking.
     public static async Task<string> BuildAsync(string dotnet, string projectPath, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo(dotnet, ["build", projectPath, "--nologo", "-v", "q", "-clp:NoSummary;ErrorsOnly"]) { WorkingDirectory = Path.GetDirectoryName(projectPath)! };
@@ -102,7 +95,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         return string.Join('\n', errors) is { Length: > 0 } text ? text : result.Output;
     }
 
-    // Brings the project's cache up to date, as the editor does when it opens.
     public static async Task ImportAsync(string editor, string directory, GameLog log, CancellationToken cancellationToken)
     {
         using var process = Process.Start(CreateStartInfo(editor, ["--headless", "--path", directory, "--import"])) ?? throw new IOException("Godot did not start.");
@@ -119,7 +111,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
     }
 
-    // Null when the game ends before it connects. The caller starts the channel.
     public async Task<GodotChannel?> ConnectAsync(CancellationToken cancellationToken)
     {
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -138,7 +129,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         return channel;
     }
 
-    // The game connects a second time for its pictures, once it runs.
     public async Task ReceivePicturesAsync(FrameBuffer frames, Action received, CancellationToken cancellationToken)
     {
         try
@@ -149,7 +139,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException)
         {
-            // The game ended first.
         }
     }
 
@@ -158,7 +147,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         await _process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         await _output.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        // A picture still on its way would look like a running game.
         if (_pictures is { } pictures)
         {
             await pictures.Closed.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -167,13 +155,11 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         return _process.ExitCode;
     }
 
-    // The next run writes the log.
     public void Mute()
     {
         _isQuiet = true;
     }
 
-    // Lets the game save what it saves when its window closes.
     public async ValueTask DisposeAsync()
     {
         _channel?.SendCommand("canopy:close");
@@ -233,7 +219,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
     }
 
-    // The rest is progress.
     private static async Task CopyErrorsAsync(StreamReader reader, GameLog log, CancellationToken cancellationToken)
     {
         var isError = false;
@@ -250,7 +235,6 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
     }
 
-    // The indented lines that follow say where it happened.
     private static bool IsError(string line, bool wasError)
     {
         return line.StartsWith("ERROR:", StringComparison.Ordinal)

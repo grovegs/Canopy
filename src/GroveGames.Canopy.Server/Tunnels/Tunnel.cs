@@ -7,8 +7,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Server.Tunnels;
 
-// Gives this computer an address on the internet through a tunnel of Cloudflare, without an account.
-// The address lasts as long as cloudflared runs, so it keeps running when Canopy closes, and the next Canopy goes on with it.
 public sealed class Tunnel : IAsyncDisposable
 {
     private const int StatusPort = 47811;
@@ -18,7 +16,6 @@ public sealed class Tunnel : IAsyncDisposable
     private static readonly TimeSpan s_answerTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(45);
 
-    // Whoever asks for a new name too early is told for a minute that it does not exist.
     private static readonly TimeSpan s_settle = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan s_watch = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan s_patience = TimeSpan.FromMinutes(2);
@@ -39,7 +36,6 @@ public sealed class Tunnel : IAsyncDisposable
     public Uri? Address => _address;
     public TunnelStatus Status => _status;
 
-    // Comes from any thread.
     public event Action? Changed;
 
     public Tunnel(string dataDirectory, TimeProvider timeProvider) : this(dataDirectory, new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, null, timeProvider)
@@ -62,7 +58,6 @@ public sealed class Tunnel : IAsyncDisposable
         _task = Task.CompletedTask;
     }
 
-    // Leads to this port of this computer.
     public void Start(int port)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -78,7 +73,6 @@ public sealed class Tunnel : IAsyncDisposable
         _task = Task.Run(() => RunAsync(port, _stopSource.Token));
     }
 
-    // Also gives up the address.
     public async Task StopAsync()
     {
         await LeaveAsync().ConfigureAwait(false);
@@ -135,7 +129,6 @@ public sealed class Tunnel : IAsyncDisposable
         }
     }
 
-    // One that an earlier Canopy opened.
     private async Task<Uri?> FindAsync(int port, CancellationToken cancellationToken)
     {
         using var process = FindProcess(port);
@@ -153,7 +146,6 @@ public sealed class Tunnel : IAsyncDisposable
     {
         var program = await _getProgram(cancellationToken).ConfigureAwait(false);
 
-        // Without one of its own it takes the one the user may have for another tunnel.
         await using (var config = PrivateFiles.Open(_configPath, FileMode.Create))
         {
             await config.WriteAsync("no-autoupdate: true\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
@@ -181,7 +173,6 @@ public sealed class Tunnel : IAsyncDisposable
 
     private void Launch(string program, int port)
     {
-        // It writes to nothing, because it would end with the first line after Canopy has closed.
         var start = new ProcessStartInfo(program) { UseShellExecute = false, StartDetached = true };
 
         foreach (var argument in (ReadOnlySpan<string>)["tunnel", "--config", _configPath, "--no-autoupdate", "--management-diagnostics=false", "--metrics", $"127.0.0.1:{StatusPort}", "--url", $"http://localhost:{port}"])
@@ -199,7 +190,6 @@ public sealed class Tunnel : IAsyncDisposable
         state.Write(string.Create(CultureInfo.InvariantCulture, $"{process.Id} {process.StartTime.ToUniversalTime().Ticks} {port}"));
     }
 
-    // Returns when the tunnel is broken for good. After a pause of the network it comes back by itself, with the same address.
     private async Task WatchAsync(CancellationToken cancellationToken)
     {
         var connectedAt = _timeProvider.GetTimestamp();
@@ -243,12 +233,10 @@ public sealed class Tunnel : IAsyncDisposable
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            // Another program has the port.
             return null;
         }
     }
 
-    // Returns null when nobody answers.
     private async Task<(HttpStatusCode Status, string Text)?> GetAsync(Uri address, CancellationToken cancellationToken)
     {
         using var timeout = new CancellationTokenSource(s_answerTimeout, _timeProvider);
@@ -265,7 +253,6 @@ public sealed class Tunnel : IAsyncDisposable
         }
     }
 
-    // The number of a process is used again after it ended, so the time it started has to match too.
     private Process? FindProcess(int? port)
     {
         if (!File.Exists(_statePath) || File.ReadAllText(_statePath).Split(' ') is not [var id, var startedAt, var openPort]
@@ -288,7 +275,6 @@ public sealed class Tunnel : IAsyncDisposable
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception)
         {
-            // It ended, or belongs to somebody else.
         }
 
         process?.Dispose();
@@ -305,7 +291,6 @@ public sealed class Tunnel : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
         {
-            // It ended by itself in the meantime.
         }
     }
 

@@ -4,8 +4,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines;
 
-// What the game writes, for the agent, who pays for every line. A line that repeats, often once per frame, is written ten times.
-// After the limit only errors go on.
 internal sealed class GameLog : IDisposable
 {
     private const int MaxLines = 500;
@@ -29,7 +27,6 @@ internal sealed class GameLog : IDisposable
         _counts = [];
     }
 
-    // What is wrong with the game, for the user. Empty when nothing is.
     public static string ReadErrors(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -82,7 +79,6 @@ internal sealed class GameLog : IDisposable
                 return;
             }
 
-            // An indented line belongs to the one before it.
             var isDetail = line.Length == 0 || char.IsWhiteSpace(line[0]);
 
             if (!isDetail)

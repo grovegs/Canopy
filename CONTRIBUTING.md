@@ -86,7 +86,7 @@ Unreal, GameMaker, Defold, your own engine, another coding agent: all are welcom
 - Canopy is published with Native AOT: no reflection, and no warnings.
 - No primary constructors. Private fields are named `_camelCase`.
 - What runs for every frame, input or network message allocates nothing.
-- Comments are rare and say why.
+- No comments, except for truly low-level work such as who frees native memory. Reasons go in `docs/design.md`.
 - Everything is in English, including commits.
 
 A change in behavior needs a test. If it changes how something is designed, change `docs/design.md` in the same pull request.

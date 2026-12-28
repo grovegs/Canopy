@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Agents;
 
-// Reads what a CLI wrote, which can be missing or of another kind in the next version.
 internal static class AgentJson
 {
     public static string? GetString(JsonElement element, ReadOnlySpan<byte> name)

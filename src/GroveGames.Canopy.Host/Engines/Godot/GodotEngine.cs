@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// Runs a Godot project out of sight. Nothing is added to the project.
 public sealed class GodotEngine : IEngine
 {
     private const string Restart = "restart";
@@ -21,7 +20,6 @@ public sealed class GodotEngine : IEngine
     public ImmutableArray<EngineCommand> Commands => s_commands;
     public string Icon => "M3,6 L3,3 L5,4 L6.5,2 L9.5,2 L11,4 L13,3 L13,6 L14.5,8 L14.5,11 Q8,16.5 1.5,11 L1.5,8 Z M5.5,8.5 L5.5,9.5 M10.5,8.5 L10.5,9.5 M8,9 L8,11";
 
-    // Without an editor it looks for the installed one.
     public GodotEngine(string dataDirectory, string? editor, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -91,7 +89,6 @@ public sealed class GodotEngine : IEngine
         return Task.CompletedTask;
     }
 
-    // Only the game runs, so there is nothing unsaved.
     public async Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
     {
         await GetGame(directory).CloseAsync().ConfigureAwait(false);

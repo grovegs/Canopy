@@ -11,7 +11,6 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// Chooses the computer whose tabs the phone lists.
 internal sealed class ComputersSheet : StackPanel
 {
     private const string SelectedIcon = "M2,8.5 L6,12.5 L14,4";

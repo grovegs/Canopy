@@ -6,7 +6,6 @@ namespace GroveGames.Canopy.Host.Tests.Remote;
 
 public sealed class RemoteClientTests
 {
-    // Calls back when a timer is disposed, which here is right after the attempt failed and before the client looks at it.
     private sealed class TestTimeProvider : TimeProvider
     {
         private readonly Action _timerDisposed;

@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// The conversation of one project with its agent.
 internal sealed class AgentChat : IAsyncDisposable
 {
     private const string RunningCommand = "Working on it…";
@@ -39,7 +38,6 @@ internal sealed class AgentChat : IAsyncDisposable
     private bool _isChoosing;
     private bool _disposed;
 
-    // Null until the user has chosen one for this conversation.
     public IAgent? Agent => _agent;
     public bool CanChooseAgent => _installed.Length > 1;
     public string Title => _log.Title;
@@ -52,7 +50,6 @@ internal sealed class AgentChat : IAsyncDisposable
     public WaitingMessage? Waiting => _waiting;
     public ImmutableArray<AgentOption> Options => _features.Options;
 
-    // A long reply arrives in many small pieces. Its text is put together only when somebody looks.
     public IReadOnlyList<ChatMessage> Messages
     {
         get
@@ -143,7 +140,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // The tab is closing.
         }
     }
 
@@ -154,7 +150,6 @@ internal sealed class AgentChat : IAsyncDisposable
             return false;
         }
 
-        // What still waits from before goes first.
         var next = _waiting?.Add(text, files) ?? new WaitingMessage(text, files);
 
         if (_isWorking)
@@ -168,7 +163,6 @@ internal sealed class AgentChat : IAsyncDisposable
         return true;
     }
 
-    // Not part of the conversation: the agent does not see it, and it is not saved.
     public void StartCommand(string command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -181,7 +175,6 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        // It is gone when the user opened another chat.
         if (_messages.FindLastIndex(static message => message.Kind == ChatMessageKind.Result && message.Text == RunningCommand) is >= 0 and var index)
         {
             _messages[index] = new ChatMessage(ChatMessageKind.Result, result);
@@ -228,7 +221,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    // The message can be on its way already when another device asks for this, and must not be stopped then.
     public void SendNow()
     {
         if (_waiting is not null)
@@ -237,7 +229,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    // Two devices can answer the same request. Only the first one counts.
     public async void Answer(string permissionId, AgentPermissionAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(permissionId);
@@ -260,7 +251,6 @@ internal sealed class AgentChat : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    // Nothing can be sent until the agent has let go of the conversation it was in.
     public async void Switch(Action change)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -315,7 +305,6 @@ internal sealed class AgentChat : IAsyncDisposable
         Changed?.Invoke();
     }
 
-    // Conversations from before there was a choice belong to the first agent.
     private IAgent? FindOwner()
     {
         var id = _log.AgentId ?? (_log.Title.Length > 0 || _log.SessionId is not null ? _agents[0].Id : null);
@@ -345,7 +334,6 @@ internal sealed class AgentChat : IAsyncDisposable
         _agent = null;
         _isChoosing = true;
 
-        // By name and all alike, because Canopy recommends none of them.
         var actions = offered.OrderBy(static agent => agent.Name, StringComparer.Ordinal).Select(agent => _actions.Add(agent.Name, false, () => Choose(agent), agent.Icon)).ToArray();
         ShowNotice("Which agent do you want to use?", details, actions);
     }
@@ -358,7 +346,6 @@ internal sealed class AgentChat : IAsyncDisposable
 
     private void ShowSignIn(IAgent agent, AgentStatus status)
     {
-        // A conversation cannot move to another agent, but an empty one can.
         WorkspaceAction[] others = _agents.Length > 1 && _messages.Count == 0 && _log.Title.Length == 0 ? [_actions.Add("Choose another agent", false, ChooseAnother)] : [];
         _isChoosing = true;
 
@@ -486,7 +473,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // The tab is closing.
         }
     }
 
@@ -495,7 +481,6 @@ internal sealed class AgentChat : IAsyncDisposable
         _settings = Replace(_settings, optionId, value);
         AgentSettingsFile.Save(_project.GetAgentSettingsPath(_agent!.Id), _settings);
 
-        // Some agents take seconds to say what the choice changed.
         _features = new AgentFeatures([.. Options.Select(option => option.Id == optionId ? new AgentOption(option.Id, option.Name, value, option.Choices) : option)], _features.Commands);
         Changed?.Invoke();
         _featuresTask = LoadFeaturesAsync();
@@ -506,7 +491,6 @@ internal sealed class AgentChat : IAsyncDisposable
         return [.. settings.Where(setting => setting.Id != optionId), new AgentSetting(optionId, value)];
     }
 
-    // What was chosen before and the agent still offers.
     private ImmutableArray<AgentSetting> GetSettings()
     {
         return [.. Options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
@@ -543,7 +527,6 @@ internal sealed class AgentChat : IAsyncDisposable
             await _featuresTask;
             var settings = GetSettings();
 
-            // Every agent can continue a conversation with other settings, but not all can change them on the way.
             if (_session is not null && (settings.Length != _sessionSettings.Length || settings.Except(_sessionSettings).Any()))
             {
                 await CloseSessionAsync();
@@ -560,7 +543,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // The tab is closing.
         }
         catch (System.ComponentModel.Win32Exception exception)
         {
@@ -577,7 +559,6 @@ internal sealed class AgentChat : IAsyncDisposable
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
         {
-            // The tab is closing.
         }
     }
 
@@ -678,7 +659,6 @@ internal sealed class AgentChat : IAsyncDisposable
         _isReplyShown = false;
     }
 
-    // The CLI no longer has the conversation, for example because it cleaned up old ones.
     private async Task RestartAsync()
     {
         _log.SetSession(null);
@@ -704,7 +684,6 @@ internal sealed class AgentChat : IAsyncDisposable
         MessagesChanged?.Invoke(_messages.Count - 1);
     }
 
-    // Goes after a reply that is still being written, which then has all of its text.
     private void AddMessage(ChatMessageKind kind, string text)
     {
         if (_isReplyShown)

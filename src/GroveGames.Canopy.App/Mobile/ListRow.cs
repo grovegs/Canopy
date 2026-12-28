@@ -6,7 +6,6 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Mobile;
 
-// One line of a list on a phone, wide enough for a finger.
 internal static class ListRow
 {
     public const string AddIcon = "M8,2 V14 M2,8 H14";
@@ -35,7 +34,6 @@ internal static class ListRow
         return button;
     }
 
-    // A name and, when there is something to say about it, a line below.
     public static StackPanel CreateText(string text, string details, bool needsAnswer)
     {
         var panel = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = text, FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis } } };

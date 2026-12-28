@@ -4,7 +4,6 @@ using System.Text;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// What a new device needs to find this computer, recognize it and be let in once.
 public sealed class PairingLink
 {
     private const string Prefix = "canopy://pair?";

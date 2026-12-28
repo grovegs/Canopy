@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Desktop.Updates;
 
-// Such as 1.2.3 for Canopy and 1.2.3-dev for Canopy Dev.
 internal readonly struct AppVersion
 {
     private const string DevelopmentSuffix = "-dev";
@@ -12,7 +11,6 @@ internal readonly struct AppVersion
 
     public bool IsDevelopment => _isDevelopment;
 
-    // Only the release gives a version. What somebody builds has none, and is not replaced by ours.
     public bool IsLocal => _number is null or { Major: 0, Minor: 0, Build: 0 };
 
     public AppVersion(Version number, bool isDevelopment)

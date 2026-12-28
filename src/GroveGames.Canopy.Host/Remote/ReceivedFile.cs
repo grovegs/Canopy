@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// A file another device sends for the agent. It goes into a folder of its own, so it never replaces another one.
 internal sealed class ReceivedFile : IAsyncDisposable
 {
     public const long MaxLength = 100 * 1024 * 1024;
@@ -14,7 +13,6 @@ internal sealed class ReceivedFile : IAsyncDisposable
     private bool _isComplete;
     private bool _disposed;
 
-    // The name comes from the other device and says nothing about where the file goes.
     public ReceivedFile(string directory, string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -45,12 +43,10 @@ internal sealed class ReceivedFile : IAsyncDisposable
         }
         catch (IOException)
         {
-            // The disk is full, for example. The device learns it at the end.
             _isBroken = true;
         }
     }
 
-    // Returns where the file is, or null when not all of it is there.
     public async Task<string?> CompleteAsync(long length)
     {
         _isComplete = !_isBroken && !_disposed && _stream.Length == length;
@@ -88,7 +84,6 @@ internal sealed class ReceivedFile : IAsyncDisposable
 
         if (result.Length > MaxNameLength)
         {
-            // The end says what kind of file it is.
             result = result[^MaxNameLength..].TrimStart(' ', '.');
         }
 

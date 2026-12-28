@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// A device that may connect here, or a computer this one may connect to. Only the latter has addresses.
 public sealed class RemotePeer
 {
     private readonly string _fingerprint;

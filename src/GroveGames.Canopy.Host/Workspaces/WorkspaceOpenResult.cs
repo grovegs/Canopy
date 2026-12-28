@@ -7,7 +7,6 @@ public readonly struct WorkspaceOpenResult
 
     public WorkspaceOpenStatus Status => _status;
 
-    // The tab that was opened, or the one that has the project already.
     public ulong Id => _id;
 
     public WorkspaceOpenResult(WorkspaceOpenStatus status, ulong id)

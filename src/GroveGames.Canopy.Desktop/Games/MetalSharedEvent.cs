@@ -3,7 +3,6 @@ using System.Runtime.Versioning;
 
 namespace GroveGames.Canopy.Desktop.Games;
 
-// The timeline semaphore Avalonia's Metal interop asks for.
 [SupportedOSPlatform("macos")]
 internal sealed partial class MetalSharedEvent : IDisposable
 {

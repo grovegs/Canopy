@@ -4,13 +4,11 @@ using Avalonia.Media;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// A file the user added to the message they are writing.
 internal sealed class AttachedFile : Border
 {
     private readonly CancellationTokenSource _source;
     private string? _path;
 
-    // Where the agent finds it. Null until it is on the agent's computer.
     public string? Path => _path;
     public CancellationToken Removed => _source.Token;
 

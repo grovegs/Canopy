@@ -2,7 +2,6 @@
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
-// What stays the same for as long as a tab is open.
 public sealed class WorkspaceInfo
 {
     private readonly ulong _id;
@@ -11,12 +10,10 @@ public sealed class WorkspaceInfo
     private readonly string _engineName;
     private readonly string _engineIcon;
 
-    // Belongs to the folder, so a tab has the same one after a restart.
     public ulong Id => _id;
     public string Name => _name;
     public string Directory => _directory;
 
-    // Both are empty for a project without a known engine.
     public string EngineName => _engineName;
     public string EngineIcon => _engineIcon;
 

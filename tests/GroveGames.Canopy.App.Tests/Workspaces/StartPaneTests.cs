@@ -97,7 +97,6 @@ public sealed class StartPaneTests
 
     private static string[] GetGames(StartPane pane)
     {
-        // A text box tells about its new text a moment later.
         Dispatcher.UIThread.RunJobs();
         pane.UpdateLayout();
         return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().First().Text!)];

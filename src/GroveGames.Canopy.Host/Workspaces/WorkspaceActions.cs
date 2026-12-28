@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Workspaces;
 
-// What the buttons shown right now do.
 internal sealed class WorkspaceActions
 {
     private readonly Dictionary<int, Action> _actions;

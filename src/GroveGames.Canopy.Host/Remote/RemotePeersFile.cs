@@ -35,7 +35,6 @@ public sealed class RemotePeersFile
         return Find(Peers, fingerprint) >= 0;
     }
 
-    // Adds a peer, or replaces what was known about it.
     public void Set(RemotePeer peer)
     {
         ArgumentNullException.ThrowIfNull(peer);
@@ -73,7 +72,6 @@ public sealed class RemotePeersFile
         return -1;
     }
 
-    // Whoever is in this file may connect, so a file that cannot be read lets nobody in.
     private static ImmutableArray<RemotePeer> Load(string path)
     {
         try

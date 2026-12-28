@@ -7,7 +7,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Godot;
 
-// Runs a real Godot where there is one, because the runner only means something inside it.
 public sealed class GodotEngineTests : IAsyncLifetime
 {
     private const string Settings = """
@@ -69,7 +68,6 @@ public sealed class GodotEngineTests : IAsyncLifetime
 
     public GodotEngineTests()
     {
-        // A socket has a short path, so this one does not live in the long folder for temporary files.
         var root = Path.Combine("/tmp", "canopy-" + Path.GetRandomFileName()[..6]);
         _directory = Path.Combine(root, "Game");
         _data = Path.Combine(root, "data");
@@ -127,7 +125,6 @@ public sealed class GodotEngineTests : IAsyncLifetime
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
     }
 
-    // From the part of a JPEG that starts with FF C0 or FF C2.
     private static GameSize ReadSize(ReadOnlySpan<byte> jpeg)
     {
         var position = 2;

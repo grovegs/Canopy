@@ -12,7 +12,6 @@ using SkiaSharp;
 
 namespace GroveGames.Canopy.App.Games;
 
-// Shows a game that comes as JPEGs or as pixels.
 internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 {
     private readonly IGameStream _stream;
@@ -50,17 +49,14 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 
     public override void Render(DrawingContext context)
     {
-        // Without a fill the control takes no pointer input.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
 
         if (_shown is { } shown)
         {
-            // While the window changes its size, frames of the old one still arrive.
             context.DrawImage(shown, GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height));
         }
     }
 
-    // Off the UI thread, because a large frame takes several milliseconds.
     void IThreadPoolWorkItem.Execute()
     {
         if (_stream.TryTakeFrame(ref _frame, out var length) && Read(length))
@@ -105,7 +101,6 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
     {
         var usage = KeyUsage.Get(e.PhysicalKey);
 
-        // Cmd belongs to the app and the system, not to the game.
         if (!IsRunning || usage == 0 || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
         {
             return;
@@ -144,7 +139,6 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             return;
         }
 
-        // Another device may have given the game a size that does not fit here.
         var picture = _shown is { } shown ? GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height) : new Rect(Bounds.Size);
         var point = e.GetPosition(this);
         var gameButton = button switch
@@ -156,7 +150,6 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
         _stream.SendPointer(phase, gameButton, (point.X - picture.X) / picture.Width, (point.Y - picture.Y) / picture.Height);
     }
 
-    // Frames that come while one is being decoded or shown wait in the stream, where only the newest stays.
     private void Decode()
     {
         if (Interlocked.Exchange(ref _isDecoding, 1) == 0)

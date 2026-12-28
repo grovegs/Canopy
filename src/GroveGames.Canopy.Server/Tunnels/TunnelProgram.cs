@@ -5,7 +5,6 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Server.Tunnels;
 
-// Downloads cloudflared once. Nothing of it is used unless it is exactly the file Canopy was tested with.
 internal sealed class TunnelProgram
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromMinutes(10);
@@ -27,7 +26,6 @@ internal sealed class TunnelProgram
         _timeProvider = timeProvider;
     }
 
-    // Returns its path. Throws InvalidDataException when the download is another file.
     public async Task<string> GetAsync(CancellationToken cancellationToken)
     {
         var path = Path.Combine(_directory, _release.Name);

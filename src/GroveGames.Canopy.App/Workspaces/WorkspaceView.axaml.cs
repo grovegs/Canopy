@@ -7,7 +7,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
 
-// Shows one tab: its game on the left and its chat on the right.
 public sealed partial class WorkspaceView : UserControl
 {
     private const double MinGameWidth = 240;
@@ -116,7 +115,6 @@ public sealed partial class WorkspaceView : UserControl
         _workspaces.RemoveSize(size);
     }
 
-    // Nobody sees the game behind a chat that fills the screen, so it sends no frames.
     private void ShowMode()
     {
         if (!IsVisible)
@@ -179,7 +177,6 @@ public sealed partial class WorkspaceView : UserControl
         }
     }
 
-    // A question covers the running game, which stands still until it is answered.
     private void ShowPanel()
     {
         StatusPanel.IsVisible = _workspace.State.IsAsking || _game is not { IsRunning: true };

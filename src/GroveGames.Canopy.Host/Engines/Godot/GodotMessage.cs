@@ -4,7 +4,6 @@ using System.Text;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
-// A message of Godot's debugger: its length, then a list of a name, a thread and the values. Each value starts with its kind, all little-endian.
 internal readonly ref struct GodotMessage
 {
     public const int HeaderSize = 4;
@@ -23,7 +22,6 @@ internal readonly ref struct GodotMessage
         _name = name;
     }
 
-    // Takes a message without its length. One that makes no sense has no name.
     public static GodotMessage Parse(ReadOnlySpan<byte> content)
     {
         if (!TryReadWord(ref content, out var kind) || (kind & KindMask) != (int)GodotValueKind.List || !TryReadWord(ref content, out _)
@@ -36,7 +34,6 @@ internal readonly ref struct GodotMessage
         return new GodotMessage(name);
     }
 
-    // A number becomes the first value.
     public static void Write(IBufferWriter<byte> writer, string name, int? number, params ReadOnlySpan<GodotValue> values)
     {
         ArgumentNullException.ThrowIfNull(writer);

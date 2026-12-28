@@ -2,18 +2,15 @@
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// The parts of one message from the browser, without copying them.
 internal readonly ref struct BrowserMessage
 {
     private readonly long _id;
     private readonly ReadOnlySpan<byte> _method;
     private readonly ReadOnlySpan<byte> _content;
 
-    // Zero for an event.
     public long Id => _id;
     public ReadOnlySpan<byte> Method => _method;
 
-    // The parameters of an event or the result of a command. Empty when the command failed.
     public ReadOnlySpan<byte> Content => _content;
 
     private BrowserMessage(long id, ReadOnlySpan<byte> method, ReadOnlySpan<byte> content)

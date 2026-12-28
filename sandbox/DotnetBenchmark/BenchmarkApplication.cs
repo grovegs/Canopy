@@ -16,7 +16,6 @@ public sealed class BenchmarkApplication : Application
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
-    // Every benchmark has a thread of its own, but the interface has only one.
     public static void Run(Action action)
     {
         s_session.Dispatch(action, CancellationToken.None).GetAwaiter().GetResult();

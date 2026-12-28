@@ -75,7 +75,6 @@ internal sealed class GameView : Control, IGameView
 
     public override void Render(DrawingContext context)
     {
-        // Without a fill the control takes no pointer input.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
     }
 
@@ -136,7 +135,6 @@ internal sealed class GameView : Control, IGameView
     {
         var usage = KeyUsage.Get(e.PhysicalKey);
 
-        // Cmd belongs to the app and the system, not to the game.
         if (!IsRunning || usage == 0 || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
         {
             return;
@@ -252,7 +250,6 @@ internal sealed class GameView : Control, IGameView
         }
     }
 
-    // Frames of the old surfaces mean nothing to the new ones, where the same slot may already be in use.
     private void ForgetFrames()
     {
         Interlocked.Exchange(ref _pendingSlot, NoSlot);
@@ -271,7 +268,6 @@ internal sealed class GameView : Control, IGameView
         Dispatcher.UIThread.Post(async () => await ReplaceSurfacesAsync(null));
     }
 
-    // Only the newest frame matters, so one the UI thread has not taken yet goes back unseen.
     private void OnFrameReady(int slot)
     {
         if (_isPaused)
@@ -306,7 +302,6 @@ internal sealed class GameView : Control, IGameView
             return;
         }
 
-        // The game announces a frame only after the GPU finished it, so the first event is already met.
         var value = ++_signalValue;
         await _surface!.UpdateWithTimelineSemaphoresAsync(_images[slot], _wait!, 0, _signal!, value);
         _shownFrames++;

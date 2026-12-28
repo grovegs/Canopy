@@ -6,8 +6,6 @@ using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 
-// Turns the pictures of a game into H.264 with the media hardware. Every frame needs the ones before it, so all have to arrive.
-// The hardware works on two frames at once. One at a time is too slow for 60 a second at the size of a phone, and a third one only waits.
 internal sealed unsafe class AppleVideoEncoder : IDisposable
 {
     private const uint Jpeg = 0x6A706567;
@@ -40,7 +38,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
     private volatile bool _needsKeyFrame;
     private bool _disposed;
 
-    // In bits per second.
     public int BitRate => _bitRate;
 
     public bool CanSubmit
@@ -54,7 +51,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         }
     }
 
-    // The action comes from a thread of the system when a frame can be taken.
     public AppleVideoEncoder(int bitRate, Action encoded)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitRate);
@@ -82,7 +78,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         }
     }
 
-    // The next frame then needs no others.
     public void RequestKeyFrame()
     {
         _needsKeyFrame = true;
@@ -101,7 +96,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         return pixels != 0 && TrySubmit(pixels, time);
     }
 
-    // Takes a pixel buffer. The time is in milliseconds and only grows. Returns before the frame is encoded.
     public bool TrySubmit(nint pixels, long time)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -125,7 +119,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
             return true;
         }
 
-        // Then the callback does not come.
         lock (_lock)
         {
             _working--;
@@ -135,7 +128,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         return false;
     }
 
-    // Trades the caller's buffer for the one with the oldest frame, so nothing is copied.
     public bool TryTake(ref byte[] buffer, out int length)
     {
         ArgumentNullException.ThrowIfNull(buffer);
@@ -156,7 +148,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         }
     }
 
-    // Waits until everything that was submitted can be taken.
     public void Finish()
     {
         if (_session != 0)
@@ -210,7 +201,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         Close();
         nint session;
 
-        // Colors have half the resolution, so both sides are even.
         if (VTCompressionSessionCreate(0, Math.Max(width & ~1, 2), Math.Max(height & ~1, 2), H264, 0, 0, 0, &OnEncoded, GCHandle.ToIntPtr(_self), &session) != 0)
         {
             return false;
@@ -224,13 +214,11 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         Set("kVTCompressionPropertyKey_AllowFrameReordering", False);
         Set("kVTCompressionPropertyKey_ProfileLevel", GetConstant(VideoToolbox, "kVTProfileLevel_H264_High_AutoLevel"));
 
-        // The colors of a JPEG. Without these a decoder takes them for the ones of television, and everything turns bluish.
         Set("kVTCompressionPropertyKey_YCbCrMatrix", AppleColors.Matrix);
         Set("kVTCompressionPropertyKey_ColorPrimaries", AppleColors.Primaries);
         Set("kVTCompressionPropertyKey_TransferFunction", AppleColors.Transfer);
         SetNumber(GetConstant(VideoToolbox, "kVTCompressionPropertyKey_ExpectedFrameRate"), FramesPerSecond);
 
-        // Nothing gets lost on the way, so a frame that needs no others comes only on request.
         SetNumber(GetConstant(VideoToolbox, "kVTCompressionPropertyKey_MaxKeyFrameInterval"), int.MaxValue);
         SetNumber(_bitRateKey, _bitRate);
         return true;
@@ -268,7 +256,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         }
     }
 
-    // Frames come in the order they were submitted, one at a time.
     private void Receive(nint sample, bool isKeyFrame)
     {
         lock (_lock)
@@ -283,7 +270,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
             }
             else
             {
-                // The ones after it need what is missing now.
                 _needsKeyFrame = true;
             }
         }
@@ -331,7 +317,6 @@ internal sealed unsafe class AppleVideoEncoder : IDisposable
         return start + length;
     }
 
-    // The two sets that a decoder needs before anything else.
     private static int CopyParameters(nint format, int following, ref byte[] buffer)
     {
         var length = 0;

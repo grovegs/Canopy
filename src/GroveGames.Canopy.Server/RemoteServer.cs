@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GroveGames.Canopy.Server;
 
-// Lets paired devices in. It exists only while remote access is on, so nothing listens before or after.
 public sealed class RemoteServer : IAsyncDisposable
 {
     private const int MaxStrangers = 8;
@@ -44,10 +43,8 @@ public sealed class RemoteServer : IAsyncDisposable
 
     public int Port => _port;
 
-    // Whoever handles it reads the connection and disposes it when it ends.
     public event Action<RemoteConnection>? Connected;
 
-    // The allow function asks the user about a new device, by the name the device gave itself.
     public RemoteServer(RemoteIdentity identity, RemotePeersFile devices, string name, IPEndPoint endPoint, Func<string, CancellationToken, Task<bool>> allow, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -73,7 +70,6 @@ public sealed class RemoteServer : IAsyncDisposable
         _application = CreateApplication(endPoint);
     }
 
-    // Throws IOException when another program has the port.
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await _application.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -81,13 +77,11 @@ public sealed class RemoteServer : IAsyncDisposable
         _port = new Uri(address.Replace("[::]", "localhost", StringComparison.Ordinal)).Port;
     }
 
-    // Replaces the last link, which then no longer works.
     public PairingLink CreateLink()
     {
         return new PairingLink(_identity.Fingerprint, _secret.Create(), GetAddresses());
     }
 
-    // The devices that are connected learn it at once, because they may leave this network next.
     public async Task SetTunnelAsync(Uri? address)
     {
         RemoteConnection[] welcomed;
@@ -113,7 +107,6 @@ public sealed class RemoteServer : IAsyncDisposable
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
             {
-                // It left, and is told when it comes back.
             }
         }
     }
@@ -126,7 +119,6 @@ public sealed class RemoteServer : IAsyncDisposable
         }
     }
 
-    // Also ends the connections the device has now.
     public async Task RemoveAsync(string fingerprint)
     {
         RemoteConnection[] removed;
@@ -159,7 +151,6 @@ public sealed class RemoteServer : IAsyncDisposable
         await _application.DisposeAsync().ConfigureAwait(false);
     }
 
-    // Shown to the user in the question whether to let the device in, so it must not be able to look like something else.
     internal static string CleanName(string name)
     {
         var clean = new string([.. name.Where(static letter => char.IsLetterOrDigit(letter) || letter is ' ' or '-' or '_' or '.' or '\'' or '\u2019' or '(' or ')').Take(MaxNameLength)]).Trim();
@@ -199,7 +190,6 @@ public sealed class RemoteServer : IAsyncDisposable
         }
         catch (Exception exception) when (exception is AuthenticationException or IOException or WebSocketException or OperationCanceledException or JsonException)
         {
-            // A stranger that does not speak the protocol, gave up or took too long.
         }
         finally
         {
@@ -211,7 +201,6 @@ public sealed class RemoteServer : IAsyncDisposable
             return;
         }
 
-        // The WebSocket lives only as long as this request.
         await using (connection)
         {
             lock (_lock)
@@ -230,7 +219,6 @@ public sealed class RemoteServer : IAsyncDisposable
         }
     }
 
-    // Returns the connection once the device is known and allowed.
     private async Task<RemoteConnection?> AdmitAsync(WebSocket socket, CancellationToken left)
     {
         using var timeout = new CancellationTokenSource(s_helloTimeout, _timeProvider);
@@ -293,7 +281,6 @@ public sealed class RemoteServer : IAsyncDisposable
             return RemoteConnectStatus.NotPaired;
         }
 
-        // The question goes away with the device, so nobody allows one that has given up.
         using var timeout = new CancellationTokenSource(s_allowTimeout, _timeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, _disposeSource.Token, left);
 
@@ -306,7 +293,6 @@ public sealed class RemoteServer : IAsyncDisposable
         return RemoteConnectStatus.Connected;
     }
 
-    // A device can be removed, or the server stopped, while it is connecting.
     private bool Register(RemoteConnection connection, string name, bool takesVideo)
     {
         lock (_lock)
@@ -328,7 +314,6 @@ public sealed class RemoteServer : IAsyncDisposable
         return [.. GetAddresses().Select(static address => address.ToString())];
     }
 
-    // The .local name keeps working when the router gives the computer another address.
     private ImmutableArray<Uri> GetAddresses()
     {
         if (IPAddress.IsLoopback(_endPoint.Address))

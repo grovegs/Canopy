@@ -3,7 +3,6 @@ using System.Net.WebSockets;
 
 namespace GroveGames.Canopy.Host.Remote;
 
-// Messages to and from one paired device. One reader at a time, any number of writers.
 public sealed class RemoteConnection : IAsyncDisposable
 {
     private const int HeaderSize = 4;
@@ -44,13 +43,11 @@ public sealed class RemoteConnection : IAsyncDisposable
         _maxMessage = MaxFirstMessage;
     }
 
-    // Throws IOException when the other side is gone.
     public ValueTask SendAsync(ReadOnlyMemory<byte> message, CancellationToken cancellationToken)
     {
         return SendAsync(message, default, cancellationToken);
     }
 
-    // Sends both parts as one message.
     public async ValueTask SendAsync(ReadOnlyMemory<byte> start, ReadOnlyMemory<byte> rest, CancellationToken cancellationToken)
     {
         var length = start.Length + rest.Length;
@@ -68,7 +65,6 @@ public sealed class RemoteConnection : IAsyncDisposable
             start.Span.CopyTo(_sendBuffer.AsSpan(HeaderSize));
             rest.Span.CopyTo(_sendBuffer.AsSpan(HeaderSize + start.Length));
 
-            // Half a message would garble all that follow, so a send that began is not cancelled.
             await _stream.WriteAsync(_sendBuffer.AsMemory(0, size), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is WebSocketException or ObjectDisposedException or NotSupportedException)
@@ -81,7 +77,6 @@ public sealed class RemoteConnection : IAsyncDisposable
         }
     }
 
-    // The memory is valid until the next call. Empty means the connection ended.
     public async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken cancellationToken)
     {
         try
@@ -117,13 +112,11 @@ public sealed class RemoteConnection : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or NotSupportedException)
         {
-            // It was already gone.
         }
 
         _closed.TrySetResult();
     }
 
-    // Until then the other side is a stranger and may send only little.
     internal void Accept(string name, bool takesVideo = false)
     {
         _name = name;

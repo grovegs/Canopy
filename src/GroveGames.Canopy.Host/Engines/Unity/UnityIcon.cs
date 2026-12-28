@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.Host.Engines.Unity;
 
-// Finds the icon the user gave the game in the Player settings.
 internal static class UnityIcon
 {
     private const string GuidMark = "guid: ";
@@ -21,7 +20,6 @@ internal static class UnityIcon
         }
     }
 
-    // The default icon comes first in the file, then those of each platform.
     internal static List<string> ReadGuids(IEnumerable<string> settings)
     {
         var guids = new List<string>();

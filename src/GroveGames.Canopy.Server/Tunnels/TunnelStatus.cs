@@ -6,6 +6,5 @@ public enum TunnelStatus
     Starting,
     Ready,
 
-    // It keeps trying.
     Failed,
 }

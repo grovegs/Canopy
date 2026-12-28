@@ -8,8 +8,6 @@ using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Chats;
 
-// Offers commands of the agent after a slash and files of the project after an at sign.
-// The input keeps the focus, so the keys come from there.
 internal sealed class SuggestionList : StackPanel
 {
     private const int MaxShown = 8;
@@ -34,7 +32,6 @@ internal sealed class SuggestionList : StackPanel
         input.PropertyChanged += OnInputChanged;
     }
 
-    // Returns true when the key was for the list.
     public bool Handle(Key key)
     {
         if (!IsVisible)
@@ -72,7 +69,6 @@ internal sealed class SuggestionList : StackPanel
         }
     }
 
-    // The word before the caret.
     private string GetWord()
     {
         var text = _input.Text ?? string.Empty;
@@ -93,7 +89,6 @@ internal sealed class SuggestionList : StackPanel
         var word = GetWord();
         ImmutableArray<Suggestion> found = [];
 
-        // Only a message that starts with a command is one.
         if (_start == 0 && word.StartsWith('/'))
         {
             found = Find(await _workspace.GetCommandsAsync(), word[1..]);
@@ -103,7 +98,6 @@ internal sealed class SuggestionList : StackPanel
             found = [.. (await _workspace.FindFilesAsync(word[1..])).Select(CreateFile)];
         }
 
-        // The user has typed on, and another round is on its way.
         if (version == _version)
         {
             Show(found);

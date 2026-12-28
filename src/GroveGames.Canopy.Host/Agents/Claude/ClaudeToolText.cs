@@ -32,7 +32,6 @@ internal static class ClaudeToolText
         };
     }
 
-    // Everything the user approves has to be visible, so an unknown tool shows its whole input.
     public static string DescribeInput(string tool, JsonElement input)
     {
         return tool switch

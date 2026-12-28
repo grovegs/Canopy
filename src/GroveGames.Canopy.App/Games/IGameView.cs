@@ -1,6 +1,5 @@
 ﻿namespace GroveGames.Canopy.App.Games;
 
-// Shows a running game and passes on what the user does with it.
 internal interface IGameView
 {
     bool IsRunning { get; }
