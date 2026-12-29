@@ -260,12 +260,12 @@ public sealed class TunnelTests : IAsyncLifetime
     {
         await using var access = new RemoteAccess(Path.Combine(_directory, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), ServeAsync, Create(), TimeProvider.System);
         await access.TurnOnAsync(TestContext.Current.CancellationToken);
-        await WaitForAsync(() => access.Tunnel == TunnelStatus.Ready);
+        await WaitForAsync(() => access.CreateLink().Addresses.Length == 2);
 
         await using (var computers = new RemoteComputers(Path.Combine(_directory, "phone"), "Phone", TimeProvider.System))
         {
             Assert.Equal(RemoteConnectStatus.Connected, await computers.PairAsync(access.CreateLink(), null, TestContext.Current.CancellationToken));
-            Assert.True(access.KnowsTunnel(Assert.Single(access.Devices)));
+            await WaitForAsync(() => access.KnowsTunnel(Assert.Single(access.Devices)));
         }
 
         await WaitForAsync(() => !access.IsConnected(access.Devices[0].Fingerprint));
