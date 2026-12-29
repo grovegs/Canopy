@@ -142,7 +142,7 @@ internal sealed class ClaudeStreamParser
         {
             if (_mode is not null)
             {
-                output.Add(AgentEvent.SettingChanged(ClaudeOptions.ModeId, mode));
+                output.Add(AgentEvent.SettingChanged(AgentOption.ModeId, mode));
             }
 
             if (!_hasMode && ClaudeOptions.IsAuto(_mode))

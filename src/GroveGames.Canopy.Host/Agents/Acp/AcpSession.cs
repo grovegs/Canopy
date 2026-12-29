@@ -523,7 +523,7 @@ internal sealed class AcpSession : IAgentSession
                 _commandsReceived.TrySetResult();
                 return ValueTask.CompletedTask;
             case "current_mode_update":
-                return ChangeAsync(AcpOptions.Apply(_options, [new AgentSetting(AcpOptions.ModeId, AgentJson.GetString(update, "currentModeId"u8) ?? string.Empty)]));
+                return ChangeAsync(AcpOptions.Apply(_options, [new AgentSetting(AgentOption.ModeId, AgentJson.GetString(update, "currentModeId"u8) ?? string.Empty)]));
             case "config_option_update":
                 return ChangeAsync(AcpOptions.ReadOptions(update, _info));
             default:

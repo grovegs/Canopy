@@ -59,7 +59,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 
 **History.** A conversation belongs to a project folder and continues where it stopped, after a restart and after closing the tab. "New chat" starts over with an agent that remembers nothing of it, and keeps the old conversation: "History" lists the earlier ones of the project, and opening one continues it with what the agent knew. Both wait until the agent is done.
 
-**Message box.** The text has the whole width and grows to 40% of the chat's height, so a long message can be read while it is written. Below it are a button for files, what is chosen about the agent, "Stop" while the agent works, and "Send". Enter sends, Shift+Enter starts a new line.
+**Message box.** The text has the whole width and grows to 40% of the chat's height, so a long message can be read while it is written. Below it are a button for files, the model with its effort, the mode, "Stop" while the agent works, and "Send". Enter sends, Shift+Enter starts a new line.
 
 - **While the agent works** the user can go on writing. Each message waits on a line of its own above the box, under "Next". An agent that can take it gets it at once and reads it after its current step, in the middle of the work. The message moves into the chat at the moment the agent has it. With any other agent it waits until the work is done, and then everything that waits goes out together. A command such as `/compact` always waits, and goes out alone.
     - "Edit" puts one message into the box, and what was being written there is kept. "Send" puts the message back in its place, "Cancel" or Escape leaves it as it was, and then the kept text returns. The cross removes a message. An agent that has not read it yet gives it back first.
@@ -69,6 +69,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
 - **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one. The commands of the engine come first (below).
 - **Files of the project:** an at sign lists files whose path has the typed text. It is a way to name a file, not to browse.
+- **The mode** says how often the agent asks. It has a button of its own that always shows its name, because people did not find it below the models, and its menu explains each mode in a line. On a narrow screen the name of the model gets shorter, not the mode, and only the icon of the agent is left while "Stop" is there too.
 - **Plan first** is one of the modes. The agent then changes nothing until the user agrees to its plan, and goes on by itself after that.
 - **Model and effort** are whatever the agent offers. The choice belongs to the project and counts from the next message.
 
@@ -369,11 +370,11 @@ The same design with a D3D11 shared handle and a keyed mutex, which Avalonia als
 
 **Speed.** The chat is drawn by the thread that also draws the game, which has 16.7 ms for a frame. So a reply that is being written changes only its last block, and long code only its last 40 lines. With 300 lines of code a new word took 8.0 ms before and 1.4 ms after (`sandbox/DotnetBenchmark`, M2 Pro). A frame of an HTML game takes 0.06 ms to receive, without allocating.
 
-**Options and commands.** `GetFeaturesAsync` gives what the user can choose about an agent as a list of options with choices, and its commands. Both have the shape they have in the Agent Client Protocol, and the UI shows it without knowing what a model is. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that. An agent can also change an option itself (`SettingChanged`), and then its session goes on.
+**Options and commands.** `GetFeaturesAsync` gives what the user can choose about an agent as a list of options with choices, and its commands. Both have the shape they have in the Agent Client Protocol, and the UI shows it without knowing what a model is. Only the option with the id `mode` has a place of its own. To apply a choice, Canopy ends the session and continues the conversation in a new one with other settings. Every agent that can continue a conversation can do this. What the user allowed with "Always allow" for the session is asked again after that. An agent can also change an option itself (`SettingChanged`), and then its session goes on.
 
 A command goes to the agent as the text of the message, and `@path` too, because that is how the CLIs and the protocol do it. Canopy finds the files itself, with `git ls-files`, so ignored ones are left out.
 
-**Modes.** How often an agent asks is the user's choice, in the menu of the message box, and all agents use the same names for it. Each agent decides by its own rules what a mode covers.
+**Modes.** How often an agent asks is the user's choice, with a button in the message box, and all agents use the same names for it. Each agent decides by its own rules what a mode covers.
 
 | Name         | Claude        | Codex             | Antigravity    | Grok          |
 | ------------ | ------------- | ----------------- | -------------- | ------------- |

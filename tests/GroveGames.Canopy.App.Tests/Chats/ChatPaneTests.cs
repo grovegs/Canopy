@@ -195,7 +195,8 @@ public sealed class ChatPaneTests
         public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
-            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
+            var mode = chosen.FirstOrDefault(static setting => setting.Id == "mode").Value;
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)]), new AgentOption("mode", "Mode", mode.Length > 0 ? mode : "manual", [new AgentChoice("manual", "Ask first", "Asks before each change"), new AgentChoice("auto", "Auto", "Asks only when it is risky")])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
@@ -317,6 +318,11 @@ public sealed class ChatPaneTests
         window.DragDrop(point, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
         window.DragDrop(point, RawDragEventType.DragOver, data, DragDropEffects.Copy);
         window.DragDrop(point, RawDragEventType.Drop, data, DragDropEffects.Copy);
+    }
+
+    private static string[] GetMenuText(Button button)
+    {
+        return [.. ((Control)((Flyout)button.Flyout!).Content!).GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text ?? string.Empty)];
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -1265,6 +1271,30 @@ public sealed class ChatPaneTests
             await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
             Assert.Equal([null, "s1"], agent.Resumed);
             Assert.Equal(["", "model=small"], agent.Settings);
+        });
+    }
+
+    [Fact]
+    public Task Mode_Chosen_HasItsOwnButtonAndMenu()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => VisibleText(window).Contains("Ask first"));
+            var options = window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single();
+            options.Flyout!.ShowAt(options);
+            Assert.DoesNotContain("Auto", GetMenuText(options));
+            options.Flyout.Hide();
+
+            var button = window.GetLogicalDescendants().OfType<ModeButton>().Single();
+            button.Flyout!.ShowAt(button);
+            Assert.Equal(["Ask first", "Asks before each change", "Auto", "Asks only when it is risky"], GetMenuText(button).Where(static text => text.Length > 0));
+            ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Last().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await WaitForAsync(() => VisibleText(window).Contains("Auto") && !VisibleText(window).Contains("Ask first"));
+            Assert.Equal("Mode: Auto", AutomationProperties.GetName(button));
+            Send(window, "first");
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Assert.Equal(["mode=auto"], agent.Settings);
         });
     }
 

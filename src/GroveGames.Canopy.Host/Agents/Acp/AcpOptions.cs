@@ -6,7 +6,6 @@ namespace GroveGames.Canopy.Host.Agents.Acp;
 internal static class AcpOptions
 {
     public const string ModelId = "model";
-    public const string ModeId = "mode";
     private const string ModeCategory = "mode";
     private const int MaxDescription = 160;
 
@@ -22,7 +21,7 @@ internal static class AcpOptions
 
         var result = ImmutableArray.CreateBuilder<AgentOption>(2);
         Add(result, ModelId, "Model", AgentJson.Get(answer, "models"u8), "availableModels"u8, "modelId"u8, "currentModelId"u8, null);
-        Add(result, ModeId, "Mode", AgentJson.Get(answer, "modes"u8), "availableModes"u8, "id"u8, "currentModeId"u8, info);
+        Add(result, AgentOption.ModeId, "Mode", AgentJson.Get(answer, "modes"u8), "availableModes"u8, "id"u8, "currentModeId"u8, info);
         return result.ToImmutable();
     }
 
@@ -76,14 +75,14 @@ internal static class AcpOptions
     {
         ArgumentNullException.ThrowIfNull(info);
 
-        return info.ModeFlag.Length == 0 || info.Modes.IsEmpty ? options : [.. options.Where(static option => option.Id != ModeId), new AgentOption(ModeId, "Mode", info.Modes[0].Value, info.Modes)];
+        return info.ModeFlag.Length == 0 || info.Modes.IsEmpty ? options : [.. options.Where(static option => option.Id != AgentOption.ModeId), new AgentOption(AgentOption.ModeId, "Mode", info.Modes[0].Value, info.Modes)];
     }
 
     public static ImmutableArray<string> GetStartArguments(AcpAgentInfo info, ImmutableArray<AgentSetting> chosen)
     {
         ArgumentNullException.ThrowIfNull(info);
 
-        var mode = chosen.IsDefault ? string.Empty : chosen.FirstOrDefault(static setting => setting.Id == ModeId).Value;
+        var mode = chosen.IsDefault ? string.Empty : chosen.FirstOrDefault(static setting => setting.Id == AgentOption.ModeId).Value;
         return info.ModeFlag.Length > 0 && mode.Length > 0 && info.Modes.Any(choice => choice.Value == mode) ? [info.ModeFlag, mode, .. info.Arguments] : info.Arguments;
     }
 

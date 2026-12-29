@@ -30,7 +30,7 @@ internal sealed class AgentOptionsButton : Button
         _workspace = workspace;
         _items = new StackPanel { Spacing = 2, Width = 240 };
         _iconData = string.Empty;
-        _icon = new Path { Name = "AgentIcon", Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        _icon = new Path { Name = "AgentIcon", Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
         _icon.Classes.Add("icon");
         _text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
         _flyout = new Flyout { Content = new ScrollViewer { Content = _items, MaxHeight = MaxMenuHeight }, Placement = PlacementMode.TopEdgeAlignedLeft };
@@ -40,37 +40,48 @@ internal sealed class AgentOptionsButton : Button
         Classes.Add("pill");
         workspace.StateChanged += ShowChosen;
         ShowChosen();
+        ShowIconOnly(false);
+    }
+
+    public void ShowIconOnly(bool isIconOnly)
+    {
+        _text.IsVisible = !isIconOnly || !_icon.IsVisible;
+        _icon.Margin = new Thickness(0, 0, _text.IsVisible ? 8 : 0, 0);
     }
 
     private void ShowChosen()
     {
         var state = _workspace.State;
-        var options = state.Options;
+        var isFirst = true;
         ShowIcon(state);
-        IsVisible = !options.IsEmpty || state.AgentName.Length > 0;
         _text.Inlines!.Clear();
 
-        IsHitTestVisible = !options.IsEmpty;
-
-        if (options.IsEmpty)
+        foreach (var option in state.Options)
         {
-            _text.Inlines.Add(new Run(state.AgentName));
-        }
-
-        for (var i = 0; i < options.Length; i++)
-        {
-            var option = options[i];
-
-            if (i == 0)
+            if (option.Id == AgentOption.ModeId)
             {
-                _text.Inlines.Add(new Run(GetName(option)));
+                continue;
+            }
+
+            if (isFirst)
+            {
+                _text.Inlines.Add(new Run(option.GetChosenName()));
+                isFirst = false;
             }
             else if (option.Choices.Length > 0 && option.Value != option.Choices[0].Value)
             {
-                var run = new Run("  " + GetName(option));
+                var run = new Run("  " + option.GetChosenName());
                 run.Classes.Add("secondary");
                 _text.Inlines.Add(run);
             }
+        }
+
+        IsHitTestVisible = !isFirst;
+        IsVisible = !isFirst || state.AgentName.Length > 0;
+
+        if (isFirst)
+        {
+            _text.Inlines.Add(new Run(state.AgentName));
         }
     }
 
@@ -95,6 +106,11 @@ internal sealed class AgentOptionsButton : Button
 
         foreach (var option in _workspace.State.Options)
         {
+            if (option.Id == AgentOption.ModeId)
+            {
+                continue;
+            }
+
             var title = new TextBlock { Text = option.Name, Margin = new Thickness(8, _items.Children.Count > 0 ? 10 : 2, 8, 2), FontSize = 12 };
             title.Classes.Add("secondary");
             _items.Children.Add(title);
@@ -117,18 +133,5 @@ internal sealed class AgentOptionsButton : Button
     {
         _flyout.Hide();
         _workspace.Choose(option.Id, choice.Value);
-    }
-
-    private static string GetName(AgentOption option)
-    {
-        foreach (var choice in option.Choices)
-        {
-            if (choice.Value == option.Value)
-            {
-                return choice.Name;
-            }
-        }
-
-        return option.Value;
     }
 }
