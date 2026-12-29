@@ -11,15 +11,16 @@
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel MaxWidth="560" Margin="16,8,16,24" Spacing="24">
+      <Border Classes="card group">
+        <StackPanel x:Name="Links" />
+      </Border>
       <StackPanel x:Name="AgentsSection" Spacing="8">
         <TextBlock Classes="secondary" Text="Agents that may get your messages" FontSize="14" Margin="20,0" />
         <Border Classes="card group">
           <StackPanel x:Name="Agents" />
         </Border>
+        <TextBlock Classes="secondary" Text="If you stop allowing one, Canopy asks again before your next message to it from this device. Your computers stay connected." FontSize="14" TextWrapping="Wrap" Margin="20,0" />
       </StackPanel>
-      <Border Classes="card group">
-        <StackPanel x:Name="Links" />
-      </Border>
       <StackPanel Spacing="4">
         <TextBlock x:Name="VersionText" Classes="secondary" FontSize="14" HorizontalAlignment="Center" />
         <TextBlock Classes="secondary" FontSize="14" Text="Made by Grove Games" HorizontalAlignment="Center" />

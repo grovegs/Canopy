@@ -295,7 +295,7 @@ public sealed class MobileViewTests
 
                 Click(FindSettings(window));
                 Assert.NotNull(Find(window, "Privacy policy"));
-                Assert.Null(Find(window, "Ask again"));
+                Assert.Null(Find(window, "Stop allowing"));
                 Assert.True(view.GoBack());
 
                 Click(window, "Connect to your computer");
@@ -513,8 +513,8 @@ public sealed class MobileViewTests
             Assert.True(view.GoBack());
             Click(FindSettings(window));
             Assert.NotNull(Find(window, "Privacy policy"));
-            Click(window, "Ask again");
-            Assert.Null(Find(window, "Ask again"));
+            Click(window, "Stop allowing");
+            Assert.Null(Find(window, "Stop allowing"));
             Assert.True(view.GoBack());
             await WaitForAsync(() => FindTab(window) is not null);
             Click(FindTab(window)!);
