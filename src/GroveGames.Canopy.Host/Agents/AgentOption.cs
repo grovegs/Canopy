@@ -5,6 +5,8 @@ namespace GroveGames.Canopy.Host.Agents;
 
 public readonly struct AgentOption
 {
+    public const string ModeId = "mode";
+
     private readonly string _id;
     private readonly string _name;
     private readonly string _value;
@@ -23,5 +25,18 @@ public readonly struct AgentOption
         _name = name;
         _value = value;
         _choices = choices;
+    }
+
+    public string GetChosenName()
+    {
+        foreach (var choice in Choices)
+        {
+            if (choice.Value == Value)
+            {
+                return choice.Name;
+            }
+        }
+
+        return Value;
     }
 }

@@ -6,7 +6,6 @@ namespace GroveGames.Canopy.Host.Agents.Claude;
 
 internal static class ClaudeOptions
 {
-    public const string ModeId = "mode";
     private const string ModelId = "model";
     private const string EffortId = "effort";
     private const string DefaultModel = "default";
@@ -46,7 +45,7 @@ internal static class ClaudeOptions
 
     public static string FindMode(ImmutableArray<AgentSetting> settings)
     {
-        return settings.IsDefaultOrEmpty ? string.Empty : Find(settings, ModeId);
+        return settings.IsDefaultOrEmpty ? string.Empty : Find(settings, AgentOption.ModeId);
     }
 
     public static bool IsAuto(string? mode)
@@ -77,7 +76,7 @@ internal static class ClaudeOptions
             {
                 arguments.AddRange(["--" + setting.Id, setting.Value]);
             }
-            else if (setting.Id == ModeId && setting.Value != SkipMode)
+            else if (setting.Id == AgentOption.ModeId && setting.Value != SkipMode)
             {
                 arguments.AddRange(["--permission-mode", setting.Value]);
             }
@@ -120,8 +119,8 @@ internal static class ClaudeOptions
             choices = choices.Insert(0, AgentModes.Create(own, AgentModes.Own));
         }
 
-        var value = Find(chosen, ModeId);
-        options.Add(new AgentOption(ModeId, "Mode", choices.Any(choice => choice.Value == value) ? value : own, choices));
+        var value = Find(chosen, AgentOption.ModeId);
+        options.Add(new AgentOption(AgentOption.ModeId, "Mode", choices.Any(choice => choice.Value == value) ? value : own, choices));
     }
 
     private static ImmutableArray<AgentCommand> ReadCommands(JsonElement response)

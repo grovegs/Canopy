@@ -23,6 +23,8 @@ namespace GroveGames.Canopy.App.Tests.Mobile;
 
 public sealed class MobileViewTests
 {
+    private const string LongTask = "a long task";
+
     private sealed class TestSession : IAgentSession
     {
         private readonly Channel<AgentEvent> _events;
@@ -36,7 +38,7 @@ public sealed class MobileViewTests
 
         public Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
         {
-            _events.Writer.TryWrite(AgentEvent.TurnCompleted(false, string.Empty));
+            _events.Writer.TryWrite(text == LongTask ? AgentEvent.ToolStarted("Reading Player.cs") : AgentEvent.TurnCompleted(false, string.Empty));
             return Task.CompletedTask;
         }
 
@@ -99,7 +101,8 @@ public sealed class MobileViewTests
         public Task<AgentFeatures> GetFeaturesAsync(string directory, ImmutableArray<AgentSetting> chosen, CancellationToken cancellationToken)
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
-            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
+            var mode = chosen.FirstOrDefault(static setting => setting.Id == "mode").Value;
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1 (long context)", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)]), new AgentOption("mode", "Mode", mode.Length > 0 ? mode : "manual", [new AgentChoice("manual", "Ask first", "Asks before each change"), new AgentChoice("auto", "Auto", "Asks only when it is risky")])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public string GetChatVersion(string sessionId)
@@ -251,6 +254,12 @@ public sealed class MobileViewTests
         return window.GetLogicalDescendants().OfType<Border>().Any(static area => area.Name == "GameArea" && area.IsShown());
     }
 
+    private static string GetShownName(Window window)
+    {
+        var names = window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single().GetLogicalDescendants().OfType<FirstFitPanel>().Single();
+        return names.Shown is TextBlock text ? text.Inlines!.Text ?? string.Empty : string.Empty;
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         var watch = Stopwatch.StartNew();
@@ -328,6 +337,35 @@ public sealed class MobileViewTests
 
             Directory.Delete(data, recursive: true);
         });
+    }
+
+    [Theory]
+    [InlineData(320, "", "")]
+    [InlineData(392, "Big 1", "Big 1")]
+    [InlineData(1300, "Big 1 (long context)", "Big 1 (long context)")]
+    public Task Options_WhileTheAgentWorks_KeepTheModeAndTheNameThatFits(double width, string idle, string working)
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => ShowsChat(window));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.Name == "Input" && box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input" && box.IsShown());
+            input.Focus();
+            input.Text = LongTask;
+            window.UpdateLayout();
+            Assert.Equal(idle, GetShownName(window));
+            Click(window, "Send");
+            await WaitForAsync(() => Find(window, "Allow Test") is not null);
+            Click(window, "Allow Test");
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(static button => button.Name == "StopButton" && button.IsShown()));
+            input.Focus();
+            input.Text = "and faster";
+            window.UpdateLayout();
+
+            Assert.True(window.GetLogicalDescendants().OfType<ModeButton>().Single().GetLogicalDescendants().OfType<TextBlock>().Single().IsShown());
+            Assert.Equal(working, GetShownName(window));
+        }, width, 790);
     }
 
     [Fact]

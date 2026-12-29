@@ -83,7 +83,10 @@
             <Button x:Name="AddFileButton" Grid.Row="1" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
               <Path Data="M7,1 V13 M1,7 H13" />
             </Button>
-            <Decorator x:Name="OptionsHost" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" />
+            <DockPanel x:Name="OptionsPanel" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" HorizontalSpacing="8">
+              <Decorator x:Name="ModeHost" DockPanel.Dock="Right" />
+              <Decorator x:Name="OptionsHost" />
+            </DockPanel>
             <Button x:Name="StopButton" Grid.Row="1" Grid.Column="2" Classes="round" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
               <Rectangle Width="11" Height="11" RadiusX="2.5" RadiusY="2.5" Fill="{Binding $parent[Button].Foreground}" />
             </Button>

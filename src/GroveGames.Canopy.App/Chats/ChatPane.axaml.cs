@@ -30,6 +30,7 @@ public sealed partial class ChatPane : UserControl
     private readonly SuggestionList _suggestions;
     private readonly ChatMenu _menu;
     private readonly AgentOptionsButton _options;
+    private readonly ModeButton _mode;
     private readonly bool _isTouch;
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
@@ -72,6 +73,8 @@ public sealed partial class ChatPane : UserControl
         SuggestionsHost.Child = _suggestions;
         _options = new AgentOptionsButton(workspace);
         OptionsHost.Child = _options;
+        _mode = new ModeButton(workspace);
+        ModeHost.Child = _mode;
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
@@ -146,10 +149,12 @@ public sealed partial class ChatPane : UserControl
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");
 
-        AddFileButton.Focusable = _options.Focusable = SendButton.Focusable = StopButton.Focusable = false;
+        _options.Padding = _mode.Padding = new Thickness(12, 0);
+        AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
+        _mode.Flyout!.Closed += (_, _) => ShowMessageBox();
     }
 
     private void ShowMessageBox()
@@ -167,11 +172,11 @@ public sealed partial class ChatPane : UserControl
 
         ShowGame();
 
-        var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen;
+        var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen || _mode.Flyout!.IsOpen;
         Grid.SetRow(Input, isOpen ? 0 : 1);
         Grid.SetColumn(Input, isOpen ? 0 : 1);
         Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
-        OptionsHost.IsVisible = isOpen;
+        OptionsPanel.IsVisible = isOpen;
     }
 
     private void ShowState()
