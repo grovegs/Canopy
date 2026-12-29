@@ -20,7 +20,6 @@ internal sealed class HtmlPictures : IDisposable
     private readonly byte[] _secret;
     private readonly string _address;
     private readonly FrameBuffer _frames;
-    private readonly bool _hasGraphicsCard;
     private readonly Action<GameSize> _received;
     private readonly Lock _lock;
     private readonly List<Socket> _connections;
@@ -28,13 +27,12 @@ internal sealed class HtmlPictures : IDisposable
 
     public string Address => _address;
 
-    public HtmlPictures(FrameBuffer frames, bool hasGraphicsCard, Action<GameSize> received)
+    public HtmlPictures(FrameBuffer frames, Action<GameSize> received)
     {
         ArgumentNullException.ThrowIfNull(frames);
         ArgumentNullException.ThrowIfNull(received);
 
         _frames = frames;
-        _hasGraphicsCard = hasGraphicsCard;
         _received = received;
         _lock = new Lock();
         _connections = [];
@@ -209,8 +207,7 @@ internal sealed class HtmlPictures : IDisposable
         }
 
         var matrix = rest["/I420/"u8.Length..];
-        // Without a graphics card the browser says BT.709 as well, but the colors are BT.601 (Edge 159, Chrome on Windows and Linux).
-        isBt709 = _hasGraphicsCard && !matrix.StartsWith("smpte170m"u8) && !matrix.StartsWith("bt470bg"u8);
+        isBt709 = !matrix.StartsWith("smpte170m"u8) && !matrix.StartsWith("bt470bg"u8);
         return true;
     }
 

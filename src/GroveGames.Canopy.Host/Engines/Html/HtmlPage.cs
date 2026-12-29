@@ -12,7 +12,6 @@ internal sealed class HtmlPage : IGameStream
     private const double ScrollStep = 50;
     private const double MaxScale = 2;
     private const int MaxWakes = 60;
-    private const int MaxTries = 10;
     private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_wakeDelay = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
@@ -331,7 +330,7 @@ internal sealed class HtmlPage : IGameStream
         var game = await OpenTabAsync(channel, isBackground: false, cancellationToken).ConfigureAwait(false);
         _captureSession = await OpenTabAsync(channel, isBackground: true, cancellationToken).ConfigureAwait(false);
         channel.SetSession(game);
-        _pictures = new HtmlPictures(_frames, await HasGraphicsCardAsync(channel, cancellationToken).ConfigureAwait(false), OnPicture);
+        _pictures = new HtmlPictures(_frames, OnPicture);
         _pictures.Start();
         await channel.AskAsync(_captureSession, "Page.navigate", $"{HtmlCapture.Page}#{_pictures.Address}", static (writer, url) => writer.WriteString("url"u8, url), cancellationToken).ConfigureAwait(false);
         SetState(EngineResult.Open());
@@ -352,27 +351,12 @@ internal sealed class HtmlPage : IGameStream
         await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 
-        await channel.AskAsync("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"), cancellationToken).ConfigureAwait(false);
-
-        for (var i = 1; !await CaptureAsync(channel, cancellationToken).ConfigureAwait(false); i++)
+        if (!await CaptureAsync(channel, cancellationToken).ConfigureAwait(false))
         {
-            if (i == MaxTries)
-            {
-                throw new IOException("The browser does not share the picture of the page.");
-            }
-
-            await Task.Delay(s_wakeDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
+            throw new IOException("The browser does not share the picture of the page.");
         }
-    }
 
-    private static async Task<bool> HasGraphicsCardAsync(BrowserChannel channel, CancellationToken cancellationToken)
-    {
-        var info = await channel.AskAsync(string.Empty, "SystemInfo.getInfo", 0, static (_, _) => { }, cancellationToken).ConfigureAwait(false);
-        return info.ValueKind != JsonValueKind.Object
-            || !info.TryGetProperty("gpu"u8, out var gpu)
-            || !gpu.TryGetProperty("featureStatus"u8, out var features)
-            || !features.TryGetProperty("gpu_compositing"u8, out var compositing)
-            || compositing.GetString()?.StartsWith("enabled", StringComparison.Ordinal) != false;
+        await channel.AskAsync("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"), cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string> OpenTabAsync(BrowserChannel channel, bool isBackground, CancellationToken cancellationToken)
