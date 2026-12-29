@@ -367,6 +367,19 @@ The same design with a D3D11 shared handle and a keyed mutex, which Avalonia als
 
 A command goes to the agent as the text of the message, and `@path` too, because that is how the CLIs and the protocol do it. Canopy finds the files itself, with `git ls-files`, so ignored ones are left out.
 
+**Modes.** How often an agent asks is the user's choice, in the menu of the message box, and all agents use the same names for it. Each agent decides by its own rules what a mode covers.
+
+| Name         | Claude        | Codex             | Antigravity    | Grok          |
+| ------------ | ------------- | ----------------- | -------------- | ------------- |
+| Ask first    | `manual`      | `read-only`       | `default`      | `default`     |
+| Accept edits | `acceptEdits` | `workspace-write` | `accept-edits` | `acceptEdits` |
+| Auto         | `auto`        | `agent`           | none           | `auto`        |
+| Plan first   | `plan`        | none              | `plan`         | not offered   |
+
+The choice is kept per project and agent. Until there is one, the agent works as the user set it up outside Canopy. In Auto the agent checks each action itself and asks about what looks risky. The mode that turns all checks off is never offered, and Canopy answers no permission itself. Offering Accept edits and Auto to everyone replaces an earlier rule, which showed them only when the settings of the user already had them: the settings of Claude do not hold the mode of its desktop app, so people were asked much more often than they were used to, and got used to pressing Allow.
+
+Grok lists no such modes over the protocol. It takes one when it starts, `grok --permission-mode <mode> agent stdio` (`ModeFlag`), and every change of an option starts the agent again anyway. Checked with Grok 2.0.30 and Claude 2.1.358 against a local mock API, also for changing the mode of a chat that goes on. Grok keeps plan mode when a chat continues, so that one is not offered. The names for Codex and Antigravity come from their recorded lists of modes.
+
 **Files.** `SendAsync` takes the message and the paths of its files, and each agent names them in its own way. A device can only name files it has sent. They are copied to `~/.canopy/projects/<key>/files`, each in a folder of its own with a cleaned name, and stay there.
 
 ### Claude
@@ -376,14 +389,15 @@ Canopy starts the `claude` program the user installed, unmodified. Verified on 2
 - `auth status` prints JSON with `loggedIn`. A broken installation prints plain text. The chat then says that Claude is installed but does not start, because "not installed" would send the user looking in the wrong place.
 - `auth login --claudeai` or `--console` works without a terminal. The CLI opens the browser and keeps the credentials, so **Canopy never sees them**.
 - `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` is the chat. `--permission-prompt-tool stdio`, which `--help` does not explain, sends each permission request as a `can_use_tool` control request and waits for the answer.
-- `permission_suggestions` sent back as `updatedPermissions` is "Always allow". In the recordings it switches the session to accepting edits.
+- `permission_suggestions` sent back as `updatedPermissions` is "Always allow". For a file it switches the chat to Accept edits, which the menu then shows and Canopy remembers.
+- Auto is offered when the CLI says the model supports it (`supportsAutoMode`). It can still be refused, without an error: with Haiku and a key, or with `disableAutoMode` in the settings, the chat starts in the default mode. Canopy compares the mode of the first `init` with the chosen one, changes the menu and says so.
 - A signed-out session answers with `error: authentication_failed`, which leads back to the sign-in screen.
 - `AskUserQuestion` is turned off, so the agent asks in plain text.
 - `ListAgents`, `ReportFindings`, `ScheduleWakeup` and `Workflow` are turned off too. Canopy has nothing that shows or starts them, and their descriptions were 3,800 of the 12,650 tokens that Claude Code 2.1.358 sends before the first word (estimated from the size of the request to a mock API). A name that a version does not know is ignored.
 - An `initialize` control request answers with the models, their effort levels, the commands and the permission mode of the user's settings, without a message to the model. Canopy lists only the built-in commands that make sense in a chat, but others work when typed. `--resume` accepts another `--model` and `--effort`.
 - `@"/path/with spaces.png"` in a message makes the CLI read the file right away, images too. A path alone outside the project makes it ask for permission first.
 - In plan mode the agent asks through `ExitPlanMode`, whose input has the plan. After a yes the CLI reports the mode it returns to. A resumed conversation keeps plan mode, so leaving it takes `--permission-mode manual`.
-- The user's own permission settings apply. Canopy never skips permissions, and offers to accept edits without asking only when that is what the user's settings already say.
+- The user's own permission settings apply until they choose a mode in the chat.
 
 When an agent is missing, one click runs the installer of its maker (`InstallCommand`), the same command the user could paste into a terminal. Canopy ships no agent and chooses no version. For Claude, Antigravity and Grok it is their own installer. They need no Node.js, while npm 12 skips the scripts that the packages of Claude and Grok run. They put the agent into `~/.local/bin`, which is not always in the `PATH`, so Canopy looks there first. Codex needs `codex-acp`, which comes from npm only. It goes into `~/.local` too, because the folder of npm often belongs to the administrator. Without Node.js the chat says that it is needed first. On Windows Canopy reads the `PATH` of the user again, because an installer changes it while Canopy runs.
 

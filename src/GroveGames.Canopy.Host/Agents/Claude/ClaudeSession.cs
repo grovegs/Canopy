@@ -25,7 +25,7 @@ internal sealed class ClaudeSession : IAgentSession
 
     public ChannelReader<AgentEvent> Events => _events.Reader;
 
-    public ClaudeSession(ProcessStartInfo startInfo)
+    public ClaudeSession(ProcessStartInfo startInfo, string mode = "")
     {
         ArgumentNullException.ThrowIfNull(startInfo);
 
@@ -34,7 +34,7 @@ internal sealed class ClaudeSession : IAgentSession
         startInfo.RedirectStandardError = true;
         startInfo.UseShellExecute = false;
         _process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {startInfo.FileName}.");
-        _parser = new ClaudeStreamParser();
+        _parser = new ClaudeStreamParser(mode);
         _events = Channel.CreateBounded<AgentEvent>(new BoundedChannelOptions(EventCapacity) { SingleReader = true, SingleWriter = true });
         _output = new ArrayBufferWriter<byte>();
         _writeLock = new SemaphoreSlim(1, 1);

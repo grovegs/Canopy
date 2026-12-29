@@ -13,8 +13,11 @@ internal static class ClaudeOptions
     private const int MaxDescription = 160;
     private const string AskMode = "manual";
     private const string PlanMode = "plan";
+    private const string EditsMode = "acceptEdits";
+    private const string AutoMode = "auto";
     private const string SkipMode = "bypassPermissions";
 
+    private static readonly ImmutableArray<AgentChoice> s_modes = [AgentModes.Create(AskMode, AgentModes.AskFirst), AgentModes.Create(EditsMode, AgentModes.AcceptEdits), AgentModes.Create(AutoMode, AgentModes.Auto), AgentModes.Create(PlanMode, AgentModes.PlanFirst)];
     private static readonly FrozenSet<string> s_commands = FrozenSet.Create("batch", "code-review", "compact", "context", "deep-research", "goal", "init", "recap", "security-review", "simplify", "usage", "verify");
 
     public static ClaudeOffer? Read(string output)
@@ -41,6 +44,16 @@ internal static class ClaudeOptions
         return null;
     }
 
+    public static string FindMode(ImmutableArray<AgentSetting> settings)
+    {
+        return settings.IsDefaultOrEmpty ? string.Empty : Find(settings, ModeId);
+    }
+
+    public static bool IsAuto(string? mode)
+    {
+        return mode == AutoMode;
+    }
+
     public static string NameMode(string value)
     {
         return value is "default" or "" ? AskMode : value;
@@ -52,7 +65,7 @@ internal static class ClaudeOptions
 
         var options = ImmutableArray.CreateBuilder<AgentOption>(3);
         AddModel(options, offer.Models, chosen);
-        AddMode(options, offer.Mode, chosen);
+        AddMode(options, offer, chosen);
         return options.ToImmutable();
     }
 
@@ -90,34 +103,25 @@ internal static class ClaudeOptions
         }
     }
 
-    private static void AddMode(ImmutableArray<AgentOption>.Builder options, string own, ImmutableArray<AgentSetting> chosen)
+    private static void AddMode(ImmutableArray<AgentOption>.Builder options, ClaudeOffer offer, ImmutableArray<AgentSetting> chosen)
     {
-        if (own == SkipMode)
+        if (offer.Mode == SkipMode)
         {
             return;
         }
 
-        var choices = ImmutableArray.CreateBuilder<AgentChoice>(3);
+        var modelValue = Find(chosen, ModelId);
+        var hasAuto = !offer.Models.IsEmpty && offer.Models.FirstOrDefault(model => model.Value == modelValue, offer.Models[0]).HasAuto;
+        ImmutableArray<AgentChoice> choices = [.. s_modes.Where(mode => mode.Value != AutoMode || hasAuto)];
+        var own = offer.Mode == AutoMode && !hasAuto ? AskMode : offer.Mode;
 
-        foreach (var mode in new[] { own, AskMode, PlanMode }.Distinct())
+        if (!choices.Any(choice => choice.Value == own))
         {
-            var (name, description) = DescribeMode(mode);
-            choices.Add(new AgentChoice(mode, name, description));
+            choices = choices.Insert(0, AgentModes.Create(own, AgentModes.Own));
         }
 
         var value = Find(chosen, ModeId);
-        options.Add(new AgentOption(ModeId, "Mode", choices.Any(choice => choice.Value == value) ? value : own, choices.ToImmutable()));
-    }
-
-    private static (string Name, string Description) DescribeMode(string mode)
-    {
-        return mode switch
-        {
-            AskMode => ("Ask first", "Asks before it changes a file or runs a command"),
-            PlanMode => ("Plan first", "Changes nothing until you have agreed to a plan"),
-            "acceptEdits" => ("Accept edits", "Changes files without asking, as in your Claude settings"),
-            _ => ("Your settings", "Works as in your Claude settings"),
-        };
+        options.Add(new AgentOption(ModeId, "Mode", choices.Any(choice => choice.Value == value) ? value : own, choices));
     }
 
     private static ImmutableArray<AgentCommand> ReadCommands(JsonElement response)
@@ -168,7 +172,7 @@ internal static class ClaudeOptions
             }
 
             names.TryAdd(value == DefaultModel ? string.Empty : ReadText(model, "resolvedModel"u8), name);
-            result.Add(new ClaudeModel(value, name.Length > 0 ? name : value, description, ReadEfforts(model)));
+            result.Add(new ClaudeModel(value, name.Length > 0 ? name : value, description, ReadEfforts(model), AgentJson.Get(model, "supportsAutoMode"u8).ValueKind == JsonValueKind.True));
         }
 
         for (var i = 0; i < result.Count; i++)
@@ -176,7 +180,7 @@ internal static class ClaudeOptions
             if (result[i].Value == DefaultModel)
             {
                 var resolved = ReadText(models[i], "resolvedModel"u8);
-                result[i] = new ClaudeModel(DefaultModel, resolved.Length > 0 && names.TryGetValue(resolved, out var name) ? $"Default ({name})" : "Default", result[i].Description, result[i].Efforts);
+                result[i] = new ClaudeModel(DefaultModel, resolved.Length > 0 && names.TryGetValue(resolved, out var name) ? $"Default ({name})" : "Default", result[i].Description, result[i].Efforts, result[i].HasAuto);
             }
         }
 

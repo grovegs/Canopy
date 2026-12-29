@@ -10,9 +10,9 @@ internal static class AcpOptions
     private const string ModeCategory = "mode";
     private const int MaxDescription = 160;
 
-    public static ImmutableArray<AgentOption> Read(JsonElement answer, string skipMode, out bool hasOptions)
+    public static ImmutableArray<AgentOption> Read(JsonElement answer, AcpAgentInfo info, out bool hasOptions)
     {
-        var options = ReadOptions(answer, skipMode);
+        var options = ReadOptions(answer, info);
         hasOptions = !options.IsEmpty;
 
         if (hasOptions)
@@ -21,12 +21,12 @@ internal static class AcpOptions
         }
 
         var result = ImmutableArray.CreateBuilder<AgentOption>(2);
-        Add(result, ModelId, "Model", AgentJson.Get(answer, "models"u8), "availableModels"u8, "modelId"u8, "currentModelId"u8, string.Empty);
-        Add(result, ModeId, "Mode", AgentJson.Get(answer, "modes"u8), "availableModes"u8, "id"u8, "currentModeId"u8, skipMode);
+        Add(result, ModelId, "Model", AgentJson.Get(answer, "models"u8), "availableModels"u8, "modelId"u8, "currentModelId"u8, null);
+        Add(result, ModeId, "Mode", AgentJson.Get(answer, "modes"u8), "availableModes"u8, "id"u8, "currentModeId"u8, info);
         return result.ToImmutable();
     }
 
-    public static ImmutableArray<AgentOption> ReadOptions(JsonElement answer, string skipMode)
+    public static ImmutableArray<AgentOption> ReadOptions(JsonElement answer, AcpAgentInfo info)
     {
         var result = ImmutableArray.CreateBuilder<AgentOption>();
 
@@ -38,7 +38,8 @@ internal static class AcpOptions
             }
 
             var choices = ImmutableArray.CreateBuilder<AgentChoice>();
-            var skip = AgentJson.GetString(option, "category"u8) == ModeCategory ? skipMode : string.Empty;
+            var modeInfo = AgentJson.GetString(option, "category"u8) == ModeCategory ? info : null;
+            var skip = modeInfo?.SkipMode ?? string.Empty;
 
             foreach (var choice in AgentJson.GetItems(option, "options"u8))
             {
@@ -50,7 +51,7 @@ internal static class AcpOptions
                 }
             }
 
-            AddOption(result, id, AgentJson.GetString(option, "name"u8) ?? id, AgentJson.GetString(option, "currentValue"u8), choices);
+            AddOption(result, id, AgentJson.GetString(option, "name"u8) ?? id, AgentJson.GetString(option, "currentValue"u8), choices, modeInfo);
         }
 
         return result.ToImmutable();
@@ -69,6 +70,21 @@ internal static class AcpOptions
         }
 
         return result.ToImmutable();
+    }
+
+    public static ImmutableArray<AgentOption> AddStartMode(ImmutableArray<AgentOption> options, AcpAgentInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+
+        return info.ModeFlag.Length == 0 || info.Modes.IsEmpty ? options : [.. options.Where(static option => option.Id != ModeId), new AgentOption(ModeId, "Mode", info.Modes[0].Value, info.Modes)];
+    }
+
+    public static ImmutableArray<string> GetStartArguments(AcpAgentInfo info, ImmutableArray<AgentSetting> chosen)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+
+        var mode = chosen.IsDefault ? string.Empty : chosen.FirstOrDefault(static setting => setting.Id == ModeId).Value;
+        return info.ModeFlag.Length > 0 && mode.Length > 0 && info.Modes.Any(choice => choice.Value == mode) ? [info.ModeFlag, mode, .. info.Arguments] : info.Arguments;
     }
 
     public static ImmutableArray<AgentOption> Apply(ImmutableArray<AgentOption> options, ImmutableArray<AgentSetting> chosen)
@@ -99,16 +115,16 @@ internal static class AcpOptions
         return option;
     }
 
-    private static void Add(ImmutableArray<AgentOption>.Builder result, string id, string name, JsonElement list, ReadOnlySpan<byte> items, ReadOnlySpan<byte> valueName, ReadOnlySpan<byte> current, string skip)
+    private static void Add(ImmutableArray<AgentOption>.Builder result, string id, string name, JsonElement list, ReadOnlySpan<byte> items, ReadOnlySpan<byte> valueName, ReadOnlySpan<byte> current, AcpAgentInfo? modeInfo)
     {
         var choices = ImmutableArray.CreateBuilder<AgentChoice>();
 
         foreach (var item in AgentJson.GetItems(list, items))
         {
-            Add(choices, item, valueName, skip);
+            Add(choices, item, valueName, modeInfo?.SkipMode ?? string.Empty);
         }
 
-        AddOption(result, id, name, AgentJson.GetString(list, current), choices);
+        AddOption(result, id, name, AgentJson.GetString(list, current), choices, modeInfo);
     }
 
     private static void Add(ImmutableArray<AgentChoice>.Builder choices, JsonElement choice, ReadOnlySpan<byte> valueName, string skip)
@@ -119,11 +135,11 @@ internal static class AcpOptions
         }
     }
 
-    private static void AddOption(ImmutableArray<AgentOption>.Builder result, string id, string name, string? value, ImmutableArray<AgentChoice>.Builder choices)
+    private static void AddOption(ImmutableArray<AgentOption>.Builder result, string id, string name, string? value, ImmutableArray<AgentChoice>.Builder choices, AcpAgentInfo? modeInfo)
     {
         if (value is not null && choices.Any(choice => choice.Value == value))
         {
-            result.Add(new AgentOption(id, name, value, choices.ToImmutable()));
+            result.Add(new AgentOption(id, name, value, modeInfo is null ? choices.ToImmutable() : AgentModes.Arrange(choices.ToImmutable(), modeInfo.Modes)));
         }
     }
 
