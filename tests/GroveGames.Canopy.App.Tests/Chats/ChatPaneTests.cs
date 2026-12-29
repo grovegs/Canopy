@@ -1089,6 +1089,20 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
+    public Task SendAll_SeveralMessagesWait_StopsTheAgentAndSendsThemInOrder()
+    {
+        return RunWithWaitingAsync(false, async (window, agent, _) =>
+        {
+            Click(window, "Send all");
+            await WaitForAsync(() => agent.Session.Calls.Count == 2);
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal(["interrupt", "send second\n\nthird"], agent.Session.Calls[1..]);
+        });
+    }
+
+    [Fact]
     public Task Remove_WaitingMessage_TakesOnlyThatOneAway()
     {
         return RunWithWaitingAsync(false, async (window, _, _) =>

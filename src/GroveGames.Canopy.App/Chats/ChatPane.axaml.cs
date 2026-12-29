@@ -207,6 +207,7 @@ public sealed partial class ChatPane : UserControl
     {
         WaitingPanel.IsVisible = !queue.IsEmpty;
         WaitingTitle.Text = queue.Length > 1 ? $"Next ({queue.Length})" : "Next";
+        SendNowButton.Content = queue.Length > 1 ? "Send all" : "Send now";
         EditRow.IsVisible = _edited is not null;
         var rows = WaitingList.Children;
 
