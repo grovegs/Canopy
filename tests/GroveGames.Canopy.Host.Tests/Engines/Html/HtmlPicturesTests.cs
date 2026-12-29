@@ -16,7 +16,7 @@ public sealed class HtmlPicturesTests : IDisposable
     public HtmlPicturesTests()
     {
         _frames = new FrameBuffer();
-        _pictures = new HtmlPictures(_frames, static _ => { });
+        _pictures = new HtmlPictures(_frames, hasGraphicsCard: true, static _ => { });
         _address = new Uri(_pictures.Address);
         _pictures.Start();
     }

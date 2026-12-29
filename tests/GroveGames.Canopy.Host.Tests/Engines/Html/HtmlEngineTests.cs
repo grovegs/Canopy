@@ -58,7 +58,8 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     {
         Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
         _stream.SetView(300, 200, 2);
-        Assert.Equal(EngineStatus.Open, (await _engine.OpenAsync(_directory, string.Empty, Token)).Status);
+        var result = await _engine.OpenAsync(_directory, string.Empty, Token);
+        Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
         await WaitForLogAsync("version 1");
         await WaitForAsync(() => _stream.IsRunning);
     }
