@@ -102,6 +102,6 @@ Copyright © Grove Games. Canopy is open source under the [MIT license](LICENSE)
 
 <div align="center">
 
-<a href="https://grove.gs"><img src="docs/images/grove-games.svg" width="48" alt="Grove Games" /></a>
+<a href="https://grove.gs"><img src="docs/images/grove-games.svg" width="120" alt="Grove Games" /></a>
 
 </div>
