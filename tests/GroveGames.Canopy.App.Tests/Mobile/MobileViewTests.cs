@@ -613,6 +613,23 @@ public sealed class MobileViewTests
     }
 
     [Fact]
+    public Task Computer_ThatCannotBeReached_SaysWhyAndTriesAgain()
+    {
+        return RunAsync(async (window, _, access, _) =>
+        {
+            await access.TurnOffAsync();
+            await WaitForAsync(() => Find(window, "Try again") is not null);
+            Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), static text => text.IsShown() && text.Text?.Contains("same Wi-Fi") == true);
+
+            await access.TurnOnAsync(TestContext.Current.CancellationToken);
+            Click(window, "Try again");
+
+            await WaitForAsync(() => FindTab(window) is not null);
+            Assert.Null(Find(window, "Try again"));
+        });
+    }
+
+    [Fact]
     public Task Remove_Computer_AsksFirst()
     {
         return RunAsync(async (window, _, _, _) =>

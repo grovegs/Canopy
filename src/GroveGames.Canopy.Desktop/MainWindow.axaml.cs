@@ -158,6 +158,12 @@ public sealed partial class MainWindow : Window
         }
 
         var details = "The engines it opened close too. Your tabs come back next time.";
+
+        if (_access.Tunnel == TunnelStatus.Ready && !_access.Devices.IsEmpty)
+        {
+            details += $"\n\nYour other devices have to be on the same network once before they find {ThisComputer.LabelInText} from outside again.";
+        }
+
         Confirm("Quit Canopy?", _workspaces.All.Any(static workspace => workspace.State.IsWorking) ? $"An agent is still working and will stop. {details}" : details, "Quit", () => Quit(null, string.Empty));
         BringToFront();
     }

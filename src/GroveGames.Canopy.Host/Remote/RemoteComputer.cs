@@ -64,6 +64,16 @@ public sealed class RemoteComputer : IAsyncDisposable
         _ = _connection?.DisposeAsync().AsTask();
     }
 
+    public void TryAgain()
+    {
+        if (Interlocked.CompareExchange(ref _status, RemoteComputerStatus.Connecting, RemoteComputerStatus.Offline) == RemoteComputerStatus.Offline)
+        {
+            Changed?.Invoke();
+        }
+
+        _retry.TrySetResult();
+    }
+
     internal void Start(RemoteConnection? connection)
     {
         _task = RunAsync(connection, _disposeSource.Token);

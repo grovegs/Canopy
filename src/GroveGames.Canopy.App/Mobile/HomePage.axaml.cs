@@ -26,6 +26,7 @@ public sealed partial class HomePage : UserControl
         _filter.Changed += ShowTabs;
         FilterHost.Child = _filter;
         SettingsButton.Click += (_, _) => SettingsChosen?.Invoke();
+        RetryButton.Click += (_, _) => _shown?.TryAgain();
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
@@ -44,6 +45,7 @@ public sealed partial class HomePage : UserControl
         {
             _filter.IsVisible = false;
             StatusText.IsVisible = false;
+            ProblemPanel.IsVisible = false;
             return;
         }
 
@@ -51,6 +53,11 @@ public sealed partial class HomePage : UserControl
         WaitingDot.IsVisible = computers.Any(computer => computer != shown && ComputerSummary.NeedsAnswer(computer));
         StatusText.Text = ComputerSummary.Describe(shown);
         StatusText.IsVisible = shown.Status != RemoteComputerStatus.Connected || !shown.Workspaces.IsLoaded;
+        ProblemText.Text = ComputerSummary.Explain(shown);
+        ProblemPanel.IsVisible = ProblemText.Text.Length > 0;
+        RetryButton.IsVisible = shown.Status == RemoteComputerStatus.Offline;
+        ProblemTitle.Text = $"This computer {StatusText.Text}";
+        StatusText.IsVisible &= !ProblemPanel.IsVisible;
 
         _filter.Show(shown.Workspaces.IsLoaded ? [.. shown.Workspaces.All.Select(static workspace => workspace.Info.EngineName)] : []);
         ShowTabs();
