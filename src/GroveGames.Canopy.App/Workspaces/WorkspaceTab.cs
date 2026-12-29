@@ -45,7 +45,6 @@ internal sealed class WorkspaceTab : Border
         _title.DoubleTapped += (_, _) => StartRename();
         _editor.KeyDown += OnEditorKeyDown;
         _editor.LostFocus += (_, _) => EndRename(true);
-        view.RenameRequested += StartRename;
         view.CloseRequested += () => CloseRequested?.Invoke(this);
         view.Workspace.StateChanged += ShowActivity;
         ToolTip.SetTip(this, view.Workspace.Info.Directory);

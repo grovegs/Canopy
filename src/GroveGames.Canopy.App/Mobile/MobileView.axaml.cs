@@ -37,6 +37,7 @@ public sealed partial class MobileView : UserControl
     private string _shownId;
     private RemoteComputer? _computer;
     private IWorkspace? _workspace;
+    private IWorkspace? _renamed;
     private ExampleWorkspaces? _examples;
     private WorkspacesPane? _examplePane;
     private Action? _confirmed;
@@ -81,6 +82,10 @@ public sealed partial class MobileView : UserControl
         _layout.GameRequested += () => ShowGame(true);
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
+        RenameButton.Click += (_, _) => EndRename(true);
+        KeepNameButton.Click += (_, _) => EndRename(false);
+        NameBox.KeyDown += OnNameKeyDown;
+        RenamePanel.PointerPressed += OnRenamePanelPressed;
         ConfirmPrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
         _settings.PageRequested += OpenPage;
         Welcome.SettingsChosen += ShowSettings;
@@ -136,6 +141,12 @@ public sealed partial class MobileView : UserControl
         if (ConfirmPanel.IsVisible)
         {
             EndConfirm(false);
+            return true;
+        }
+
+        if (RenamePanel.IsVisible)
+        {
+            EndRename(false);
             return true;
         }
 
@@ -230,6 +241,7 @@ public sealed partial class MobileView : UserControl
         _examples = new ExampleWorkspaces(_timeProvider);
         var pane = new WorkspacesPane(_examples, string.Empty, _layout);
         pane.ConfirmRequested += Confirm;
+        pane.RenameRequested += StartRename;
         pane.SelectionChanged += OnExampleSelected;
         pane.StateChanged += ShowBar;
         _examplePane = pane;
@@ -377,6 +389,7 @@ public sealed partial class MobileView : UserControl
 
             var pane = new WorkspacesPane(computer.Workspaces, computer.Name, _layout);
             pane.ConfirmRequested += Confirm;
+            pane.RenameRequested += StartRename;
             pane.SelectionChanged += () => OnSelectionChanged(computer, pane);
             pane.StateChanged += OnTabChanged;
             computer.Workspaces.Changed += Refresh;
@@ -436,6 +449,29 @@ public sealed partial class MobileView : UserControl
         _top?.FocusManager?.Focus(null);
     }
 
+    private void StartRename(IWorkspace workspace)
+    {
+        _renamed = workspace;
+        NameBox.Text = workspace.State.Title;
+        RenamePanel.IsVisible = true;
+        NameBox.Focus();
+        NameBox.SelectAll();
+    }
+
+    private void EndRename(bool isKept)
+    {
+        var workspace = _renamed;
+        _renamed = null;
+        RenamePanel.IsVisible = false;
+        _top?.FocusManager?.Focus(null);
+        var name = NameBox.Text?.Trim() ?? string.Empty;
+
+        if (isKept && workspace is not null && name != workspace.State.Title)
+        {
+            workspace.Rename(name);
+        }
+    }
+
     private bool AllowSending(IWorkspace workspace, Action allowed)
     {
         var agent = workspace.State.AgentName;
@@ -481,7 +517,7 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
-        ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, bottom);
+        ComputersHost.Padding = ConfirmSheet.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {
@@ -532,6 +568,23 @@ public sealed partial class MobileView : UserControl
         if (e.Source == ComputersPanel)
         {
             ShowComputers(false);
+        }
+    }
+
+    private void OnRenamePanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == RenamePanel)
+        {
+            EndRename(false);
+        }
+    }
+
+    private void OnNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Escape)
+        {
+            e.Handled = true;
+            EndRename(e.Key == Key.Enter);
         }
     }
 

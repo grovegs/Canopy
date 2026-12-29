@@ -76,6 +76,16 @@
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
     </Border>
+    <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
+      <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+        <StackPanel Margin="20" Spacing="12">
+          <TextBlock Text="Rename" FontSize="20" FontWeight="Medium" />
+          <TextBox x:Name="NameBox" PlaceholderText="Automatic name" AutomationProperties.Name="Name" />
+          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" Margin="0,8,0,0" />
+          <Button x:Name="KeepNameButton" Classes="wide" Content="Cancel" />
+        </StackPanel>
+      </Border>
+    </Border>
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <StackPanel Margin="20" Spacing="12">

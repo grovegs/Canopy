@@ -65,7 +65,7 @@ internal sealed partial class SettingsPage : UserControl
     {
         var text = ListRow.CreateText(agent, AgentMaker.Find(agent) ?? string.Empty, false);
         text.Margin = new Thickness(20, 12);
-        var button = new Button { Content = "Ask again", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 12, 10) };
+        var button = new Button { Content = "Stop allowing", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 12, 10) };
         button.Classes.Add("pill");
         button.Click += (_, _) =>
         {
