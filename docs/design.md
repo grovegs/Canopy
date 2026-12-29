@@ -69,7 +69,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
 - **Commands:** a slash at the start of a message lists what the agent can do, with the commands and skills of the user and the project first. The arrow keys choose, Tab or Enter takes one. The commands of the engine come first (below).
 - **Files of the project:** an at sign lists files whose path has the typed text. It is a way to name a file, not to browse.
-- **The mode** says how often the agent asks. It has a button of its own that always shows its name, because people did not find it below the models, and its menu explains each mode in a line. On a narrow screen the name of the model gets shorter, not the mode, and only the icon of the agent is left while "Stop" is there too.
+- **The mode** says how often the agent asks. It has a button of its own that always shows its name, because people did not find it below the models, and its menu explains each mode in a line. On a narrow screen the model gives way, not the mode. It is never cut off: without room the part in brackets and the effort go first, and then only the icon of the agent is left.
 - **Plan first** is one of the modes. The agent then changes nothing until the user agrees to its plan, and goes on by itself after that.
 - **Model and effort** are whatever the agent offers. The choice belongs to the project and counts from the next message.
 

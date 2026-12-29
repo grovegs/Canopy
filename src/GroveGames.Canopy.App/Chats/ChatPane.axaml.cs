@@ -17,7 +17,6 @@ namespace GroveGames.Canopy.App.Chats;
 
 public sealed partial class ChatPane : UserControl
 {
-    private const double NarrowWidth = 480;
     private const int NothingNew = int.MaxValue;
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
@@ -150,8 +149,8 @@ public sealed partial class ChatPane : UserControl
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");
 
+        _options.Padding = _mode.Padding = new Thickness(12, 0);
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
-        SizeChanged += (_, _) => ShowMessageBox();
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
@@ -178,7 +177,6 @@ public sealed partial class ChatPane : UserControl
         Grid.SetColumn(Input, isOpen ? 0 : 1);
         Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
         OptionsPanel.IsVisible = isOpen;
-        _options.ShowIconOnly(StopButton.IsVisible && SendButton.IsVisible && Bounds.Width < NarrowWidth);
     }
 
     private void ShowState()

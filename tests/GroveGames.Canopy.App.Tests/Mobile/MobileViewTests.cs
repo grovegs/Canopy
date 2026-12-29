@@ -102,7 +102,7 @@ public sealed class MobileViewTests
         {
             var value = chosen.FirstOrDefault(static setting => setting.Id == "model").Value;
             var mode = chosen.FirstOrDefault(static setting => setting.Id == "mode").Value;
-            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)]), new AgentOption("mode", "Mode", mode.Length > 0 ? mode : "manual", [new AgentChoice("manual", "Ask first", "Asks before each change"), new AgentChoice("auto", "Auto", "Asks only when it is risky")])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
+            return Task.FromResult(new AgentFeatures([new AgentOption("model", "Model", value.Length > 0 ? value : "big", [new AgentChoice("big", "Big 1 (long context)", "Thinks long"), new AgentChoice("small", "Small 1", string.Empty)]), new AgentOption("mode", "Mode", mode.Length > 0 ? mode : "manual", [new AgentChoice("manual", "Ask first", "Asks before each change"), new AgentChoice("auto", "Auto", "Asks only when it is risky")])], [new AgentCommand("compact", "Make room"), new AgentCommand("context", "Show what is used")]));
         }
 
         public string GetChatVersion(string sessionId)
@@ -254,6 +254,12 @@ public sealed class MobileViewTests
         return window.GetLogicalDescendants().OfType<Border>().Any(static area => area.Name == "GameArea" && area.IsShown());
     }
 
+    private static string GetShownName(Window window)
+    {
+        var names = window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single().GetLogicalDescendants().OfType<FirstFitPanel>().Single();
+        return names.Shown is TextBlock text ? text.Inlines!.Text ?? string.Empty : string.Empty;
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         var watch = Stopwatch.StartNew();
@@ -334,9 +340,10 @@ public sealed class MobileViewTests
     }
 
     [Theory]
-    [InlineData(392, false)]
-    [InlineData(1300, true)]
-    public Task Options_WhileTheAgentWorks_KeepTheModeAndTheModelIfItFits(double width, bool showsModel)
+    [InlineData(320, "", "")]
+    [InlineData(392, "Big 1", "Big 1")]
+    [InlineData(1300, "Big 1 (long context)", "Big 1 (long context)")]
+    public Task Options_WhileTheAgentWorks_KeepTheModeAndTheNameThatFits(double width, string idle, string working)
     {
         return RunAsync(async (window, _, _, _) =>
         {
@@ -346,7 +353,8 @@ public sealed class MobileViewTests
             var input = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "Input" && box.IsShown());
             input.Focus();
             input.Text = LongTask;
-            Assert.True(window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single().GetLogicalDescendants().OfType<TextBlock>().Single().IsShown());
+            window.UpdateLayout();
+            Assert.Equal(idle, GetShownName(window));
             Click(window, "Send");
             await WaitForAsync(() => Find(window, "Allow Test") is not null);
             Click(window, "Allow Test");
@@ -356,7 +364,7 @@ public sealed class MobileViewTests
             window.UpdateLayout();
 
             Assert.True(window.GetLogicalDescendants().OfType<ModeButton>().Single().GetLogicalDescendants().OfType<TextBlock>().Single().IsShown());
-            Assert.Equal(showsModel, window.GetLogicalDescendants().OfType<AgentOptionsButton>().Single().GetLogicalDescendants().OfType<TextBlock>().Single().IsShown());
+            Assert.Equal(working, GetShownName(window));
         }, width, 790);
     }
 
