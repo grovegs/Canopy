@@ -20,6 +20,7 @@ public sealed partial class ChatPane : UserControl
     private const int NothingNew = int.MaxValue;
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
+    private const double EndDistance = 120;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
@@ -81,6 +82,7 @@ public sealed partial class ChatPane : UserControl
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
         MenuHost.Child = _menu;
         Scroller.ScrollChanged += OnScrollChanged;
+        EndButton.Click += (_, _) => Scroller.ScrollToEnd();
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);
@@ -140,6 +142,7 @@ public sealed partial class ChatPane : UserControl
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
         MessageBox.CornerRadius = new CornerRadius(28);
+        Input.PlaceholderText = "Describe a change";
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");
 
@@ -374,7 +377,9 @@ public sealed partial class ChatPane : UserControl
         switch (message.Kind)
         {
             case ChatMessageKind.User:
-                var bubble = new Border { Child = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap } };
+                var text = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap };
+                text.Classes.Add("paragraph");
+                var bubble = new Border { Child = text };
                 bubble.Classes.Add("user");
                 return bubble;
             case ChatMessageKind.Result:
@@ -407,6 +412,9 @@ public sealed partial class ChatPane : UserControl
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
+        TopFade.IsVisible = Scroller.Offset.Y > 0;
+        EndButton.IsVisible = Scroller.Offset.Y + Scroller.Viewport.Height < Scroller.Extent.Height - EndDistance;
+
         if (e.ViewportDelta == default)
         {
             return;

@@ -5,6 +5,8 @@ namespace GroveGames.Canopy.App.Chats;
 internal static class MarkdownParser
 {
     private const string Fence = "```";
+    private const string LineCharacters = "─━═—";
+    private const int MinDrawnLine = 5;
 
     public static void Parse(string text, List<MarkdownBlock> output)
     {
@@ -13,6 +15,8 @@ internal static class MarkdownParser
 
         var pending = new StringBuilder();
         var pendingKind = MarkdownBlockKind.Paragraph;
+        var marker = string.Empty;
+        var indent = 0;
         var isFenced = false;
 
         foreach (var rawLine in text.AsSpan().EnumerateLines())
@@ -22,7 +26,7 @@ internal static class MarkdownParser
 
             if (content.StartsWith(Fence))
             {
-                Flush(pending, pendingKind, output);
+                Flush(pending, pendingKind, marker, indent, output);
                 isFenced = !isFenced;
                 pendingKind = isFenced ? MarkdownBlockKind.Code : MarkdownBlockKind.Paragraph;
             }
@@ -32,26 +36,34 @@ internal static class MarkdownParser
             }
             else if (content.IsEmpty)
             {
-                Flush(pending, pendingKind, output);
+                Flush(pending, pendingKind, marker, indent, output);
                 pendingKind = MarkdownBlockKind.Paragraph;
             }
             else if (TryReadHeading(content, out var heading))
             {
-                Flush(pending, pendingKind, output);
+                Flush(pending, pendingKind, marker, indent, output);
                 pendingKind = MarkdownBlockKind.Paragraph;
                 output.Add(new MarkdownBlock(MarkdownBlockKind.Heading, heading.ToString()));
             }
-            else if (TryReadListItem(line, content, out var item))
+            else if (TryReadRule(content, out var label))
             {
-                Flush(pending, pendingKind, output);
+                Flush(pending, pendingKind, marker, indent, output);
+                pendingKind = MarkdownBlockKind.Paragraph;
+                output.Add(new MarkdownBlock(MarkdownBlockKind.Rule, label.ToString()));
+            }
+            else if (TryReadListItem(content, out var itemMarker, out var item))
+            {
+                Flush(pending, pendingKind, marker, indent, output);
                 pendingKind = MarkdownBlockKind.ListItem;
+                marker = itemMarker;
+                indent = line.Length - content.Length;
                 pending.Append(item);
             }
             else if (content[0] == '|')
             {
                 if (pendingKind != MarkdownBlockKind.Code)
                 {
-                    Flush(pending, pendingKind, output);
+                    Flush(pending, pendingKind, marker, indent, output);
                     pendingKind = MarkdownBlockKind.Code;
                 }
 
@@ -61,7 +73,7 @@ internal static class MarkdownParser
             {
                 if (pendingKind == MarkdownBlockKind.Code)
                 {
-                    Flush(pending, pendingKind, output);
+                    Flush(pending, pendingKind, marker, indent, output);
                     pendingKind = MarkdownBlockKind.Paragraph;
                 }
 
@@ -69,7 +81,7 @@ internal static class MarkdownParser
             }
         }
 
-        Flush(pending, pendingKind, output);
+        Flush(pending, pendingKind, marker, indent, output);
     }
 
     private static void Append(StringBuilder pending, ReadOnlySpan<char> line)
@@ -82,14 +94,15 @@ internal static class MarkdownParser
         pending.Append(line);
     }
 
-    private static void Flush(StringBuilder pending, MarkdownBlockKind kind, List<MarkdownBlock> output)
+    private static void Flush(StringBuilder pending, MarkdownBlockKind kind, string marker, int indent, List<MarkdownBlock> output)
     {
         if (pending.Length == 0)
         {
             return;
         }
 
-        output.Add(new MarkdownBlock(kind, pending.ToString()));
+        var isItem = kind == MarkdownBlockKind.ListItem;
+        output.Add(new MarkdownBlock(kind, pending.ToString(), isItem ? marker : string.Empty, isItem ? indent : 0));
         pending.Clear();
     }
 
@@ -100,13 +113,32 @@ internal static class MarkdownParser
         return !heading.IsEmpty;
     }
 
-    private static bool TryReadListItem(ReadOnlySpan<char> line, ReadOnlySpan<char> content, out string item)
+    private static bool TryReadRule(ReadOnlySpan<char> content, out ReadOnlySpan<char> label)
     {
-        var indent = new string(' ', line.Length - content.Length);
+        label = default;
 
+        if (content.Length >= 3 && content[0] is '-' or '*' or '_' && content.IndexOfAnyExcept(content[0]) < 0)
+        {
+            return true;
+        }
+
+        var drawn = content.Trim('`');
+
+        if (drawn.Length - drawn.TrimEnd(LineCharacters).Length < MinDrawnLine)
+        {
+            return false;
+        }
+
+        label = drawn.Trim(LineCharacters).Trim();
+        return true;
+    }
+
+    private static bool TryReadListItem(ReadOnlySpan<char> content, out string marker, out ReadOnlySpan<char> item)
+    {
         if (content.Length > 2 && content[0] is '-' or '*' or '+' && content[1] == ' ')
         {
-            item = $"{indent}•  {content[2..]}";
+            marker = "•";
+            item = content[2..].TrimStart();
             return true;
         }
 
@@ -114,11 +146,13 @@ internal static class MarkdownParser
 
         if (digits is > 0 and < 4 && content[digits..].StartsWith(". "))
         {
-            item = $"{indent}{content}";
+            marker = content[..(digits + 1)].ToString();
+            item = content[(digits + 2)..].TrimStart();
             return true;
         }
 
-        item = string.Empty;
+        marker = string.Empty;
+        item = default;
         return false;
     }
 }

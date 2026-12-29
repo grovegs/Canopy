@@ -16,6 +16,7 @@ namespace GroveGames.Canopy.App.Mobile;
 
 public sealed partial class MobileView : UserControl
 {
+    private const double HomeIndicatorOverlap = 12;
     private const double MinWidthForBoth = 640;
     private const double MinHeightForBoth = 480;
     private const double EdgeWidth = 28;
@@ -479,6 +480,12 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
+
+        if (keyboard == 0 && OperatingSystem.IsIOS())
+        {
+            bottom = Math.Max(0, bottom - HomeIndicatorOverlap);
+        }
+
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
         Welcome.SetSafeArea(safe);

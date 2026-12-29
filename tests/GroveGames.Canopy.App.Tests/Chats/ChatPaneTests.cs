@@ -1103,6 +1103,31 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
+    public Task Chat_ScrolledAway_OffersTheWayToTheEnd()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, "go");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            agent.Session.Raise(AgentEvent.TextReceived(string.Join("\n\n", Enumerable.Repeat("one more line", 100))));
+            var scroll = window.GetLogicalDescendants().OfType<ScrollViewer>().Single(static viewer => viewer.Name == "Scroller");
+            var end = window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "EndButton");
+            await WaitForAsync(() => scroll.Offset.Y > 500);
+            window.UpdateLayout();
+            Assert.False(end.IsVisible);
+
+            scroll.Offset = new Vector(0, 100);
+            window.UpdateLayout();
+            Assert.True(end.IsVisible);
+            Click(window, "Go to the end");
+            window.UpdateLayout();
+
+            Assert.False(end.IsVisible);
+            Assert.Equal(scroll.Extent.Height - scroll.Viewport.Height, scroll.Offset.Y, 1.0);
+        });
+    }
+
+    [Fact]
     public Task Remove_WaitingMessage_TakesOnlyThatOneAway()
     {
         return RunWithWaitingAsync(false, async (window, _, _) =>
