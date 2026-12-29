@@ -6,4 +6,5 @@ internal enum MarkdownBlockKind
     Heading,
     ListItem,
     Code,
+    Rule,
 }

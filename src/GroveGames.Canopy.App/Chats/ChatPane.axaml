@@ -26,11 +26,16 @@
 
     <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto" IsVisible="False">
       <ScrollViewer x:Name="Scroller">
-        <StackPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,16" Spacing="16" />
+        <StackPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,24" Spacing="16" />
       </ScrollViewer>
-      <StackPanel Grid.Row="1">
-        <TextBlock x:Name="Activity" Classes="secondary" Margin="20,0,20,8" TextTrimming="CharacterEllipsis" IsVisible="False" />
-        <Decorator x:Name="GameHost">
+      <Border x:Name="TopFade" Height="24" VerticalAlignment="Top" Background="{StaticResource FadeDownBrush}" IsHitTestVisible="False" IsVisible="False" />
+      <Border Height="24" VerticalAlignment="Bottom" Background="{StaticResource FadeUpBrush}" IsHitTestVisible="False" />
+      <Button x:Name="EndButton" Classes="round" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Focusable="False" AutomationProperties.Name="Go to the end" ToolTip.Tip="Go to the end" IsVisible="False">
+        <Path Data="M6,1 V13 M1,8 L6,13 L11,8" />
+      </Button>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="Activity" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsVisible="False" />
+        <Decorator x:Name="GameHost" Grid.Column="1">
           <Button x:Name="GameButton" Classes="quiet" Margin="12,0,12,4" Padding="8,10" AutomationProperties.Name="Show the game" IsVisible="False">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Ellipse x:Name="GameDot" Width="8" Height="8" VerticalAlignment="Center" />
@@ -39,7 +44,7 @@
             </StackPanel>
           </Button>
         </Decorator>
-      </StackPanel>
+      </Grid>
       <Border x:Name="PermissionCard" Grid.Row="2" Classes="card" MaxWidth="776" Margin="12,0,12,8" IsVisible="False">
         <StackPanel Spacing="10">
           <TextBlock x:Name="PermissionTitle" FontWeight="Medium" TextWrapping="Wrap" />

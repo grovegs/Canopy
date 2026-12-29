@@ -13,6 +13,15 @@
     <SolidColorBrush x:Key="DividerBrush" Color="#252C28" />
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A3AEA7" />
     <SolidColorBrush x:Key="SelectedBrush" Color="#3300873C" />
+    <SolidColorBrush x:Key="LinkBrush" Color="#5FD08F" />
+    <LinearGradientBrush x:Key="FadeDownBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#101412" />
+      <GradientStop Offset="1" Color="#00101412" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FadeUpBrush" StartPoint="0%,100%" EndPoint="0%,0%">
+      <GradientStop Offset="0" Color="#101412" />
+      <GradientStop Offset="1" Color="#00101412" />
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="NoticeBrush" Color="#E5A25B" />
     <SolidColorBrush x:Key="WorkingBrush" Color="#2FBF6B" />
     <SolidColorBrush x:Key="ButtonBackground" Color="#252C28" />
@@ -98,6 +107,13 @@
   </Style>
   <Style Selector="SelectableTextBlock.paragraph">
     <Setter Property="LineHeight" Value="21" />
+  </Style>
+  <Style Selector="TextBlock.marker">
+    <Setter Property="LineHeight" Value="21" />
+  </Style>
+  <Style Selector="Run.link">
+    <Setter Property="Foreground" Value="{StaticResource LinkBrush}" />
+    <Setter Property="TextDecorations" Value="Underline" />
   </Style>
   <Style Selector="SelectableTextBlock.heading">
     <Setter Property="FontSize" Value="16" />

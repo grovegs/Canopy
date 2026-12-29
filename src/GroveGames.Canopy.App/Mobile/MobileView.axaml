@@ -37,6 +37,9 @@
     <Style Selector="SelectableTextBlock.paragraph">
       <Setter Property="LineHeight" Value="24" />
     </Style>
+    <Style Selector="TextBlock.marker">
+      <Setter Property="LineHeight" Value="24" />
+    </Style>
     <Style Selector="SelectableTextBlock.heading">
       <Setter Property="FontSize" Value="18" />
       <Setter Property="LineHeight" Value="26" />

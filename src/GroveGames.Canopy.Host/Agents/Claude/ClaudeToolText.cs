@@ -15,6 +15,7 @@ internal static class ClaudeToolText
             "WebSearch" or "WebFetch" => "Searching the web",
             "Task" or "Agent" => "Working with a helper",
             "ExitPlanMode" or "EnterPlanMode" => "Planning",
+            "Skill" => AgentJson.GetString(input, "skill"u8) is { Length: > 0 } skill ? $"Using the skill {skill}" : "Using a skill",
             _ => "Using " + tool,
         };
     }
