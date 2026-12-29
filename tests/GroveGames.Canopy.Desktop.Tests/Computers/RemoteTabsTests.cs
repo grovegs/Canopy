@@ -337,7 +337,7 @@ public sealed class RemoteTabsTests
         Click(notebook, "Connect");
         await WaitForAsync(() => IsShown(mac, "Allow “"));
         Click(mac, "Allow");
-        ChooseInMenu(mac, ThisComputer.Label);
+        Click(mac, "Back");
         await WaitForAsync(() => FindTab(notebook) is not null);
     }
 
@@ -363,7 +363,7 @@ public sealed class RemoteTabsTests
 
     private static void ChooseInMenu(Window window, string label)
     {
-        ClickItem(window, "▾");
+        Click(window, "Computers");
         ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
         window.UpdateLayout();
     }
@@ -501,9 +501,9 @@ public sealed class RemoteTabsTests
             agent.Session.Raise(AgentEvent.PermissionRequested("p1", "Run this command?", "rm x", true));
             await WaitForAsync(() => IsShown(notebook, "rm x") && IsShown(mac, "rm x"));
 
-            ClickItem(notebook, "▾");
+            Click(notebook, "Computers");
             Assert.True(IsShown(notebook, "1 tab, 1 needs an answer"));
-            ClickItem(notebook, "▾");
+            Click(notebook, "Computers");
             Click(notebook, "Don't allow");
             await WaitForAsync(() => !IsShown(mac, "rm x") && !IsShown(notebook, "rm x"));
             Assert.Equal("p1 Deny", agent.Session.Calls[^1]);
@@ -633,13 +633,29 @@ public sealed class RemoteTabsTests
     }
 
     [Fact]
+    public Task Settings_OpenedWhileOnAnotherComputer_LeadBackToIt()
+    {
+        return RunAsync(async (_, notebook, _, _) =>
+        {
+            await SelectTabAsync(notebook);
+
+            Click(notebook, "Settings");
+            Click(notebook, "Other devices");
+            Assert.Null(FindTab(notebook));
+            Click(notebook, "Back");
+
+            Assert.Equal("One", FindTab(notebook)?.View.Workspace.Info.Name);
+        });
+    }
+
+    [Fact]
     public Task Tabs_ClosedAndOpenedFromTheOtherComputer_FollowOnBothSides()
     {
         return RunAsync(async (mac, notebook, _, engine) =>
         {
             await SelectTabAsync(notebook);
             await WaitForAsync(() => FindTab(notebook)!.View.Workspace.State.IsStarted);
-            Click(FindTab(notebook)!, "✕");
+            Click(FindTab(notebook)!, "Close tab");
             Assert.True(IsShown(notebook, "Close One?"));
             Click(notebook, "Close");
             await WaitForAsync(() => IsShown(notebook, "Save first?") && IsShown(mac, "Save first?"));
@@ -671,7 +687,7 @@ public sealed class RemoteTabsTests
             Assert.False(IsShown(notebook, "first"));
             agent.Session.Raise(AgentEvent.TextReceived("done"));
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            ChooseInMenu(mac, ThisComputer.Label);
+            Click(mac, "Back");
             await WaitForAsync(() => IsShown(mac, "done"));
 
             access.IsChecked = true;

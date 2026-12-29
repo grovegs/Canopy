@@ -285,7 +285,7 @@ public sealed class MainWindowTests
     {
         if (!window.GetLogicalDescendants().OfType<ComputersMenu>().Single().IsShown())
         {
-            ClickItem(window, "▾");
+            Click(window, "Computers");
         }
 
         ClickItem(window.GetLogicalDescendants().OfType<ComputersMenu>().Single(), label);
@@ -356,7 +356,7 @@ public sealed class MainWindowTests
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
             var first = await CopyLinkAsync(window);
-            ChooseInMenu(window, ThisComputer.Label);
+            Click(window, "Back");
 
             ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
 
@@ -414,6 +414,8 @@ public sealed class MainWindowTests
             Assert.False(IsShown(window, "Your devices"));
             Click(window, "Other devices");
             Assert.False(IsShown(window, "Updates"));
+            Assert.False(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), static button => button.IsShown() && AutomationProperties.GetName(button) is "Settings" or "Computers");
 
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Assert.False(IsShown(window, "Settings"));
@@ -541,13 +543,13 @@ public sealed class MainWindowTests
             await File.WriteAllBytesAsync(Path.Combine(root, "One", "icon.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
             await File.WriteAllTextAsync(Path.Combine(root, "Two", "icon.png"), "not an image");
             var window = Open(root, engine, Path.Combine(root, "One"));
-            Click(window, "+");
+            Click(window, "New tab");
             await CloseAsync(window);
             window = Open(root, engine, Path.Combine(root, "Two"));
             var tabs = window.GetLogicalDescendants().OfType<WorkspaceTab>().ToList();
 
             await WaitForAsync(() => tabs[0].GetLogicalDescendants().OfType<Image>().Any());
-            Assert.Single(tabs[1].GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+            Assert.Single(tabs[1].GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Path>(), static path => path.FindLogicalAncestorOfType<Button>() is null);
             await CloseAsync(window);
         });
     }
@@ -560,7 +562,7 @@ public sealed class MainWindowTests
             var window = Open(root, engine, Path.Combine(root, "One"));
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
 
-            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
             Assert.True(IsShown(window, "Close One?"));
             Assert.Equal(["open One"], engine.Calls);
             Click(window, "Close");
@@ -582,7 +584,7 @@ public sealed class MainWindowTests
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
             engine.SetUnsaved();
 
-            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
             Click(window, "Close");
             await WaitForAsync(() => IsShown(window, "A.unity"));
             Assert.Equal(["One"], Tabs(window));
@@ -602,7 +604,7 @@ public sealed class MainWindowTests
             var window = Open(root, engine, Path.Combine(root, "One"));
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
 
-            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "✕");
+            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
             Click(window, "Cancel");
             window.Close();
             Assert.True(IsShown(window, "Quit Canopy?"));
@@ -645,7 +647,7 @@ public sealed class MainWindowTests
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
-            Click(window, "+");
+            Click(window, "New tab");
             Choose(window, "One");
             Assert.True(IsShown(window, "One is already open"));
 
@@ -667,7 +669,7 @@ public sealed class MainWindowTests
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
-            Click(window, "+");
+            Click(window, "New tab");
             Choose(window, "One");
             Click(window, "Go to its tab");
 

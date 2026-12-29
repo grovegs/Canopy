@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
@@ -35,8 +36,9 @@ internal sealed class WorkspaceTab : Border
         _icon = new Border { Width = IconSize, Height = IconSize, CornerRadius = new CornerRadius(4), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
         _title = new TextBlock { Background = Brushes.Transparent, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         _editor = new TextBox { Width = 200, MinHeight = 0, Padding = new Thickness(6, 2), IsVisible = false };
-        var close = new Button { Content = "✕", FontSize = 10, Padding = new Thickness(6, 3) };
+        var close = new Button { Content = Icons.Create(Icons.Cross), Padding = new Thickness(6) };
         close.Classes.AddRange(["quiet", "close"]);
+        AutomationProperties.SetName(close, "Close tab");
         close.Click += (_, _) => CloseRequested?.Invoke(this);
         Classes.Add("tab");
         Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _icon, _title, _editor, _dot, close } };

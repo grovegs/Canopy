@@ -22,7 +22,7 @@ internal sealed partial class SettingsPage : UserControl
         _general.UpdateChosen += () => UpdateChosen?.Invoke();
         GeneralButton.Click += (_, _) => Open(SettingsSection.General);
         DevicesButton.Click += (_, _) => Open(SettingsSection.Devices);
-        CloseButton.Click += (_, _) => Closed?.Invoke();
+        BackButton.Click += (_, _) => Closed?.Invoke();
     }
 
     public void Open(SettingsSection section)

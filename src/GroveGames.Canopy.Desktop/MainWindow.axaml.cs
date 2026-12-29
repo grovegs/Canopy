@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private RemoteComputer? _computer;
+    private RemoteComputer? _computerBefore;
     private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
     private Action? _confirmed;
@@ -86,7 +87,7 @@ public sealed partial class MainWindow : Window
         SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
         _menu.ConnectChosen += () => ShowPage(_connectPage);
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
-        _settingsPage.Closed += LeavePage;
+        _settingsPage.Closed += LeaveSettings;
         _settingsPage.UpdateChosen += OfferUpdate;
         _connectPage.Closed += LeavePage;
         _connectPage.Connected += ShowComputer;
@@ -123,13 +124,13 @@ public sealed partial class MainWindow : Window
 
     internal void ShowSettings(SettingsSection section)
     {
-        ShowPage(_settingsPage);
+        OpenSettings();
         _settingsPage.Open(section);
     }
 
     internal void CheckForUpdates()
     {
-        ShowPage(_settingsPage);
+        OpenSettings();
         _settingsPage.CheckForUpdates();
     }
 
@@ -317,6 +318,20 @@ public sealed partial class MainWindow : Window
         ShowRemote();
     }
 
+    private void OpenSettings()
+    {
+        if (_page != _settingsPage)
+        {
+            _computerBefore = _computer;
+            ShowPage(_settingsPage);
+        }
+    }
+
+    private void LeaveSettings()
+    {
+        ShowComputer(_computers.All.FirstOrDefault(computer => computer == _computerBefore));
+    }
+
     private void HideTabs()
     {
         _computer = null;
@@ -378,6 +393,7 @@ public sealed partial class MainWindow : Window
 
         var isReady = _computer is null ? _page is null : _computer.Workspaces.IsLoaded;
         _computerPage.IsVisible = _computer is not null && !isReady;
+        TopBar.IsVisible = _page != _settingsPage;
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
         TabsScroller.Content = Shown.Strip;
@@ -387,7 +403,7 @@ public sealed partial class MainWindow : Window
             _computerPage.Show(_computer);
         }
 
-        Title = _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
+        Title = _page == _settingsPage ? $"Settings — {ProductName.Value}" : _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
     }
 
     private void UpdatePanes()
@@ -494,7 +510,7 @@ public sealed partial class MainWindow : Window
 
         if (e.Key == Key.Escape && _page == _settingsPage && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
         {
-            LeavePage();
+            LeaveSettings();
             e.Handled = true;
             return;
         }
