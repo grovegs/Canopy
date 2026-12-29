@@ -291,7 +291,7 @@ public sealed class RemoteSession
                 break;
             case RemoteCommandKind.Ask:
                 var isOwn = command.Files.All(path => IsReceived(workspace.Project, path));
-                return CreateReply(command, isOwn && await workspace.AskAsync(command.Text, command.Files));
+                return CreateReply(command, isOwn && await workspace.AskAsync(command.Text, command.Files, command.Number));
             case RemoteCommandKind.BeginFile:
                 return CreateReply(command, BeginFile(workspace.Project, command));
             case RemoteCommandKind.EndFile:
@@ -310,7 +310,7 @@ public sealed class RemoteSession
             case RemoteCommandKind.FindFiles:
                 return new RemoteReply(command.Request, true, default, 0, [], null, null, files: await workspace.FindFilesAsync(command.Text));
             case RemoteCommandKind.TakeBack:
-                return CreateReply(command, await workspace.TakeBackAsync());
+                return CreateReply(command, await workspace.TakeBackAsync(command.Number));
             case RemoteCommandKind.Choose when command.Text.Split('\n') is [var option, var value]:
                 workspace.Choose(option, value);
                 break;

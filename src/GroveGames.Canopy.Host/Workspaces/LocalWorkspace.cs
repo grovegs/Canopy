@@ -62,8 +62,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.Notice,
         _notice,
         _chat.Permission,
-        _chat.Waiting,
-        _chat.Options);
+        null,
+        _chat.Options,
+        _chat.Queue);
 
     public event Action? StateChanged;
     public event Action<int>? MessagesChanged;
@@ -155,7 +156,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _ = _chat.StartAsync();
     }
 
-    public Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
+    public Task<bool> AskAsync(string text, ImmutableArray<string> files = default, int place = 0)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -164,7 +165,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             return Task.FromResult(TryRunCommand(_engine, name));
         }
 
-        return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true);
+        return _chat.AskAsync(text, files.IsDefault ? [] : files, canWait: true, place);
     }
 
     public async Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
@@ -185,9 +186,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         return _files.FindAsync(text, CancellationToken.None);
     }
 
-    public Task<bool> TakeBackAsync()
+    public Task<bool> TakeBackAsync(int id)
     {
-        return Task.FromResult(_chat.TakeBack());
+        return _chat.TakeBackAsync(id);
     }
 
     public void Choose(string optionId, string value)

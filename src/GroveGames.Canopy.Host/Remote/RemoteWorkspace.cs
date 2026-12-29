@@ -54,11 +54,11 @@ internal sealed class RemoteWorkspace : IWorkspace
         }
     }
 
-    public async Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
+    public async Task<bool> AskAsync(string text, ImmutableArray<string> files = default, int place = 0)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return await _workspaces.RequestAsync(RemoteCommandKind.Ask, _info.Id, text, 0, files) is { IsDone: true };
+        return await _workspaces.RequestAsync(RemoteCommandKind.Ask, _info.Id, text, place, files) is { IsDone: true };
     }
 
     public Task<string?> AddFileAsync(string path, CancellationToken cancellationToken)
@@ -80,9 +80,9 @@ internal sealed class RemoteWorkspace : IWorkspace
         return await _workspaces.RequestAsync(RemoteCommandKind.FindFiles, _info.Id, text) is { } reply ? reply.Files : [];
     }
 
-    public async Task<bool> TakeBackAsync()
+    public async Task<bool> TakeBackAsync(int id)
     {
-        return await _workspaces.RequestAsync(RemoteCommandKind.TakeBack, _info.Id, string.Empty) is { IsDone: true };
+        return await _workspaces.RequestAsync(RemoteCommandKind.TakeBack, _info.Id, string.Empty, id) is { IsDone: true };
     }
 
     public void Choose(string optionId, string value)

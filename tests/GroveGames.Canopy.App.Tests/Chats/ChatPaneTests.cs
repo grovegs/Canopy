@@ -22,6 +22,8 @@ public sealed class ChatPaneTests
     {
         private readonly Channel<AgentEvent> _events;
         private readonly List<string> _calls;
+        private readonly Dictionary<string, string> _given;
+        private bool _takesMessages;
 
         public ChannelReader<AgentEvent> Events => _events.Reader;
         public List<string> Calls => _calls;
@@ -30,6 +32,18 @@ public sealed class ChatPaneTests
         {
             _events = Channel.CreateUnbounded<AgentEvent>();
             _calls = [];
+            _given = [];
+        }
+
+        public void TakeMessages()
+        {
+            _takesMessages = true;
+        }
+
+        public void Read(string text)
+        {
+            _given.Remove(text, out var id);
+            Raise(AgentEvent.MessageTaken(id!));
         }
 
         public void Raise(AgentEvent agentEvent)
@@ -41,6 +55,24 @@ public sealed class ChatPaneTests
         {
             _calls.Add(string.Join(" + ", ["send " + text, .. files]));
             return Task.CompletedTask;
+        }
+
+        public Task<bool> GiveAsync(string id, string text, ImmutableArray<string> files, CancellationToken cancellationToken)
+        {
+            if (_takesMessages)
+            {
+                _calls.Add("give " + text);
+                _given[text] = id;
+            }
+
+            return Task.FromResult(_takesMessages);
+        }
+
+        public Task<bool> TakeBackAsync(string id, CancellationToken cancellationToken)
+        {
+            var text = _given.FirstOrDefault(pair => pair.Value == id).Key;
+            _calls.Add("take back " + text);
+            return Task.FromResult(text is not null && _given.Remove(text));
         }
 
         public Task InterruptAsync(CancellationToken cancellationToken)
@@ -172,6 +204,40 @@ public sealed class ChatPaneTests
             _settings.Add(string.Join(" ", options.Settings.Select(static setting => $"{setting.Id}={setting.Value}")));
             return Task.FromResult<IAgentSession>(_session);
         }
+    }
+
+    private static void ClickFirstWaiting(Window window, string label)
+    {
+        window.GetLogicalDescendants().OfType<WaitingRow>().First().GetLogicalDescendants().OfType<Button>().Single(button => Equals(button.Content, label) || AutomationProperties.GetName(button) == label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static string[] GetWaiting(Window window)
+    {
+        return [.. window.GetLogicalDescendants().OfType<WaitingRow>().Where(static row => row.IsShown()).Select(static row => row.Message.Text)];
+    }
+
+    private static Task RunWithWaitingAsync(bool takesMessages, Func<Window, TestAgent, TextBox, Task> test)
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Text = "first";
+            Click(window, "Send");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+
+            if (takesMessages)
+            {
+                agent.Session.TakeMessages();
+            }
+
+            input.Text = "second";
+            Click(window, "Send");
+            input.Text = "third";
+            Click(window, "Send");
+            await WaitForAsync(() => GetWaiting(window) is ["second", "third"]);
+            await test(window, agent, input);
+        });
     }
 
     private static Task RunAsync(AgentStatus status, Func<Window, TestAgent, Task> test)
@@ -698,7 +764,7 @@ public sealed class ChatPaneTests
             Click(window, "Send");
             input.Text = "third";
             Click(window, "Send");
-            await WaitForAsync(() => VisibleText(window).Contains("second third"));
+            await WaitForAsync(() => GetWaiting(window) is ["second", "third"]);
             Assert.Single(agent.Session.Calls);
             agent.Session.Raise(AgentEvent.TextReceived("Done with one."));
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
@@ -706,8 +772,8 @@ public sealed class ChatPaneTests
             await WaitForAsync(() => agent.Session.Calls.Count == 2);
             Assert.Equal("send second\n\nthird", agent.Session.Calls[1]);
             var shown = VisibleText(window);
-            Assert.True(shown.IndexOf("Done with one.") < shown.IndexOf("second\n\nthird"));
-            Assert.DoesNotContain("Next:", shown);
+            Assert.True(shown.IndexOf("Done with one.") < shown.IndexOf("second"));
+            Assert.DoesNotContain("Next", shown);
         });
     }
 
@@ -719,7 +785,7 @@ public sealed class ChatPaneTests
             Send(window, "first");
             await WaitForAsync(() => agent.Session.Calls.Count == 1);
             Send(window, "second");
-            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+            await WaitForAsync(() => VisibleText(window).Contains("Next"));
 
             Click(window, "Send now");
             await WaitForAsync(() => agent.Session.Calls.Count == 2);
@@ -808,7 +874,7 @@ public sealed class ChatPaneTests
             Send(window, "first");
             await WaitForAsync(() => agent.Session.Calls.Count == 1);
             Send(window, "second");
-            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+            await WaitForAsync(() => VisibleText(window).Contains("Next"));
 
             agent.Session.Raise(AgentEvent.Stopped(string.Empty));
 
@@ -816,7 +882,7 @@ public sealed class ChatPaneTests
             Assert.Equal(["send first", "dispose", "send second"], agent.Session.Calls);
             Assert.Equal(2, agent.Resumed.Count);
             Assert.Contains("Test stopped and starts again.", VisibleText(window));
-            Assert.DoesNotContain("Next:", VisibleText(window));
+            Assert.DoesNotContain("Next", VisibleText(window));
         });
     }
 
@@ -970,26 +1036,181 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
-    public Task TakeBack_WaitingMessage_GoesBackIntoTheInput()
+    public Task Edit_Cancelled_PutsTheMessageAndTheDraftBack()
     {
-        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        return RunWithWaitingAsync(false, async (window, agent, input) =>
         {
-            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Any(static box => box.IsShown()));
-            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
-            input.Text = "first";
-            Click(window, "Send");
-            await WaitForAsync(() => agent.Session.Calls.Count == 1);
-            input.Text = "second";
-            Click(window, "Send");
-            await WaitForAsync(() => VisibleText(window).Contains("Next:"));
+            input.Text = "a draft";
 
-            Click(window, "Edit");
+            ClickFirstWaiting(window, "Edit");
             await WaitForAsync(() => input.Text == "second");
-            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            await WaitForAsync(() => window.GetLogicalDescendants().OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Stop" && !b.IsShown()));
+            Assert.Equal(["third"], GetWaiting(window));
+            input.Text = "something else";
+            Click(window, "Cancel");
+            await WaitForAsync(() => input.Text == "a draft");
 
+            Assert.Equal(["second", "third"], GetWaiting(window));
+            Assert.DoesNotContain("Editing a waiting message", VisibleText(window));
             Assert.Single(agent.Session.Calls);
-            Assert.DoesNotContain("Next:", VisibleText(window));
+        });
+    }
+
+    [Fact]
+    public Task Edit_Sent_KeepsThePlaceAndBringsTheDraftBack()
+    {
+        return RunWithWaitingAsync(false, async (window, agent, input) =>
+        {
+            input.Text = "a draft";
+
+            ClickFirstWaiting(window, "Edit");
+            await WaitForAsync(() => input.Text == "second");
+            input.Text = "second, but better";
+            Click(window, "Send");
+            await WaitForAsync(() => input.Text == "a draft");
+
+            Assert.Equal(["second, but better", "third"], GetWaiting(window));
+        });
+    }
+
+    [Fact]
+    public Task Edit_TurnEndsMeanwhile_SendsOnlyWhatStillWaits()
+    {
+        return RunWithWaitingAsync(false, async (window, agent, input) =>
+        {
+            ClickFirstWaiting(window, "Edit");
+            await WaitForAsync(() => input.Text == "second");
+
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 2);
+            Assert.Equal("send third", agent.Session.Calls[1]);
+            Assert.Equal("second", input.Text);
+        });
+    }
+
+    [Fact]
+    public Task SendAll_SeveralMessagesWait_StopsTheAgentAndSendsThemInOrder()
+    {
+        return RunWithWaitingAsync(false, async (window, agent, _) =>
+        {
+            Click(window, "Send all");
+            await WaitForAsync(() => agent.Session.Calls.Count == 2);
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal(["interrupt", "send second\n\nthird"], agent.Session.Calls[1..]);
+        });
+    }
+
+    [Fact]
+    public Task Remove_WaitingMessage_TakesOnlyThatOneAway()
+    {
+        return RunWithWaitingAsync(false, async (window, _, _) =>
+        {
+            ClickFirstWaiting(window, "Remove this message");
+
+            await WaitForAsync(() => GetWaiting(window) is ["third"]);
+        });
+    }
+
+    [Fact]
+    public Task Send_AgentTakesMessagesWhileItWorks_ShowsThemInTheChatOnceItReadThem()
+    {
+        return RunWithWaitingAsync(true, async (window, agent, _) =>
+        {
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            Assert.Equal(["give second", "give third"], agent.Session.Calls[1..]);
+            Assert.Equal(["second", "third"], GetWaiting(window));
+
+            agent.Session.Raise(AgentEvent.TextReceived("Step one."));
+            agent.Session.Read("second");
+            agent.Session.Raise(AgentEvent.TextReceived("Step two."));
+            await WaitForAsync(() => VisibleText(window).Contains("Step two."));
+
+            Assert.Equal(["third"], GetWaiting(window));
+            var shown = VisibleText(window);
+            Assert.True(shown.IndexOf("Step one.") < shown.IndexOf("second"));
+            Assert.True(shown.IndexOf("second") < shown.IndexOf("Step two."));
+        });
+    }
+
+    [Fact]
+    public Task Turn_EndsBeforeTheAgentReadAMessage_GoesOnUntilItAnswered()
+    {
+        return RunWithWaitingAsync(true, async (window, agent, _) =>
+        {
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            bool IsWorking()
+            {
+                return window.GetLogicalDescendants().OfType<Button>().Any(static button => AutomationProperties.GetName(button) == "Stop" && button.IsShown());
+            }
+
+            agent.Session.Raise(AgentEvent.TextReceived("Done with one."));
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+            await WaitForAsync(() => VisibleText(window).Contains("Done with one."));
+            Assert.True(IsWorking());
+            agent.Session.Read("second");
+            agent.Session.Read("third");
+            await WaitForAsync(() => GetWaiting(window).Length == 0);
+            Assert.True(IsWorking());
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => !IsWorking());
+            Assert.Equal(3, agent.Session.Calls.Count);
+        });
+    }
+
+    [Fact]
+    public Task Edit_MessageTheAgentHasButDidNotRead_IsTakenBackFirst()
+    {
+        return RunWithWaitingAsync(true, async (window, agent, input) =>
+        {
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+
+            ClickFirstWaiting(window, "Edit");
+            await WaitForAsync(() => input.Text == "second");
+            Assert.Equal("take back second", agent.Session.Calls[^1]);
+            Click(window, "Cancel");
+            await WaitForAsync(() => agent.Session.Calls.Count == 5);
+
+            Assert.Equal("give second", agent.Session.Calls[^1]);
+            Assert.Equal(["second", "third"], GetWaiting(window));
+        });
+    }
+
+    [Fact]
+    public Task Agent_StopsWithMessagesItDidNotRead_GetsThemAgain()
+    {
+        return RunWithWaitingAsync(true, async (_, agent, _) =>
+        {
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+
+            agent.Session.Raise(AgentEvent.Stopped("it broke"));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 5);
+            Assert.Equal(["dispose", "send second\n\nthird"], agent.Session.Calls[3..]);
+        });
+    }
+
+    [Fact]
+    public Task Send_CommandWhileTheAgentWorks_WaitsAndGoesOutAlone()
+    {
+        return RunWithWaitingAsync(true, async (window, agent, input) =>
+        {
+            await WaitForAsync(() => agent.Session.Calls.Count == 3);
+            input.Text = "/compact";
+            Click(window, "Send");
+            input.Text = "fourth";
+            Click(window, "Send");
+            agent.Session.Read("second");
+            agent.Session.Read("third");
+            await WaitForAsync(() => GetWaiting(window) is ["/compact", "fourth"]);
+
+            agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 4);
+            Assert.Equal("send /compact", agent.Session.Calls[^1]);
+            Assert.Equal(["fourth"], GetWaiting(window));
         });
     }
 

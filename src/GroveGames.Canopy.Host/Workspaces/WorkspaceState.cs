@@ -24,6 +24,7 @@ public sealed class WorkspaceState
     private readonly WorkspacePermission? _permission;
     private readonly WaitingMessage? _waiting;
     private readonly ImmutableArray<AgentOption> _options;
+    private readonly ImmutableArray<WaitingMessage> _queue;
 
     public string Title => _title;
     public string Branch => _branch;
@@ -48,12 +49,13 @@ public sealed class WorkspaceState
     public WaitingMessage? Waiting => _waiting;
 
     public ImmutableArray<AgentOption> Options => _options;
+    public ImmutableArray<WaitingMessage> Queue => _queue;
 
     [JsonIgnore]
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options, ImmutableArray<WaitingMessage> queue = default)
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
@@ -70,7 +72,8 @@ public sealed class WorkspaceState
         _agent = agent;
         _engine = engine ?? new WorkspaceNotice(string.Empty, string.Empty, []);
         _permission = permission;
-        _waiting = waiting;
+        _queue = !queue.IsDefault ? queue : waiting is null ? [] : [waiting];
+        _waiting = waiting ?? WaitingMessage.Join(queue);
         _options = options.IsDefault ? [] : options;
     }
 }

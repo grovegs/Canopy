@@ -73,6 +73,16 @@ internal static class AcpRequest
         writer.WriteEndArray();
     }
 
+    public static void WriteSteering(Utf8JsonWriter writer, string sessionId, string text, ImmutableArray<string> files)
+    {
+        WritePrompt(writer, sessionId, string.Empty, text, files);
+        writer.WriteStartObject("_meta"u8);
+        writer.WriteStartObject("steering"u8);
+        writer.WriteString("idleBehavior"u8, "promptRequired"u8);
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
     public static void WriteOutcome(Utf8JsonWriter writer, string? optionId)
     {
         writer.WriteStartObject("outcome"u8);

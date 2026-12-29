@@ -139,6 +139,7 @@ public sealed class ClaudeAgent : IAgent
             "--input-format", "stream-json",
             "--output-format", "stream-json",
             "--include-partial-messages",
+            "--replay-user-messages",
             "--permission-prompt-tool", "stdio",
             "--disallowedTools", UnusedTools,
         ];

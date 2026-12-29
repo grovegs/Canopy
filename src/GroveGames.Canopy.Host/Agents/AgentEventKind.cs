@@ -7,6 +7,7 @@ public enum AgentEventKind
     SessionInUse,
     TextReceived,
     MessageCompleted,
+    MessageTaken,
     ToolStarted,
     PermissionRequested,
     TurnCompleted,

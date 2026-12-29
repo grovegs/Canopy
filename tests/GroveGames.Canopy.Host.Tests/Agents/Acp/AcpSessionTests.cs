@@ -46,6 +46,13 @@ public sealed class AcpSessionTests : IDisposable
         return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
     }
 
+    private AcpSession StartScript(AcpAgentInfo info, string script)
+    {
+        var startInfo = new ProcessStartInfo(s_shell, ["-c", script]);
+        startInfo.Environment["GOT"] = _received;
+        return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", string.Empty, null, []));
+    }
+
     private string[] ReadReceived()
     {
         using var reader = new StreamReader(new FileStream(_received, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
@@ -245,6 +252,70 @@ public sealed class AcpSessionTests : IDisposable
 
         await ReadUntilAsync(session, AgentEventKind.SessionInUse);
         Assert.Equal(2, ReadReceived().Length);
+    }
+
+    [Theory]
+    [InlineData("injected", true)]
+    [InlineData("promptRequired", false)]
+    public async Task GiveAsync_AgentThatCanBeSteered_TakesTheMessageAtOnceOrLeavesIt(string outcome, bool expected)
+    {
+        const string Script = """
+            read a; echo '{"id":1,"result":{"protocolVersion":1,"agentInfo":{"name":"@agentclientprotocol/codex-acp","version":"2.18.0"},"agentCapabilities":{"_meta":{"authStatus":{}}},"_meta":{"steering":{"supported":true},"sessionRead":{"supported":true}}}}'
+            read a; echo '{"id":2,"result":{"sessionId":"s1"}}'
+            read a; read given; printf '%s\n' "$given" > "$GOT"
+            echo '{"id":4,"result":{"outcome":"OUTCOME"}}'
+            cat > /dev/null
+            """;
+        await using var session = StartScript(AcpAgentInfo.Codex, Script.Replace("OUTCOME", outcome));
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, await session.GiveAsync("m1", "and lower", [], TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+
+        Assert.Contains("\"method\":\"_session/steering\"", ReadReceived()[0]);
+        Assert.EndsWith("\"_meta\":{\"steering\":{\"idleBehavior\":\"promptRequired\"}}}}", ReadReceived()[0]);
+
+        if (expected)
+        {
+            Assert.Equal("m1", (await ReadUntilAsync(session, AgentEventKind.MessageTaken))[^1].Id);
+        }
+    }
+
+    [Fact]
+    public async Task GiveAsync_GrokEndsTheTurnFirst_IsOneTurnUntilItAnsweredEverything()
+    {
+        const string Script = """
+            read a; echo '{"id":1,"result":{}}'
+            read a; echo '{"id":2,"result":{"sessionId":"s1"}}'
+            read a; read a; echo '{"id":4,"result":{"result":{"status":"queued"}}}'
+            read a; echo '{"id":5,"result":{"result":{"status":"withdrawing"}}}'
+            echo '{"method":"_x.ai/session/steer_settled","params":{"interjectionId":"m2","state":"cancelled"}}'
+            echo '{"method":"_x.ai/session/steer_settled","params":{"interjectionId":"m1","state":"queued_for_next_turn"}}'
+            echo '{"method":"_x.ai/queue/changed","params":{"entries":[]}}'
+            echo '{"id":3,"result":{"stopReason":"end_turn"}}'
+            echo '{"method":"_x.ai/queue/changed","params":{"entries":[],"runningPromptId":"remote-turn-1"}}'
+            echo '{"method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Lower too."}}}}'
+            echo '{"method":"_x.ai/queue/changed","params":{"entries":[]}}'
+            cat > /dev/null
+            """;
+        await using var session = StartScript(AcpAgentInfo.Grok, Script);
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+        Assert.True(await session.GiveAsync("m1", "and lower", [], TestContext.Current.CancellationToken));
+        Assert.True(await session.TakeBackAsync("m2", TestContext.Current.CancellationToken));
+
+        var events = await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
+
+        Assert.Equal("m1", Assert.Single(events, static agentEvent => agentEvent.Kind == AgentEventKind.MessageTaken).Id);
+        Assert.Equal("Lower too.", GetText(events));
+    }
+
+    [Fact]
+    public async Task GiveAsync_AgentWithoutAWay_LeavesTheMessageWithCanopy()
+    {
+        await using var session = Start(AcpAgentInfo.Antigravity, ReadRecording("antigravity.jsonl"));
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+
+        Assert.False(await session.GiveAsync("m1", "and lower", [], TestContext.Current.CancellationToken));
+        Assert.False(await session.TakeBackAsync("m1", TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -41,6 +41,16 @@ public sealed class MainWindowTests
             return Task.CompletedTask;
         }
 
+        public Task<bool> GiveAsync(string id, string text, ImmutableArray<string> files, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> TakeBackAsync(string id, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(false);
+        }
+
         public Task InterruptAsync(CancellationToken cancellationToken)
         {
             return Task.CompletedTask;

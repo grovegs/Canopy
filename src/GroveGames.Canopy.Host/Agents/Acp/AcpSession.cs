@@ -8,6 +8,7 @@ internal sealed class AcpSession : IAgentSession
 {
     private const int EventCapacity = 1024;
     private const int MaxChanges = 32;
+    private const string OwnTurnPrefix = "remote-turn";
     private static readonly TimeSpan s_commandsTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(2);
 
@@ -30,6 +31,9 @@ internal sealed class AcpSession : IAgentSession
     private bool _canClose;
     private bool _hasOptions;
     private bool _hasText;
+    private bool _canSteer;
+    private volatile bool _hasLeftOver;
+    private volatile bool _isOwnTurn;
     private volatile bool _isSetUp;
     private volatile bool _isPrompting;
     private volatile bool _needsSignIn;
@@ -102,6 +106,66 @@ internal sealed class AcpSession : IAgentSession
 
         _isPrompting = true;
         _ = PromptAsync(instructions, text, files);
+    }
+
+    public async Task<bool> GiveAsync(string id, string text, ImmutableArray<string> files, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (_disposed == 1 || !_isSetUp || !_isPrompting)
+        {
+            return false;
+        }
+
+        if (_canSteer)
+        {
+            var steered = await _connection.RequestAsync("_session/steering", writer => AcpRequest.WriteSteering(writer, _sessionId, text, files.IsDefault ? [] : files), cancellationToken).ConfigureAwait(false);
+
+            if (steered.IsError || AgentJson.GetString(steered.Result, "outcome"u8) != "injected")
+            {
+                return false;
+            }
+
+            await _events.Writer.WriteAsync(AgentEvent.MessageTaken(id), cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        if (!_info.TakesInterjections || !files.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        var answer = await _connection.RequestAsync(
+            "_x.ai/interject",
+            writer =>
+            {
+                WriteSessionId(writer);
+                writer.WriteString("text"u8, text);
+                writer.WriteString("interjectionId"u8, id);
+            },
+            cancellationToken).ConfigureAwait(false);
+        return !answer.IsError && GetStatus(answer) == "queued";
+    }
+
+    public async Task<bool> TakeBackAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        if (_disposed == 1 || !_info.TakesInterjections)
+        {
+            return false;
+        }
+
+        var answer = await _connection.RequestAsync(
+            "_x.ai/interject/withdraw",
+            writer =>
+            {
+                WriteSessionId(writer);
+                writer.WriteString("interjectionId"u8, id);
+            },
+            cancellationToken).ConfigureAwait(false);
+        return !answer.IsError && GetStatus(answer) == "withdrawing";
     }
 
     public async Task InterruptAsync(CancellationToken cancellationToken)
@@ -182,6 +246,7 @@ internal sealed class AcpSession : IAgentSession
                 return await FailAsync(greeting, cancellationToken).ConfigureAwait(false);
             }
 
+            _canSteer = AgentJson.Get(AgentJson.Get(AgentJson.Get(greeting.Result, "_meta"u8), "steering"u8), "supported"u8).ValueKind == JsonValueKind.True;
             var answer = await OpenAsync(AgentJson.Get(greeting.Result, "agentCapabilities"u8), cancellationToken).ConfigureAwait(false);
 
             if (answer.IsError)
@@ -295,11 +360,18 @@ internal sealed class AcpSession : IAgentSession
         try
         {
             var answer = await _connection.RequestAsync("session/prompt", writer => AcpRequest.WritePrompt(writer, _sessionId, instructions, text, files.IsDefault ? [] : files), _disposeSource.Token).ConfigureAwait(false);
-            _isPrompting = false;
+            var goesOn = _hasLeftOver && !answer.NeedsSignIn;
+            _isPrompting = goesOn;
             TakePermissions();
 
             if (_connection.Completion.IsCompleted)
             {
+                return;
+            }
+
+            if (goesOn)
+            {
+                await CompleteTextAsync().ConfigureAwait(false);
                 return;
             }
 
@@ -361,10 +433,60 @@ internal sealed class AcpSession : IAgentSession
             {
                 await HandleUpdateAsync(AgentJson.Get(parameters, "update"u8)).ConfigureAwait(false);
             }
+            else if (_info.TakesInterjections && method == "_x.ai/session/steer_settled")
+            {
+                await SettleAsync(AgentJson.GetString(parameters, "interjectionId"u8) ?? string.Empty, AgentJson.GetString(parameters, "state"u8)).ConfigureAwait(false);
+            }
+            else if (_info.TakesInterjections && method == "_x.ai/queue/changed")
+            {
+                await FollowOwnTurnsAsync(parameters).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {
         }
+    }
+
+    private async ValueTask SettleAsync(string id, string? state)
+    {
+        if (state is not ("delivered" or "queued_for_next_turn"))
+        {
+            return;
+        }
+
+        if (state == "queued_for_next_turn")
+        {
+            _hasLeftOver = true;
+            _isPrompting = true;
+        }
+
+        await _events.Writer.WriteAsync(AgentEvent.MessageTaken(id), _disposeSource.Token).ConfigureAwait(false);
+    }
+
+    private async ValueTask FollowOwnTurnsAsync(JsonElement queue)
+    {
+        if (AgentJson.GetString(queue, "runningPromptId"u8) is { } running)
+        {
+            _isOwnTurn = running.StartsWith(OwnTurnPrefix, StringComparison.Ordinal);
+            return;
+        }
+
+        if (!_isOwnTurn || AgentJson.Get(queue, "entries"u8) is not { ValueKind: JsonValueKind.Array } entries || entries.GetArrayLength() > 0)
+        {
+            return;
+        }
+
+        _isOwnTurn = false;
+        _hasLeftOver = false;
+        _isPrompting = false;
+        TakePermissions();
+        await CompleteTextAsync().ConfigureAwait(false);
+        await _events.Writer.WriteAsync(AgentEvent.TurnCompleted(false, string.Empty), _disposeSource.Token).ConfigureAwait(false);
+    }
+
+    private static string? GetStatus(AcpResponse answer)
+    {
+        return AgentJson.GetString(AgentJson.Get(answer.Result, "result"u8), "status"u8);
     }
 
     private async ValueTask HandleRequestAsync(string? method, string id, JsonElement parameters)
