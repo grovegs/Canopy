@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -22,8 +23,9 @@ internal sealed class AttachedFile : Border
 
         _source = new CancellationTokenSource();
         var text = new TextBlock { Text = name, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        var remove = new Button { Content = "✕", FontSize = 10, Padding = new Avalonia.Thickness(6, 3) };
+        var remove = new Button { Content = Icons.Create(Icons.Cross), Padding = new Avalonia.Thickness(6) };
         remove.Classes.Add("quiet");
+        AutomationProperties.SetName(remove, $"Remove {name}");
         remove.Click += (_, _) => RemoveRequested?.Invoke(this);
         Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { text, remove } };
         Opacity = 0.5;

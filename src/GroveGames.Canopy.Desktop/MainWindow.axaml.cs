@@ -65,12 +65,13 @@ public sealed partial class MainWindow : Window
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
         _updater = updater;
         _menu = new ComputersMenu();
-        _settingsPage = new SettingsPage(_access, _updater) { IsVisible = false };
+        _settingsPage = new SettingsPage(_access, _updater);
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
         InitializeComponent();
-        Pages.Children.AddRange([_here, _settingsPage, _connectPage, _computerPage]);
+        Pages.Children.AddRange([_here, _connectPage, _computerPage]);
         MenuHost.Child = _menu;
+        SettingsHost.Child = _settingsPage;
         _workspaces.QuitAnswered += Quit;
         _here.ConfirmRequested += Confirm;
         _here.SelectionChanged += OnSelectionChanged;
@@ -81,12 +82,13 @@ public sealed partial class MainWindow : Window
         ComputerButton.Click += (_, _) => ShowMenu(!MenuPanel.IsVisible);
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
+        SettingsPanel.PointerPressed += OnSettingsPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
         SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
         _menu.ConnectChosen += () => ShowPage(_connectPage);
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
-        _settingsPage.Closed += LeavePage;
+        _settingsPage.Closed += LeaveSettings;
         _settingsPage.UpdateChosen += OfferUpdate;
         _connectPage.Closed += LeavePage;
         _connectPage.Connected += ShowComputer;
@@ -123,13 +125,13 @@ public sealed partial class MainWindow : Window
 
     internal void ShowSettings(SettingsSection section)
     {
-        ShowPage(_settingsPage);
+        OpenSettings();
         _settingsPage.Open(section);
     }
 
     internal void CheckForUpdates()
     {
-        ShowPage(_settingsPage);
+        OpenSettings();
         _settingsPage.CheckForUpdates();
     }
 
@@ -179,6 +181,7 @@ public sealed partial class MainWindow : Window
 
         if (waiting is not null)
         {
+            LeaveSettings();
             LeavePage();
             _here.Select(waiting);
             BringToFront();
@@ -317,6 +320,18 @@ public sealed partial class MainWindow : Window
         ShowRemote();
     }
 
+    private void OpenSettings()
+    {
+        ShowMenu(false);
+        SettingsPanel.IsVisible = true;
+        SettingsPanel.Focus();
+    }
+
+    private void LeaveSettings()
+    {
+        SettingsPanel.IsVisible = false;
+    }
+
     private void HideTabs()
     {
         _computer = null;
@@ -358,7 +373,7 @@ public sealed partial class MainWindow : Window
             ShowMenu(true);
         }
 
-        if (_page == _settingsPage)
+        if (SettingsPanel.IsVisible)
         {
             _settingsPage.Refresh();
         }
@@ -483,6 +498,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnSettingsPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == SettingsPanel)
+        {
+            LeaveSettings();
+        }
+    }
+
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && MenuPanel.IsVisible)
@@ -492,9 +515,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && _page == _settingsPage && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
+        if (e.Key == Key.Escape && SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
         {
-            LeavePage();
+            LeaveSettings();
             e.Handled = true;
             return;
         }
@@ -506,7 +529,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
+        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }

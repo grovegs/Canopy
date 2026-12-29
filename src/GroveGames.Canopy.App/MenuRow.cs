@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -9,7 +10,7 @@ internal static class MenuRow
 {
     public static Control Create(string label, string details, bool isSelected, Action action, Action? remove = null)
     {
-        var mark = new TextBlock { Text = isSelected ? "✓" : string.Empty, Width = 20 };
+        var mark = new Decorator { Width = 20, Child = isSelected ? Icons.Create(Icons.Check) : null };
         var name = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
         var more = new TextBlock { Text = details, Margin = new Thickness(12, 0, 0, 0) };
         more.Classes.Add("secondary");
@@ -25,9 +26,10 @@ internal static class MenuRow
             return button;
         }
 
-        var removeButton = new Button { Content = "✕", FontSize = 10, VerticalAlignment = VerticalAlignment.Center };
+        var removeButton = new Button { Content = Icons.Create(Icons.Cross), Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Center };
         removeButton.Classes.Add("quiet");
         ToolTip.SetTip(removeButton, $"Remove {label}");
+        AutomationProperties.SetName(removeButton, $"Remove {label}");
         removeButton.Click += (_, _) => remove();
         Grid.SetColumn(removeButton, 1);
         return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { button, removeButton } };
