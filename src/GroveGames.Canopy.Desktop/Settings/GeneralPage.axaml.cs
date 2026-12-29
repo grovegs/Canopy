@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.Desktop.Updates;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Desktop.Settings;
 
@@ -9,17 +10,23 @@ internal sealed partial class GeneralPage : UserControl
     private const string Schedule = "Canopy looks for a new version when it starts and once a day.";
 
     private readonly Updater _updater;
+    private readonly VideoLibrary? _video;
     private bool _isChecking;
 
     public event Action? UpdateChosen;
 
-    public GeneralPage(Updater updater)
+    public GeneralPage(Updater updater, VideoLibrary? video)
     {
         ArgumentNullException.ThrowIfNull(updater);
 
         _updater = updater;
+        _video = video;
         InitializeComponent();
         VersionText.Text = $"{ProductName.Value} · {AppVersion.Describe()}";
+        VideoPanel.IsVisible = _video is not null;
+        VideoText.Text = VideoLibrary.Notice;
+        VideoSwitch.IsChecked = _video?.IsOn;
+        VideoSwitch.IsCheckedChanged += (_, _) => SetVideo(VideoSwitch.IsChecked == true);
         CheckButton.Click += (_, _) => Check();
         UpdateButton.Click += (_, _) => UpdateChosen?.Invoke();
         PrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
@@ -75,6 +82,18 @@ internal sealed partial class GeneralPage : UserControl
             _ => StatusText.Text,
         };
         Refresh();
+    }
+
+    private void SetVideo(bool isOn)
+    {
+        if (isOn)
+        {
+            _video?.TurnOn();
+        }
+        else
+        {
+            _video?.TurnOff();
+        }
     }
 
     private async void OpenPage(Uri page)

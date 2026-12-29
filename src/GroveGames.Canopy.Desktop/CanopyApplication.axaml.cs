@@ -15,6 +15,7 @@ using GroveGames.Canopy.Host.Engines.Unity;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop;
@@ -39,7 +40,7 @@ public sealed class CanopyApplication : Application
             var arguments = desktop.Args ?? [];
             var data = Project.DefaultDataDirectory;
             var updater = Updater.CreateForThisApp(data, TimeProvider.System);
-            desktop.MainWindow = new MainWindow(CreateAgents(), [new HtmlEngine(data, TimeProvider.System), new GodotEngine(data, Environment.GetEnvironmentVariable("CANOPY_GODOT"), TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, updater, TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
+            desktop.MainWindow = new MainWindow(CreateAgents(), [new HtmlEngine(data, TimeProvider.System), new GodotEngine(data, Environment.GetEnvironmentVariable("CANOPY_GODOT"), TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, updater, VideoLibrary.CreateIfNeeded(data, TimeProvider.System), TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
             desktop.Exit += (_, _) => updater.Install();
             updater.Start();
         }

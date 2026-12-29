@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(SkiaVersion)" />
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>

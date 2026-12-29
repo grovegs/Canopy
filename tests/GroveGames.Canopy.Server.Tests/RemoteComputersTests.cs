@@ -73,7 +73,7 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 
     private RemoteComputers CreateComputers()
     {
-        return new RemoteComputers(Path.Combine(_directory, "notebook"), "Notebook", _time);
+        return new RemoteComputers(Path.Combine(_directory, "notebook"), "Notebook", null, _time);
     }
 
     private async Task<RemoteComputer> PairAsync()

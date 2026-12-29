@@ -1,6 +1,6 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-internal readonly struct AndroidPlane
+internal readonly struct YuvPlane
 {
     private readonly long _offset;
     private readonly int _step;
@@ -10,7 +10,7 @@ internal readonly struct AndroidPlane
     public int Step => _step;
     public int Stride => _stride;
 
-    public AndroidPlane(long offset, int step, int stride)
+    public YuvPlane(long offset, int step, int stride)
     {
         _offset = offset;
         _step = step;

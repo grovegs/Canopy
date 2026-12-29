@@ -25,7 +25,7 @@ internal sealed unsafe class AndroidVideoDecoder : IVideoDecoder
     private ulong _time;
     private int _width;
     private int _height;
-    private AndroidPicture _layout;
+    private YuvPicture _layout;
     private int _waiting;
     private volatile bool _isClosing;
     private volatile bool _hasFailed;
@@ -218,13 +218,13 @@ internal sealed unsafe class AndroidVideoDecoder : IVideoDecoder
         var format = AMediaCodec_getOutputFormat(_codec);
         void* image;
         nuint size;
-        var isKnown = AMediaFormat_getBuffer(format, "image-data", &image, &size) && AndroidPicture.TryRead(new ReadOnlySpan<byte>(image, (int)size), _width, _height, out _layout);
+        var isKnown = AMediaFormat_getBuffer(format, "image-data", &image, &size) && YuvPicture.TryReadAndroid(new ReadOnlySpan<byte>(image, (int)size), _width, _height, out _layout);
 
         if (!isKnown)
         {
             var stride = AMediaFormat_getInt32(format, "stride", out var bytes) && bytes > 0 ? bytes : _width;
             var rows = AMediaFormat_getInt32(format, "slice-height", out var lines) && lines > 0 ? lines : _height;
-            isKnown = AMediaFormat_getInt32(format, "color-format", out var colors) && AndroidPicture.TryCreate(colors, stride, rows, _width, _height, out _layout);
+            isKnown = AMediaFormat_getInt32(format, "color-format", out var colors) && YuvPicture.TryCreate(colors, stride, rows, _width, _height, out _layout);
         }
 
         _ = AMediaFormat_delete(format);

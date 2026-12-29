@@ -270,7 +270,7 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory, Updater? updater = null)
     {
-        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), TimeProvider.System, directory);
+        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory);
         window.Show();
         return window;
     }
@@ -313,7 +313,7 @@ public sealed class MainWindowTests
     private static async Task<string> CopyLinkAsync(Window window)
     {
         ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
-        window.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
+        window.GetLogicalDescendants().OfType<ToggleSwitch>().Single(static button => button.Name == "AccessSwitch").IsChecked = true;
         await WaitForAsync(() => IsShown(window, "It works once"));
         Click(window, "Copy link for a computer");
         await WaitForAsync(() => IsShown(window, "Copied."));

@@ -14,6 +14,7 @@ To remove it, delete the app and that folder. Look into `.canopy/worktrees` and 
 
 - **To your agent.** Canopy hands your messages, attached files and answers to the agent you installed. The agent sends them, and what it reads in your project, to its maker, under your account and that maker's privacy policy. Canopy does not see your password or keys.
 - **To GitHub.** Once a day, and when it starts, the desktop app asks GitHub whether there is a newer version. GitHub sees your internet address, as with every page you open, and nothing about you or your games. Canopy downloads a new version only when you say so.
+- **To Cisco.** On Windows and Linux, Canopy downloads the video codec OpenH264 from Cisco the first time a device connects. Cisco sees your internet address, and nothing about you or your games. You can turn it off in Settings.
 - **Between your own devices.** When you turn on access from other devices, your tabs, chats and the picture of the game go from one to the other. The connection is encrypted from device to device. On the same network it is direct. From another network it goes through Cloudflare, which sees the internet addresses of your devices and how much is sent, but not what. For that, Canopy downloads the program `cloudflared` from GitHub when you turn access on. It runs while Canopy is open and access is on.
 
 Engines, browsers and the games you make can send data of their own. That is between you and their makers.

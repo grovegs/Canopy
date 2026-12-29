@@ -262,7 +262,7 @@ public sealed class TunnelTests : IAsyncLifetime
         await access.TurnOnAsync(TestContext.Current.CancellationToken);
         await WaitForAsync(() => access.CreateLink().Addresses.Length == 2);
 
-        await using (var computers = new RemoteComputers(Path.Combine(_directory, "phone"), "Phone", TimeProvider.System))
+        await using (var computers = new RemoteComputers(Path.Combine(_directory, "phone"), "Phone", null, TimeProvider.System))
         {
             Assert.Equal(RemoteConnectStatus.Connected, await computers.PairAsync(access.CreateLink(), null, TestContext.Current.CancellationToken));
             await WaitForAsync(() => access.KnowsTunnel(Assert.Single(access.Devices)));

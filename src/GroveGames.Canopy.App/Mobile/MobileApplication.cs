@@ -31,7 +31,7 @@ public abstract class MobileApplication : Application
     public override void OnFrameworkInitializationCompleted()
     {
         Directory.CreateDirectory(_dataDirectory);
-        var computers = new RemoteComputers(_dataDirectory, _deviceName, TimeProvider.System);
+        var computers = new RemoteComputers(_dataDirectory, _deviceName, null, TimeProvider.System);
         computers.Start();
         var view = new MobileView(computers, _dataDirectory, TimeProvider.System);
         _view = view;

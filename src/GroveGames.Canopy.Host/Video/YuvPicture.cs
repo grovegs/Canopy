@@ -2,7 +2,7 @@
 
 namespace GroveGames.Canopy.Host.Video;
 
-internal readonly unsafe struct AndroidPicture
+internal readonly unsafe struct YuvPicture
 {
     private const int PlanarColors = 19;
     private const int SemiPlanarColors = 21;
@@ -10,13 +10,13 @@ internal readonly unsafe struct AndroidPicture
     private const int ImageHeader = 24;
     private const int PlaneSize = 20;
 
-    private readonly AndroidPlane _light;
-    private readonly AndroidPlane _u;
-    private readonly AndroidPlane _v;
+    private readonly YuvPlane _light;
+    private readonly YuvPlane _u;
+    private readonly YuvPlane _v;
     private readonly int _width;
     private readonly int _height;
 
-    public AndroidPicture(AndroidPlane light, AndroidPlane u, AndroidPlane v, int width, int height)
+    public YuvPicture(YuvPlane light, YuvPlane u, YuvPlane v, int width, int height)
     {
         _light = light;
         _u = u;
@@ -26,7 +26,7 @@ internal readonly unsafe struct AndroidPicture
     }
 
     // The image of a format is what getOutputImage() of Android reads: a header, and an offset, two steps and two scales for each plane.
-    public static bool TryRead(ReadOnlySpan<byte> image, int width, int height, out AndroidPicture picture)
+    public static bool TryReadAndroid(ReadOnlySpan<byte> image, int width, int height, out YuvPicture picture)
     {
         picture = default;
 
@@ -43,17 +43,17 @@ internal readonly unsafe struct AndroidPicture
             }
         }
 
-        picture = new AndroidPicture(ReadPlane(image, 0), ReadPlane(image, 1), ReadPlane(image, 2), width, height);
+        picture = new YuvPicture(ReadPlane(image, 0), ReadPlane(image, 1), ReadPlane(image, 2), width, height);
         return picture._light.Step == 1;
     }
 
-    public static bool TryCreate(int colors, int stride, int rows, int width, int height, out AndroidPicture picture)
+    public static bool TryCreate(int colors, int stride, int rows, int width, int height, out YuvPicture picture)
     {
         var start = (long)stride * rows;
         var half = (stride + 1) / 2;
         picture = colors == PlanarColors
-            ? new AndroidPicture(new AndroidPlane(0, 1, stride), new AndroidPlane(start, 1, half), new AndroidPlane(start + (long)half * ((rows + 1) / 2), 1, half), width, height)
-            : new AndroidPicture(new AndroidPlane(0, 1, stride), new AndroidPlane(start, 2, stride), new AndroidPlane(start + 1, 2, stride), width, height);
+            ? new YuvPicture(new YuvPlane(0, 1, stride), new YuvPlane(start, 1, half), new YuvPlane(start + (long)half * ((rows + 1) / 2), 1, half), width, height)
+            : new YuvPicture(new YuvPlane(0, 1, stride), new YuvPlane(start, 2, stride), new YuvPlane(start + 1, 2, stride), width, height);
         return colors is PlanarColors or SemiPlanarColors;
     }
 
@@ -100,10 +100,10 @@ internal readonly unsafe struct AndroidPicture
         return BinaryPrimitives.ReadInt32LittleEndian(image[offset..]);
     }
 
-    private static AndroidPlane ReadPlane(ReadOnlySpan<byte> image, int index)
+    private static YuvPlane ReadPlane(ReadOnlySpan<byte> image, int index)
     {
         var plane = image[(ImageHeader + index * PlaneSize)..];
-        return new AndroidPlane(BinaryPrimitives.ReadUInt32LittleEndian(plane), Read(plane, 4), Read(plane, 8));
+        return new YuvPlane(BinaryPrimitives.ReadUInt32LittleEndian(plane), Read(plane, 4), Read(plane, 8));
     }
 
     private void Gather(byte* u, byte* v, byte* target, int count)

@@ -17,8 +17,9 @@ public sealed class RemoteClient
     private readonly RemoteIdentity _identity;
     private readonly string _name;
     private readonly TimeProvider _timeProvider;
+    private readonly VideoLibrary? _video;
 
-    public RemoteClient(RemoteIdentity identity, string name, TimeProvider timeProvider)
+    public RemoteClient(RemoteIdentity identity, string name, VideoLibrary? video, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -26,6 +27,7 @@ public sealed class RemoteClient
 
         _identity = identity;
         _name = name;
+        _video = video;
         _timeProvider = timeProvider;
     }
 
@@ -74,6 +76,11 @@ public sealed class RemoteClient
 
     private async Task<RemoteConnectResult> ConnectAsync(ImmutableArray<Uri> addresses, string fingerprint, string secret, Action? reached, CancellationToken cancellationToken)
     {
+        if (_video is not null)
+        {
+            await _video.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (fingerprint == _identity.Fingerprint)
         {
             return new RemoteConnectResult(RemoteConnectStatus.ThisComputer, null, []);

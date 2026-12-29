@@ -74,6 +74,41 @@ public sealed unsafe class VideoColorsTests
     }
 
     [Theory]
+    [InlineData(2)]
+    [InlineData(16)]
+    [InlineData(54)]
+    public void FromBgra_AndBack_KeepsTheColor(int width)
+    {
+        for (var color = 0; color < 512; color++)
+        {
+            byte[] pixel = [(byte)((color & 7) * 36), (byte)((color >> 3 & 7) * 36), (byte)((color >> 6) * 36), 255];
+            var source = new byte[width * 4 * 4];
+            var light = new byte[width * 4];
+            var u = new byte[width];
+            var v = new byte[width];
+            var colors = new byte[width * 2];
+            var target = new byte[source.Length];
+
+            for (var i = 0; i < source.Length; i++)
+            {
+                source[i] = pixel[i % 4];
+            }
+
+            fixed (byte* first = source, y = light, second = u, third = v, both = colors, last = target)
+            {
+                VideoColors.FromBgra(first, width * 4, y, second, third, width, 4);
+                VideoColors.Interleave(second, third, both, width);
+                VideoColors.ToBgra(y, width, both, width, last, width * 4, width, 4);
+            }
+
+            for (var i = 0; i < source.Length; i++)
+            {
+                Assert.InRange(target[i], source[i] - 5, source[i] + 5);
+            }
+        }
+    }
+
+    [Theory]
     [InlineData(3)]
     [InlineData(37)]
     public void Interleave_TwoPlanes_TakeTurns(int count)

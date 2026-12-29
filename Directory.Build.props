@@ -5,6 +5,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
 
     <AvaloniaVersion>12.2.2</AvaloniaVersion>
+    <SkiaVersion>3.119.4</SkiaVersion>
 
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
