@@ -112,6 +112,13 @@ public sealed class RemoteAccess : IAsyncDisposable
         return _server?.IsConnected(fingerprint) == true;
     }
 
+    public bool KnowsTunnel(RemotePeer device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+
+        return _tunnel?.Address is not { } address || device.Addresses.Contains(address.ToString());
+    }
+
     public async Task RemoveDeviceAsync(string fingerprint)
     {
         if (_server is { } server)
@@ -178,6 +185,7 @@ public sealed class RemoteAccess : IAsyncDisposable
         if (_server is { } server)
         {
             await server.SetTunnelAsync(_tunnel!.Address).ConfigureAwait(false);
+            Changed?.Invoke();
         }
     }
 

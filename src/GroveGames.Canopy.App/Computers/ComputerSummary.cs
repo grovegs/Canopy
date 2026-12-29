@@ -14,7 +14,19 @@ public static class ComputerSummary
             RemoteComputerStatus.Connected when computer.Workspaces.IsLoaded => DescribeTabs(computer.Workspaces.All),
             RemoteComputerStatus.Connected or RemoteComputerStatus.Connecting => "connecting…",
             RemoteComputerStatus.Removed => "needs a new link",
-            _ => "offline",
+            _ => "cannot be reached",
+        };
+    }
+
+    public static string Explain(RemoteComputer computer)
+    {
+        ArgumentNullException.ThrowIfNull(computer);
+
+        return computer.Status switch
+        {
+            RemoteComputerStatus.Offline => "Make sure that it is awake and that Canopy is open there.\n\nWas Canopy closed and opened again? Then the computer has a new address. Open Canopy here once on the same Wi-Fi or network as the computer. After that it works from anywhere again.",
+            RemoteComputerStatus.Removed => "This computer was removed there. Connect again with a new link.",
+            _ => string.Empty,
         };
     }
 

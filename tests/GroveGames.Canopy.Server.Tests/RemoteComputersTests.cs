@@ -9,10 +9,17 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 {
     private sealed class TestTimeProvider : TimeProvider
     {
+        private volatile bool _isHeld;
+
+        public void Hold()
+        {
+            _isHeld = true;
+        }
+
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var isWait = dueTime == TimeSpan.FromSeconds(2) || dueTime == TimeSpan.FromSeconds(4) || dueTime == TimeSpan.FromSeconds(8) || dueTime == TimeSpan.FromSeconds(16) || dueTime == TimeSpan.FromSeconds(30);
-            return System.CreateTimer(callback, state, isWait ? TimeSpan.FromMilliseconds(20) : dueTime, period);
+            return System.CreateTimer(callback, state, isWait ? _isHeld ? Timeout.InfiniteTimeSpan : TimeSpan.FromMilliseconds(20) : dueTime, period);
         }
     }
 
@@ -111,6 +118,23 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 
         await _access.TurnOnAsync(Token);
         await WaitForAsync(() => computer.Status == RemoteComputerStatus.Connected);
+    }
+
+    [Fact]
+    public async Task TryAgain_Offline_DoesNotWaitForTheNextTry()
+    {
+        var computer = await PairAsync();
+        _time.Hold();
+        await _access.TurnOffAsync();
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Offline);
+        await _access.TurnOnAsync(Token);
+        Assert.Equal(RemoteComputerStatus.Offline, computer.Status);
+
+        await WaitForAsync(() =>
+        {
+            computer.TryAgain();
+            return computer.Status == RemoteComputerStatus.Connected;
+        });
     }
 
     [Fact]

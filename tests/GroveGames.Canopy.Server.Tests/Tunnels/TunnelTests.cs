@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Server.Tunnels;
 
 namespace GroveGames.Canopy.Server.Tests.Tunnels;
@@ -112,6 +114,20 @@ public sealed class TunnelTests : IAsyncLifetime
     private int ReadProcess()
     {
         return int.Parse(File.ReadAllText(StatePath).Split(' ')[0]);
+    }
+
+    private static int FindFreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task ServeAsync(RemoteConnection connection)
+    {
+        while (!(await connection.ReceiveAsync(CancellationToken.None)).IsEmpty)
+        {
+        }
     }
 
     private static bool IsRunning(int id)
@@ -237,6 +253,33 @@ public sealed class TunnelTests : IAsyncLifetime
         _handler.Set("other-words.trycloudflare.com", isConnected: true, isOnline: true);
 
         await WaitForAsync(() => tunnel.Address?.Host == "other-words.trycloudflare.com");
+    }
+
+    [Fact]
+    public async Task NewAddress_WhileADeviceIsAway_IsUnknownToIt()
+    {
+        await using var access = new RemoteAccess(Path.Combine(_directory, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), ServeAsync, Create(), TimeProvider.System);
+        await access.TurnOnAsync(TestContext.Current.CancellationToken);
+        await WaitForAsync(() => access.CreateLink().Addresses.Length == 2);
+
+        await using (var computers = new RemoteComputers(Path.Combine(_directory, "phone"), "Phone", TimeProvider.System))
+        {
+            Assert.Equal(RemoteConnectStatus.Connected, await computers.PairAsync(access.CreateLink(), null, TestContext.Current.CancellationToken));
+            await WaitForAsync(() => access.KnowsTunnel(Assert.Single(access.Devices)));
+        }
+
+        await WaitForAsync(() => !access.IsConnected(access.Devices[0].Fingerprint));
+        _handler.Set("other-words-here.trycloudflare.com", isConnected: false, isOnline: true);
+
+        using (var program = Process.GetProcessById(ReadProcess()))
+        {
+            program.Kill();
+        }
+
+        await WaitForAsync(() => _downloads == 2);
+        _handler.Set("other-words-here.trycloudflare.com", isConnected: true, isOnline: true);
+        await WaitForAsync(() => !access.KnowsTunnel(access.Devices[0]));
+        Assert.Equal(TunnelStatus.Ready, access.Tunnel);
     }
 
     [Fact]

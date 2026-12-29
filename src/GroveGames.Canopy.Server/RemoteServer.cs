@@ -97,13 +97,15 @@ public sealed class RemoteServer : IAsyncDisposable
             return;
         }
 
-        var message = RemoteMessage.Create(RemoteMessageKind.Addresses, new RemoteAddresses(GetAddressTexts()), RemoteJsonContext.Default.RemoteAddresses);
+        var addresses = GetAddressTexts();
+        var message = RemoteMessage.Create(RemoteMessageKind.Addresses, new RemoteAddresses(addresses), RemoteJsonContext.Default.RemoteAddresses);
 
         foreach (var connection in welcomed)
         {
             try
             {
                 await connection.SendAsync(message, _disposeSource.Token).ConfigureAwait(false);
+                RememberAddresses(connection.Fingerprint, addresses);
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
             {
@@ -248,7 +250,14 @@ public sealed class RemoteServer : IAsyncDisposable
             ImmutableArray<string> addresses = isAdmitted ? GetAddressTexts() : [];
             var welcome = new RemoteWelcome(status, isAdmitted ? _name : string.Empty, addresses);
             await connection.SendAsync(JsonSerializer.SerializeToUtf8Bytes(welcome, RemoteJsonContext.Default.RemoteWelcome), _disposeSource.Token).ConfigureAwait(false);
-            return isAdmitted ? connection : null;
+
+            if (!isAdmitted)
+            {
+                return null;
+            }
+
+            RememberAddresses(connection.Fingerprint, addresses);
+            return connection;
         }
         catch
         {
@@ -303,9 +312,21 @@ public sealed class RemoteServer : IAsyncDisposable
             }
 
             connection.Accept(name, takesVideo);
-            _devices.Set(new RemotePeer(connection.Fingerprint, name, _timeProvider.GetUtcNow(), []));
+            var known = _devices.Peers.First(device => device.Fingerprint == connection.Fingerprint);
+            _devices.Set(new RemotePeer(connection.Fingerprint, name, _timeProvider.GetUtcNow(), known.Addresses));
             _connections.Add(connection);
             return true;
+        }
+    }
+
+    private void RememberAddresses(string fingerprint, ImmutableArray<string> addresses)
+    {
+        lock (_lock)
+        {
+            if (_devices.Peers.FirstOrDefault(device => device.Fingerprint == fingerprint) is { } device)
+            {
+                _devices.Set(new RemotePeer(fingerprint, device.Name, device.SeenAt, addresses));
+            }
         }
     }
 

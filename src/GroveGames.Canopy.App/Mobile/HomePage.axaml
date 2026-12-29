@@ -17,6 +17,11 @@
           </Button>
         </Grid>
         <TextBlock x:Name="StatusText" Classes="secondary" Margin="12,0,12,8" />
+        <StackPanel x:Name="ProblemPanel" Margin="12,4,12,8" Spacing="16" IsVisible="False">
+          <TextBlock x:Name="ProblemTitle" FontWeight="Medium" TextWrapping="Wrap" />
+          <TextBlock x:Name="ProblemText" TextWrapping="Wrap" LineHeight="24" />
+          <Button x:Name="RetryButton" Classes="wide accent" Content="Try again" />
+        </StackPanel>
         <Decorator x:Name="FilterHost" Margin="12,8,12,0" />
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>

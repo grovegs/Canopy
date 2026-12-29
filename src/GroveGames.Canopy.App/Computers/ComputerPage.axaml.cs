@@ -12,6 +12,7 @@ public sealed partial class ComputerPage : UserControl
     public ComputerPage()
     {
         InitializeComponent();
+        RetryButton.Click += (_, _) => _computer!.TryAgain();
         RemoveButton.Click += (_, _) => RemoveRequested?.Invoke(_computer!);
     }
 
@@ -21,11 +22,9 @@ public sealed partial class ComputerPage : UserControl
 
         _computer = computer;
         NameText.Text = computer.Name;
-        StatusText.Text = computer.Status switch
-        {
-            RemoteComputerStatus.Connected or RemoteComputerStatus.Connecting => "Connecting…",
-            RemoteComputerStatus.Removed => "This computer was removed there. Connect again with a new link.",
-            _ => "It does not answer. It has to be awake, on the internet and with Canopy open. Canopy keeps trying.",
-        };
+        var problem = ComputerSummary.Explain(computer);
+        var isOffline = computer.Status == RemoteComputerStatus.Offline;
+        StatusText.Text = problem.Length == 0 ? "Connecting…" : isOffline ? $"This computer cannot be reached. {problem}" : problem;
+        RetryButton.IsVisible = isOffline;
     }
 }

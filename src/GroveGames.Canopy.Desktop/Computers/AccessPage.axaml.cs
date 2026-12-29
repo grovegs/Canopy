@@ -109,10 +109,19 @@ public sealed partial class AccessPage : UserControl
         var name = new TextBlock { Text = device.Name, TextTrimming = TextTrimming.CharacterEllipsis };
         var seen = new TextBlock { Text = _access.IsConnected(device.Fingerprint) ? "Connected now" : $"Last connected {device.SeenAt.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)}" };
         seen.Classes.Add("secondary");
+        var details = new StackPanel { Spacing = 4, Children = { name, seen } };
+
+        if (!_access.KnowsTunnel(device))
+        {
+            var hint = new TextBlock { Text = $"Open Canopy there once on this network. Until then it cannot find {ThisComputer.LabelInText} from outside.", TextWrapping = TextWrapping.Wrap };
+            hint.Classes.Add("attention");
+            details.Children.Add(hint);
+        }
+
         var remove = new Button { Content = "Remove", VerticalAlignment = VerticalAlignment.Center };
         remove.Click += async (_, _) => await _access.RemoveDeviceAsync(device.Fingerprint);
         Grid.SetColumn(remove, 1);
-        var row = new Border { Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 4, Children = { name, seen } }, remove } } };
+        var row = new Border { Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { details, remove } } };
         row.Classes.Add("line");
         DeviceList.Children.Add(row);
     }
