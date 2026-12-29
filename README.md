@@ -54,7 +54,7 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 | ------------------- | :-------------------: | :-----: | :---: |
 | HTML games          |           ✓           |    ✓    |   ✓   |
 | Unity 6             |           ✓           |         |       |
-| Godot 4.6 and later |           ✓           |         |       |
+| Godot 4.6 and later |           ✓           |    ✓    |   ✓   |
 
 ### Coding agents
 

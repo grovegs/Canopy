@@ -24,6 +24,7 @@ internal sealed class GodotGame : IGameStream
     private CancellationTokenSource? _source;
     private Task _running;
     private volatile GodotChannel? _channel;
+    private volatile IGodotWindow? _window;
     private FileSystemWatcher? _watcher;
     private ITimer? _changeTimer;
     private TaskCompletionSource _change;
@@ -64,18 +65,11 @@ internal sealed class GodotGame : IGameStream
             return EngineResult.Open();
         }
 
-        if (!OperatingSystem.IsMacOS())
-        {
-            return EngineResult.Failed("Godot games only run on macOS for now.");
-        }
-
         var usesCSharp = new GodotProject(_project.Directory).UsesCSharp;
 
-        if ((_editor ?? await GodotEditor.FindAsync(usesCSharp, cancellationToken).ConfigureAwait(false)) is not { } editor)
+        if ((_editor ?? await GodotEditor.FindAsync(_project.Directory, usesCSharp, cancellationToken).ConfigureAwait(false)) is not { } editor)
         {
-            return EngineResult.Failed(usesCSharp
-                ? "This project uses C#. Install the .NET edition of Godot in the Applications folder, then try again."
-                : "Install Godot in the Applications folder, then try again.");
+            return EngineResult.Failed(GodotEditor.GetInstallText(usesCSharp));
         }
 
         if (await GodotEditor.GetVersionAsync(editor, cancellationToken).ConfigureAwait(false) is not { } version || version < GodotEditor.Oldest)
@@ -210,6 +204,7 @@ internal sealed class GodotGame : IGameStream
             _ => 1,
         };
 
+        _window?.RememberPointer();
         _channel?.SendCommand("canopy:pointer", GodotValue.Integer((int)phase), GodotValue.Integer(number), GodotValue.Number(x), GodotValue.Number(y));
     }
 
@@ -262,6 +257,7 @@ internal sealed class GodotGame : IGameStream
                 var next = _runs.Reader.ReadAsync(cancellationToken).AsTask();
 
                 _channel = null;
+                _window = null;
 
                 if (process is not null)
                 {
@@ -275,7 +271,7 @@ internal sealed class GodotGame : IGameStream
 
                     try
                     {
-                        process = GodotProcess.Start(editor, _project.Directory, runner, Path.Combine(_project.GodotPath, "game.sock"), OnMessage, _log, _timeProvider);
+                        process = GodotProcess.Start(editor, _project.Directory, runner, Path.Combine(_project.GodotPath, "game.sock"), GetSize(), OnMessage, _log, _timeProvider);
                         result = await WatchAsync(process, next, cancellationToken).ConfigureAwait(false);
                     }
                     catch (IOException exception)
@@ -306,6 +302,7 @@ internal sealed class GodotGame : IGameStream
         }
 
         _channel = null;
+        _window = null;
 
         if (process is not null)
         {
@@ -321,12 +318,26 @@ internal sealed class GodotGame : IGameStream
         {
             lock (_lock)
             {
-                SendDisplay(channel);
+                _window = process.Window;
+
+                if (_window is null)
+                {
+                    SendDisplay(channel);
+                }
+                else
+                {
+                    channel.SendCommand("canopy:paused", GodotValue.Boolean(_isPaused));
+                }
+
                 SendSize(channel);
                 _channel = channel;
             }
 
-            channel.Start();
+            if (process.Window is null)
+            {
+                channel.Start();
+            }
+
             _ = process.ReceivePicturesAsync(_frames, OnPicture, cancellationToken);
         }
 
@@ -386,6 +397,11 @@ internal sealed class GodotGame : IGameStream
 
     private void OnMessage(GodotMessage message)
     {
+        if (message.Name.SequenceEqual("canopy:mouse"u8))
+        {
+            _window?.ReleasePointer();
+        }
+
         if (message.Name.SequenceEqual("canopy:ready"u8))
         {
             lock (_lock)
@@ -420,8 +436,23 @@ internal sealed class GodotGame : IGameStream
 
     private void SendSize(GodotChannel channel)
     {
-        var size = _size.IsEmpty ? _view : _size;
+        var size = GetSize();
+
+        if (_window is { } window)
+        {
+            window.Resize(size);
+            return;
+        }
+
         channel.Send("embed:window_size", GodotValue.Size(size.Width, size.Height));
+    }
+
+    private GameSize GetSize()
+    {
+        lock (_lock)
+        {
+            return _size.IsEmpty ? _view : _size;
+        }
     }
 
     private void Watch()

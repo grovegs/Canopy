@@ -16,6 +16,10 @@ public sealed class GodotEngineTests : IAsyncLifetime
         run/main_scene="res://main.tscn"
         [autoload]
         State="*res://state.gd"
+        [audio]
+        driver/driver="Dummy"
+        [rendering]
+        rendering_device/driver.windows="d3d12"
         [display]
         window/size/viewport_width=320
         window/size/viewport_height=200
@@ -68,7 +72,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
 
     public GodotEngineTests()
     {
-        var root = Path.Combine("/tmp", "canopy-" + Path.GetRandomFileName()[..6]);
+        var root = Path.Combine(OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp", "canopy-" + Path.GetRandomFileName()[..6]);
         _directory = Path.Combine(root, "Game");
         _data = Path.Combine(root, "data");
         Directory.CreateDirectory(_directory);
@@ -100,7 +104,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
 
     private async Task OpenAsync()
     {
-        Assert.SkipUnless(OperatingSystem.IsMacOS() && _editor is not null, "There is no Godot.");
+        Assert.SkipUnless(_editor is not null, "There is no Godot.");
         _stream.SetView(300, 200, 2);
         var result = await _engine.OpenAsync(_directory, string.Empty, Token);
         Assert.True(result.Status == EngineStatus.Open, result.Details);
@@ -111,7 +115,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
     private string ReadLog()
     {
         using var reader = new StreamReader(new FileStream(new Project(_directory, _data).EngineLogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        return reader.ReadToEnd();
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
     private Task WaitForLogAsync(string text)
@@ -188,6 +192,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
     [Fact]
     public async Task Frames_InALargeWindow_ArriveSixtyTimesASecond()
     {
+        Assert.SkipWhen(Environment.GetEnvironmentVariable("CI") is not null, "There is no graphics card.");
         await OpenAsync();
         _stream.SetView(1600, 1000, 1);
         await WaitForFrameAsync(new GameSize(1600, 1000));
@@ -302,7 +307,7 @@ public sealed class GodotEngineTests : IAsyncLifetime
     public async Task CSharp_BuildFails_AsksAndRunsOnceItIsFixed()
     {
         var editor = Environment.GetEnvironmentVariable("CANOPY_GODOT_CSHARP") ?? GodotEditor.FindApplication(["/Applications"], usesCSharp: true);
-        Assert.SkipUnless(OperatingSystem.IsMacOS() && editor is not null, "There is no Godot for C#.");
+        Assert.SkipUnless(editor is not null, "There is no Godot for C#.");
         const string Code = "public partial class Main : Godot.Node2D { public override void _Ready() { Godot.GD.Print(\"csharp\"); } }";
         Write("project.godot", Settings + "\nconfig/features=PackedStringArray(\"4.8\", \"C#\")\n[dotnet]\nproject/assembly_name=\"Game\"\n");
         Write("main.tscn", Scene.Replace("main.gd", "Main.cs"));
