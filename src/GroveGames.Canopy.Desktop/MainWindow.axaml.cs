@@ -39,7 +39,6 @@ public sealed partial class MainWindow : Window
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private RemoteComputer? _computer;
-    private RemoteComputer? _computerBefore;
     private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
     private Action? _confirmed;
@@ -66,12 +65,13 @@ public sealed partial class MainWindow : Window
         _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
         _updater = updater;
         _menu = new ComputersMenu();
-        _settingsPage = new SettingsPage(_access, _updater) { IsVisible = false };
+        _settingsPage = new SettingsPage(_access, _updater);
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
         InitializeComponent();
-        Pages.Children.AddRange([_here, _settingsPage, _connectPage, _computerPage]);
+        Pages.Children.AddRange([_here, _connectPage, _computerPage]);
         MenuHost.Child = _menu;
+        SettingsHost.Child = _settingsPage;
         _workspaces.QuitAnswered += Quit;
         _here.ConfirmRequested += Confirm;
         _here.SelectionChanged += OnSelectionChanged;
@@ -82,6 +82,7 @@ public sealed partial class MainWindow : Window
         ComputerButton.Click += (_, _) => ShowMenu(!MenuPanel.IsVisible);
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
+        SettingsPanel.PointerPressed += OnSettingsPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
         SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
@@ -180,6 +181,7 @@ public sealed partial class MainWindow : Window
 
         if (waiting is not null)
         {
+            LeaveSettings();
             LeavePage();
             _here.Select(waiting);
             BringToFront();
@@ -320,16 +322,14 @@ public sealed partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        if (_page != _settingsPage)
-        {
-            _computerBefore = _computer;
-            ShowPage(_settingsPage);
-        }
+        ShowMenu(false);
+        SettingsPanel.IsVisible = true;
+        SettingsPanel.Focus();
     }
 
     private void LeaveSettings()
     {
-        ShowComputer(_computers.All.FirstOrDefault(computer => computer == _computerBefore));
+        SettingsPanel.IsVisible = false;
     }
 
     private void HideTabs()
@@ -373,7 +373,7 @@ public sealed partial class MainWindow : Window
             ShowMenu(true);
         }
 
-        if (_page == _settingsPage)
+        if (SettingsPanel.IsVisible)
         {
             _settingsPage.Refresh();
         }
@@ -393,7 +393,6 @@ public sealed partial class MainWindow : Window
 
         var isReady = _computer is null ? _page is null : _computer.Workspaces.IsLoaded;
         _computerPage.IsVisible = _computer is not null && !isReady;
-        TopBar.IsVisible = _page != _settingsPage;
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
         TabsScroller.Content = Shown.Strip;
@@ -403,7 +402,7 @@ public sealed partial class MainWindow : Window
             _computerPage.Show(_computer);
         }
 
-        Title = _page == _settingsPage ? $"Settings — {ProductName.Value}" : _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
+        Title = _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
     }
 
     private void UpdatePanes()
@@ -499,6 +498,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnSettingsPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == SettingsPanel)
+        {
+            LeaveSettings();
+        }
+    }
+
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && MenuPanel.IsVisible)
@@ -508,7 +515,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && _page == _settingsPage && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
+        if (e.Key == Key.Escape && SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
         {
             LeaveSettings();
             e.Handled = true;
@@ -522,7 +529,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
+        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }

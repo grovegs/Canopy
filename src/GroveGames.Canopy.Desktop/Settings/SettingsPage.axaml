@@ -28,13 +28,7 @@
   <Grid ColumnDefinitions="220,*">
     <Border Background="{StaticResource GameSurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0" Padding="12">
       <StackPanel Spacing="4">
-        <Button x:Name="BackButton" Classes="menu" HorizontalAlignment="Stretch" AutomationProperties.Name="Back">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Path Data="M14,8 H2 M7,3 L2,8 L7,13" />
-            <TextBlock Text="Back" />
-          </StackPanel>
-        </Button>
-        <TextBlock Classes="section" Text="Settings" Margin="10,20,10,8" />
+        <TextBlock Classes="section" Text="Settings" Margin="10,8,10,12" />
         <Button x:Name="GeneralButton" Classes="menu" HorizontalAlignment="Stretch" AutomationProperties.Name="General">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Path Data="M2,5 H8 M12,5 H14 M10,3 A2,2 0 1 1 10,7 A2,2 0 1 1 10,3 M2,11 H4 M8,11 H14 M6,9 A2,2 0 1 1 6,13 A2,2 0 1 1 6,9" />
@@ -49,6 +43,9 @@
         </Button>
       </StackPanel>
     </Border>
-    <Panel x:Name="Sections" Grid.Column="1" />
+    <Panel x:Name="Sections" Grid.Column="1" Margin="0,32,0,0" />
+    <Button x:Name="CloseButton" Grid.Column="1" Classes="quiet" Padding="8" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close settings">
+      <Path Classes="icon" Data="M1,1 L11,11 M11,1 L1,11" StrokeThickness="1.5" StrokeLineCap="Round" />
+    </Button>
   </Grid>
 </UserControl>

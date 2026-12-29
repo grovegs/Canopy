@@ -337,7 +337,7 @@ public sealed class RemoteTabsTests
         Click(notebook, "Connect");
         await WaitForAsync(() => IsShown(mac, "Allow “"));
         Click(mac, "Allow");
-        Click(mac, "Back");
+        Click(mac, "Close settings");
         await WaitForAsync(() => FindTab(notebook) is not null);
     }
 
@@ -633,7 +633,7 @@ public sealed class RemoteTabsTests
     }
 
     [Fact]
-    public Task Settings_OpenedWhileOnAnotherComputer_LeadBackToIt()
+    public Task Settings_OpenedWhileOnAnotherComputer_StayOnIt()
     {
         return RunAsync(async (_, notebook, _, _) =>
         {
@@ -641,8 +641,7 @@ public sealed class RemoteTabsTests
 
             Click(notebook, "Settings");
             Click(notebook, "Other devices");
-            Assert.Null(FindTab(notebook));
-            Click(notebook, "Back");
+            Click(notebook, "Close settings");
 
             Assert.Equal("One", FindTab(notebook)?.View.Workspace.Info.Name);
         });
@@ -687,7 +686,7 @@ public sealed class RemoteTabsTests
             Assert.False(IsShown(notebook, "first"));
             agent.Session.Raise(AgentEvent.TextReceived("done"));
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
-            Click(mac, "Back");
+            Click(mac, "Close settings");
             await WaitForAsync(() => IsShown(mac, "done"));
 
             access.IsChecked = true;

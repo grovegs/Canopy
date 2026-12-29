@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Threading.Channels;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -356,7 +357,7 @@ public sealed class MainWindowTests
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
             var first = await CopyLinkAsync(window);
-            Click(window, "Back");
+            Click(window, "Close settings");
 
             ChooseInMenu(window, $"Use {ThisComputer.LabelInText} from another device…");
 
@@ -402,7 +403,7 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task Settings_ClosedWithEscape_ShowsTheTabsAgain()
+    public Task Settings_ClosedWithEscape_LeavesTheTabsAsTheyWere()
     {
         return RunAsync(async (root, engine) =>
         {
@@ -414,12 +415,30 @@ public sealed class MainWindowTests
             Assert.False(IsShown(window, "Your devices"));
             Click(window, "Other devices");
             Assert.False(IsShown(window, "Updates"));
-            Assert.False(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), static button => button.IsShown() && AutomationProperties.GetName(button) is "Settings" or "Computers");
 
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Assert.False(IsShown(window, "Settings"));
             Assert.True(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Settings_PressedOutside_CloseButNotInside()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            Click(window, "Settings");
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose();
+
+            window.MouseDown(new Point(window.Width / 2, window.Height / 2), MouseButton.Left);
+            window.MouseUp(new Point(window.Width / 2, window.Height / 2), MouseButton.Left);
+            Assert.True(IsShown(window, "Updates"));
+
+            window.MouseDown(new Point(8, window.Height / 2), MouseButton.Left);
+            Assert.False(IsShown(window, "Updates"));
             await CloseAsync(window);
         });
     }
