@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Video;
@@ -62,7 +63,8 @@ public sealed unsafe partial class ApplePictureConverterTests
         var texture = CreateTexture();
         using var converter = new ApplePictureConverter(Width, Height);
         using var encoder = new AppleVideoEncoder(20_000_000, static () => { });
-        using var decoder = new AppleVideoDecoder();
+        var pictures = new FrameBuffer();
+        using var decoder = new AppleVideoDecoder(pictures, static () => { });
         byte[] frame = [];
         byte[] picture = [];
 
@@ -73,10 +75,11 @@ public sealed unsafe partial class ApplePictureConverterTests
             AppleMedia.CFRelease(pixels);
             encoder.Finish();
             Assert.True(encoder.TryTake(ref frame, out var length));
-            Assert.True(decoder.TryDecode(frame.AsSpan(0, length), ref picture, out _));
+            Assert.True(decoder.TryDecode(frame.AsSpan(0, length)));
         }
 
         AppleMedia.CFRelease(texture);
+        Assert.True(pictures.TryTake(ref picture, out _));
         Assert.True(RawPicture.TryRead(picture.AsSpan(0, RawPicture.GetLength(Width - 1, Height)), out var width, out var height));
         Assert.Equal((Width - 1, Height), (width, height));
 

@@ -4,7 +4,7 @@ internal sealed class VideoSender : IDisposable
 {
     private readonly TimeProvider _timeProvider;
     private readonly VideoPace _pace;
-    private readonly AppleVideoEncoder _encoder;
+    private readonly IVideoEncoder _encoder;
     private readonly Lock _lock;
     private readonly long _start;
     private long _lastTime;
@@ -19,7 +19,7 @@ internal sealed class VideoSender : IDisposable
 
         _timeProvider = timeProvider;
         _pace = new VideoPace(timeProvider);
-        _encoder = new AppleVideoEncoder(VideoPace.FirstBitRate, encoded);
+        _encoder = VideoCodec.CreateEncoder(VideoPace.FirstBitRate, encoded);
         _lock = new Lock();
         _start = timeProvider.GetTimestamp();
         _lastTime = -1;

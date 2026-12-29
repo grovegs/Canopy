@@ -1,38 +1,36 @@
 ﻿using System.Buffers.Binary;
+using GroveGames.Canopy.Host.Games;
 using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 
-internal sealed unsafe class AppleVideoDecoder : IDisposable
+internal sealed unsafe class AppleVideoDecoder : IVideoDecoder
 {
-    private const int StartCodeSize = 4;
-    private const int SequenceParameters = 7;
-    private const int PictureParameters = 8;
     private const ulong ReadOnly = 1;
 
-    private ApplePictureDecoder? _pictures;
+    private readonly FrameBuffer _pictures;
+    private readonly Action _decoded;
+    private ApplePictureDecoder? _decoder;
     private byte[] _sequence;
+    private byte[] _parameters;
     private byte[] _picture;
     private byte[] _buffer;
 
-    public AppleVideoDecoder()
+    public AppleVideoDecoder(FrameBuffer pictures, Action decoded)
     {
+        ArgumentNullException.ThrowIfNull(pictures);
+        ArgumentNullException.ThrowIfNull(decoded);
+
+        _pictures = pictures;
+        _decoded = decoded;
         _sequence = [];
+        _parameters = [];
         _picture = [];
         _buffer = [];
     }
 
-    public static bool IsStart(ReadOnlySpan<byte> frame)
+    public bool TryDecode(ReadOnlySpan<byte> frame)
     {
-        return frame.Length > StartCodeSize && (frame[StartCodeSize] & 0x1F) == SequenceParameters;
-    }
-
-    public bool TryDecode(ReadOnlySpan<byte> frame, ref byte[] picture, out int length)
-    {
-        ArgumentNullException.ThrowIfNull(picture);
-
-        length = 0;
-
         if (_buffer.Length < frame.Length)
         {
             _buffer = new byte[frame.Length * 2];
@@ -42,29 +40,29 @@ internal sealed unsafe class AppleVideoDecoder : IDisposable
 
         while (!frame.IsEmpty)
         {
-            if (!TryReadPart(ref frame, out var part))
+            if (!VideoStream.TryReadPart(ref frame, out var part))
             {
                 return false;
             }
 
-            switch (part[0] & 0x1F)
+            switch (VideoStream.GetKind(part))
             {
-                case SequenceParameters:
+                case VideoStream.SequenceParameters:
                     Keep(ref _sequence, part);
                     break;
-                case PictureParameters:
-                    Keep(ref _picture, part);
+                case VideoStream.PictureParameters:
+                    Keep(ref _parameters, part);
                     break;
                 default:
                     BinaryPrimitives.WriteInt32BigEndian(_buffer.AsSpan(used), part.Length);
-                    part.CopyTo(_buffer.AsSpan(used + StartCodeSize));
-                    used += StartCodeSize + part.Length;
+                    part.CopyTo(_buffer.AsSpan(used + VideoStream.StartCodeSize));
+                    used += VideoStream.StartCodeSize + part.Length;
                     break;
             }
         }
 
-        _pictures ??= Open();
-        var pixels = _pictures is null ? 0 : _pictures.Decode(_buffer.AsSpan(0, used));
+        _decoder ??= Open();
+        var pixels = _decoder is null ? 0 : _decoder.Decode(_buffer.AsSpan(0, used));
 
         if (pixels == 0)
         {
@@ -72,30 +70,21 @@ internal sealed unsafe class AppleVideoDecoder : IDisposable
             return false;
         }
 
-        length = Copy(pixels, ref picture);
-        return length > 0;
+        var length = Copy(pixels, ref _picture);
+
+        if (length == 0)
+        {
+            return false;
+        }
+
+        _pictures.Trade(ref _picture, length);
+        _decoded();
+        return true;
     }
 
     public void Dispose()
     {
         Close();
-    }
-
-    // Parts are separated by 0 0 0 1, which never appears inside one.
-    private static bool TryReadPart(ref ReadOnlySpan<byte> frame, out ReadOnlySpan<byte> part)
-    {
-        part = default;
-
-        if (frame.Length <= StartCodeSize || !frame.StartsWith((ReadOnlySpan<byte>)[0, 0, 0, 1]))
-        {
-            return false;
-        }
-
-        var rest = frame[StartCodeSize..];
-        var end = rest.IndexOf((ReadOnlySpan<byte>)[0, 0, 0, 1]);
-        part = end < 0 ? rest : rest[..end];
-        frame = end < 0 ? default : rest[end..];
-        return !part.IsEmpty;
     }
 
     private void Keep(ref byte[] known, ReadOnlySpan<byte> part)
@@ -109,24 +98,24 @@ internal sealed unsafe class AppleVideoDecoder : IDisposable
 
     private ApplePictureDecoder? Open()
     {
-        if (_sequence.Length == 0 || _picture.Length == 0)
+        if (_sequence.Length == 0 || _parameters.Length == 0)
         {
             return null;
         }
 
-        fixed (byte* sequence = _sequence, picture = _picture)
+        fixed (byte* sequence = _sequence, parameters = _parameters)
         {
-            var sets = stackalloc byte*[] { sequence, picture };
-            var sizes = stackalloc nuint[] { (nuint)_sequence.Length, (nuint)_picture.Length };
+            var sets = stackalloc byte*[] { sequence, parameters };
+            var sizes = stackalloc nuint[] { (nuint)_sequence.Length, (nuint)_parameters.Length };
             nint format;
-            return CMVideoFormatDescriptionCreateFromH264ParameterSets(0, 2, sets, sizes, StartCodeSize, &format) == 0 ? new ApplePictureDecoder(format, ApplePictureDecoder.Bgra) : null;
+            return CMVideoFormatDescriptionCreateFromH264ParameterSets(0, 2, sets, sizes, VideoStream.StartCodeSize, &format) == 0 ? new ApplePictureDecoder(format, ApplePictureDecoder.Bgra) : null;
         }
     }
 
     private void Close()
     {
-        _pictures?.Dispose();
-        _pictures = null;
+        _decoder?.Dispose();
+        _decoder = null;
     }
 
     private static int Copy(nint pixels, ref byte[] picture)

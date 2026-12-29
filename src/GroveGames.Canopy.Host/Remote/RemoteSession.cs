@@ -386,7 +386,7 @@ public sealed class RemoteSession
         {
             if (!_tabs.ContainsKey(workspace.Info.Id))
             {
-                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo && AppleMedia.IsSupported ? new VideoSender(TimeProvider.System, _frameReady) : null, _changed, _frameReady));
+                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo && VideoCodec.CanEncode ? new VideoSender(TimeProvider.System, _frameReady) : null, _changed, _frameReady));
             }
         }
 

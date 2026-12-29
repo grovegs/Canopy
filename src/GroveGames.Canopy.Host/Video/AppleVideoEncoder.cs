@@ -6,7 +6,7 @@ using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 
-internal sealed unsafe class AppleVideoEncoder : IDisposable
+internal sealed unsafe class AppleVideoEncoder : IVideoEncoder
 {
     private const uint Jpeg = 0x6A706567;
     private const uint H264 = 0x61766331;
