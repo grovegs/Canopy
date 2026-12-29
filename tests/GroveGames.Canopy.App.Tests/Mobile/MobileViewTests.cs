@@ -229,6 +229,13 @@ public sealed class MobileViewTests
         return window.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.IsShown() && (Equals(button.Content, text) || AutomationProperties.GetName(button) == text || button.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == text)));
     }
 
+    private static Button FindMenuItem(ChatMenu menu, string label)
+    {
+        menu.Close();
+        menu.Flyout!.ShowAt(menu);
+        return ((Control)((Flyout)menu.Flyout).Content!).GetLogicalDescendants().OfType<Button>().Single(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label));
+    }
+
     private static Button? FindTab(Window window)
     {
         return Find(window, "Game");
@@ -517,6 +524,38 @@ public sealed class MobileViewTests
                 Click(send);
                 return Find(window, "Allow Test") is not null;
             });
+        });
+    }
+
+    [Fact]
+    public Task Menu_Rename_AsksForTheNameInASheet()
+    {
+        return RunAsync(async (window, view, _, workspaces) =>
+        {
+            Click(FindTab(window)!);
+            var box = window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "NameBox");
+            var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single();
+            await WaitForAsync(() => menu.IsShown());
+            Click(FindMenuItem(menu, "Rename"));
+            Assert.True(box.IsShown());
+            Assert.True(box.IsFocused);
+            Assert.Equal("Game", box.Text);
+
+            box.Text = "Other";
+            Assert.True(view.GoBack());
+            Assert.False(box.IsShown());
+            Assert.True(ShowsChat(window));
+
+            Click(FindMenuItem(menu, "Rename"));
+            Assert.Equal("Game", box.Text);
+            box.Text = " Goblins ";
+            Click(window, "Save");
+            Assert.False(box.IsShown());
+            Assert.False(box.IsFocused);
+            await WaitForAsync(() => workspaces.All[0].State.Title == "Goblins");
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBlock>().Any(static text => text.IsShown() && text.Text == "Goblins"));
+            Assert.True(view.GoBack());
+            await WaitForAsync(() => Find(window, "Goblins") is not null);
         });
     }
 

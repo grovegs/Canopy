@@ -25,6 +25,7 @@ internal sealed class WorkspacesPane : Panel
     public event Action? StateChanged;
 
     public event Action<string, string, string, Action>? ConfirmRequested;
+    public event Action<IWorkspace>? RenameRequested;
 
     public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null)
     {
@@ -162,6 +163,7 @@ internal sealed class WorkspacesPane : Panel
         var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces, _layout, _openLocalGame) { IsVisible = false });
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
+        tab.View.RenameRequested += () => Rename(tab);
         workspace.StateChanged += () => StateChanged?.Invoke();
         _tabs.Add(tab);
         _strip.Children.Add(tab);
@@ -201,6 +203,17 @@ internal sealed class WorkspacesPane : Panel
         {
             _awaited = result.Id;
         }
+    }
+
+    private void Rename(WorkspaceTab tab)
+    {
+        if (_layout.IsTouch)
+        {
+            RenameRequested?.Invoke(tab.View.Workspace);
+            return;
+        }
+
+        tab.StartRename();
     }
 
     private void AskToClose(WorkspaceTab tab)
