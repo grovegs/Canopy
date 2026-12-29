@@ -341,15 +341,15 @@ public sealed partial class ChatPane : UserControl
         switch (message.Kind)
         {
             case ChatMessageKind.User:
-                var bubble = new Border { Child = new SelectableTextBlock { Text = message.Text, TextWrapping = TextWrapping.Wrap } };
+                var bubble = new Border { Child = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap } };
                 bubble.Classes.Add("user");
                 return bubble;
             case ChatMessageKind.Result:
-                var result = new SelectableTextBlock { Text = message.Text, TextWrapping = TextWrapping.Wrap };
+                var result = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap };
                 result.Classes.Add("secondary");
                 return result;
             case ChatMessageKind.Notice:
-                var notice = new SelectableTextBlock { Text = message.Text, TextWrapping = TextWrapping.Wrap };
+                var notice = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap };
                 notice.Classes.Add("notice");
                 return notice;
             default:

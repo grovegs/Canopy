@@ -68,7 +68,7 @@ internal sealed class MarkdownView : StackPanel
             return code;
         }
 
-        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap };
+        var text = new ChatText { TextWrapping = TextWrapping.Wrap };
         text.Classes.Add(block.Kind == MarkdownBlockKind.Heading ? "heading" : "paragraph");
         AddInlines(text.Inlines!, block.Text);
         return text;
