@@ -51,6 +51,35 @@ internal sealed class ClaudeSession : IAgentSession
         return WriteAsync(output => ClaudeRequest.WritePrompt(output, text, files), cancellationToken);
     }
 
+    public async Task<bool> GiveAsync(string id, string text, ImmutableArray<string> files, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (!_parser.TakesMessages)
+        {
+            return false;
+        }
+
+        await WriteAsync(output => ClaudeRequest.WritePrompt(output, text, files, id), cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<bool> TakeBackAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        var taken = _parser.ExpectTakeBack(id);
+
+        if (_readTask.IsCompleted)
+        {
+            return false;
+        }
+
+        await WriteAsync(output => ClaudeRequest.WriteTakeBack(output, id), cancellationToken).ConfigureAwait(false);
+        return await taken.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public Task InterruptAsync(CancellationToken cancellationToken)
     {
         var id = Interlocked.Increment(ref _interruptCount);
@@ -156,6 +185,7 @@ internal sealed class ClaudeSession : IAgentSession
         finally
         {
             await reader.CompleteAsync().ConfigureAwait(false);
+            _parser.EndTakeBacks();
             _events.Writer.TryComplete();
         }
     }

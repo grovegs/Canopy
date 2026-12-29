@@ -16,6 +16,7 @@ internal sealed class AgentChat : IAsyncDisposable
     private readonly WorkspaceActions _actions;
     private readonly ChatLog _log;
     private readonly Queue<WorkspacePermission> _permissions;
+    private readonly List<PendingMessage> _pending;
     private readonly List<ChatMessage> _messages;
     private readonly StringBuilder _reply;
     private readonly CancellationTokenSource _disposeSource;
@@ -23,7 +24,6 @@ internal sealed class AgentChat : IAsyncDisposable
     private ImmutableArray<IAgent> _installed;
     private IAgentSession? _session;
     private WorkspaceNotice? _notice;
-    private WaitingMessage? _waiting;
     private ImmutableArray<AgentSetting> _settings;
     private ImmutableArray<AgentSetting> _sessionSettings;
     private AgentFeatures _features;
@@ -33,6 +33,9 @@ internal sealed class AgentChat : IAsyncDisposable
     private string _lastPrompt;
     private ImmutableArray<string> _lastFiles;
     private string _activity;
+    private int _lastPendingId;
+    private bool _isOffering;
+    private bool _awaitsTaken;
     private bool _isReplyShown;
     private bool _isReplyLonger;
     private bool _isWorking;
@@ -49,7 +52,7 @@ internal sealed class AgentChat : IAsyncDisposable
     public WorkspaceNotice? Notice => _notice;
     public WorkspacePermission? Permission => _permissions.TryPeek(out var permission) ? permission : null;
     public ChatLog Log => _log;
-    public WaitingMessage? Waiting => _waiting;
+    public ImmutableArray<WaitingMessage> Queue => [.. _pending.Select(static pending => pending.Message)];
     public ImmutableArray<AgentOption> Options => _features.Options;
 
     public IReadOnlyList<ChatMessage> Messages
@@ -85,6 +88,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _log = new ChatLog(project.ChatPath);
         _log.Load();
         _permissions = new Queue<WorkspacePermission>();
+        _pending = [];
         _messages = [];
         _reply = new StringBuilder();
         _disposeSource = new CancellationTokenSource();
@@ -146,23 +150,23 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    public async Task<bool> AskAsync(string text, ImmutableArray<string> files, bool canWait)
+    public async Task<bool> AskAsync(string text, ImmutableArray<string> files, bool canWait, int place = 0)
     {
         if ((string.IsNullOrWhiteSpace(text) && files.IsEmpty) || _isSwitching || _disposed || _notice is not null || (_isWorking && !canWait))
         {
             return false;
         }
 
-        var next = _waiting?.Add(text, files) ?? new WaitingMessage(text, files);
+        AddPending(text, files, place);
 
         if (_isWorking)
         {
-            _waiting = next;
             Changed?.Invoke();
+            _ = OfferAsync();
             return true;
         }
 
-        await SendAsync(next);
+        await SendPendingAsync(Task.CompletedTask);
         return true;
     }
 
@@ -185,16 +189,28 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    public bool TakeBack()
+    public async Task<bool> TakeBackAsync(int id)
     {
-        if (_waiting is null)
+        PendingMessage[] wanted = [.. _pending.Where(pending => id == 0 || pending.Message.Id == id)];
+
+        foreach (var pending in wanted)
         {
-            return false;
+            if (pending.IsGiven && await TakeBackAsync(pending))
+            {
+                pending.SetGiven(false);
+            }
         }
 
-        _waiting = null;
-        Changed?.Invoke();
-        return true;
+        var isDone = wanted.Length > 0 && Array.TrueForAll(wanted, pending => !pending.IsGiven && _pending.Contains(pending));
+
+        if (isDone)
+        {
+            _pending.RemoveAll(wanted.Contains);
+            Changed?.Invoke();
+        }
+
+        EndAwaitedTurn();
+        return isDone;
     }
 
     public void Choose(string optionId, string value)
@@ -226,7 +242,7 @@ internal sealed class AgentChat : IAsyncDisposable
 
     public void SendNow()
     {
-        if (_waiting is not null)
+        if (_pending.Count > 0)
         {
             Interrupt();
         }
@@ -272,7 +288,7 @@ internal sealed class AgentChat : IAsyncDisposable
             return;
         }
 
-        _waiting = null;
+        _pending.Clear();
         _acceptedHolder = null;
         change();
         _log.Load();
@@ -454,6 +470,8 @@ internal sealed class AgentChat : IAsyncDisposable
         if (_session is { } session)
         {
             _session = null;
+            _awaitsTaken = false;
+            _pending.ForEach(static pending => pending.SetGiven(false));
             await session.DisposeAsync();
         }
     }
@@ -500,23 +518,118 @@ internal sealed class AgentChat : IAsyncDisposable
         return [.. Options.Where(option => _settings.Any(setting => setting.Id == option.Id)).Select(static option => new AgentSetting(option.Id, option.Value))];
     }
 
-    private async Task SendWaitingAsync(Task closing)
+    private void AddPending(string text, ImmutableArray<string> files, int place)
     {
-        await closing;
+        var isKnownPlace = place > 0 && place <= _lastPendingId && !_pending.Exists(pending => pending.Message.Id == place);
+        var added = new PendingMessage(new WaitingMessage(isKnownPlace ? place : ++_lastPendingId, text, files));
+        var next = _pending.FindIndex(pending => pending.Message.Id > added.Message.Id);
+        _pending.Insert(next < 0 ? _pending.Count : next, added);
+    }
 
-        if (_waiting is { } waiting && !_isWorking && !_isSwitching && !_disposed && _notice is null)
+    private async Task OfferAsync()
+    {
+        if (_isOffering)
         {
-            await SendAsync(waiting);
+            return;
+        }
+
+        _isOffering = true;
+
+        while (_isWorking && _session is { } session && _pending.Find(static pending => !pending.IsGiven) is { IsCommand: false } next && HasSettings(GetSettings()))
+        {
+            next.SetGiven(true);
+
+            if (!await GiveAsync(session, next))
+            {
+                next.SetGiven(false);
+                break;
+            }
+        }
+
+        _isOffering = false;
+        EndAwaitedTurn();
+    }
+
+    private async Task<bool> GiveAsync(IAgentSession session, PendingMessage pending)
+    {
+        try
+        {
+            return await session.GiveAsync(pending.Key, pending.Message.Text, pending.Message.Files, _disposeSource.Token) && _session == session;
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
         }
     }
 
-    private Task SendAsync(WaitingMessage message)
+    private async Task<bool> TakeBackAsync(PendingMessage pending)
     {
-        _waiting = null;
+        try
+        {
+            return _session is { } session && await session.TakeBackAsync(pending.Key, _disposeSource.Token);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    private void TakePending(PendingMessage pending)
+    {
+        _awaitsTaken = false;
+        _pending.Remove(pending);
+        AddUserMessage(pending.Message);
+
+        if (!_isWorking)
+        {
+            _activity = Thinking;
+        }
+
+        SetWorking(true);
+    }
+
+    private void EndAwaitedTurn()
+    {
+        if (_awaitsTaken && !_pending.Exists(static pending => pending.IsGiven))
+        {
+            _awaitsTaken = false;
+            EndTurn(string.Empty);
+            _ = SendPendingAsync(Task.CompletedTask);
+        }
+    }
+
+    private bool HasSettings(ImmutableArray<AgentSetting> settings)
+    {
+        return settings.Length == _sessionSettings.Length && !settings.Except(_sessionSettings).Any();
+    }
+
+    private async Task SendPendingAsync(Task closing)
+    {
+        await closing;
+
+        if (_pending.Count == 0 || _isWorking || _isSwitching || _disposed || _notice is not null)
+        {
+            return;
+        }
+
+        var end = _pending[0].IsCommand ? 1 : _pending.FindIndex(static pending => pending.IsCommand);
+        ImmutableArray<WaitingMessage> messages = [.. _pending.Take(end < 0 ? _pending.Count : end).Select(static pending => pending.Message)];
+        _pending.RemoveRange(0, messages.Length);
+
+        foreach (var message in messages)
+        {
+            AddUserMessage(message);
+        }
+
+        var joined = WaitingMessage.Join(messages)!;
+        await SendAsync(joined.Text, joined.Files);
+    }
+
+    private void AddUserMessage(WaitingMessage message)
+    {
         var description = message.Describe();
         AddMessage(ChatMessageKind.User, description);
         _log.Append(new ChatEntry(ChatEntryKind.User, description));
-        return SendAsync(message.Text, message.Files);
     }
 
     private async Task SendAsync(string text, ImmutableArray<string> files)
@@ -543,7 +656,7 @@ internal sealed class AgentChat : IAsyncDisposable
                 await CloseSessionAsync();
             }
 
-            if (_session is not null && (settings.Length != _sessionSettings.Length || settings.Except(_sessionSettings).Any()))
+            if (_session is not null && !HasSettings(settings))
             {
                 await CloseSessionAsync();
             }
@@ -621,9 +734,17 @@ internal sealed class AgentChat : IAsyncDisposable
             case AgentEventKind.MessageCompleted:
                 CompleteReply();
                 break;
+            case AgentEventKind.MessageTaken:
+                if (_pending.Find(pending => pending.Key == agentEvent.Id) is { } taken)
+                {
+                    TakePending(taken);
+                }
+
+                break;
             case AgentEventKind.ToolStarted:
                 _activity = agentEvent.Title + "…";
                 Changed?.Invoke();
+                _ = OfferAsync();
                 break;
             case AgentEventKind.PermissionRequested:
                 _permissions.Enqueue(new WorkspacePermission(agentEvent.Id, agentEvent.Title, agentEvent.Text, agentEvent.CanAlwaysAllow));
@@ -631,8 +752,7 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.TurnCompleted:
                 _chatVersion = _log.SessionId is { } sessionId ? _agent!.GetChatVersion(sessionId) : string.Empty;
-                EndTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
-                _ = SendWaitingAsync(Task.CompletedTask);
+                CompleteTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
                 break;
             case AgentEventKind.SettingChanged:
                 _sessionSettings = Replace(_sessionSettings, agentEvent.Id, agentEvent.Text);
@@ -647,10 +767,37 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.Stopped:
                 var closing = CloseSessionAsync();
-                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : _waiting is null ? $"{_agent!.Name} stopped. Send a message to start again." : $"{_agent!.Name} stopped and starts again.");
-                _ = SendWaitingAsync(closing);
+                EndTurn(agentEvent.Text.Length > 0 ? agentEvent.Text : _pending.Count == 0 ? $"{_agent!.Name} stopped. Send a message to start again." : $"{_agent!.Name} stopped and starts again.");
+                _ = SendPendingAsync(closing);
                 break;
         }
+    }
+
+    private void CompleteTurn(string error)
+    {
+        if (!_awaitsTaken && _pending.Exists(static pending => pending.IsGiven))
+        {
+            _awaitsTaken = true;
+            CompleteReply();
+            _permissions.Clear();
+            _activity = Thinking;
+
+            if (error.Length > 0)
+            {
+                AddMessage(ChatMessageKind.Notice, error);
+            }
+
+            Changed?.Invoke();
+            return;
+        }
+
+        foreach (var given in _pending.FindAll(static pending => pending.IsGiven))
+        {
+            TakePending(given);
+        }
+
+        EndTurn(error);
+        _ = SendPendingAsync(Task.CompletedTask);
     }
 
     private void EndTurn(string error)
@@ -788,11 +935,7 @@ internal sealed class AgentChat : IAsyncDisposable
 
     private void AddMessage(ChatMessageKind kind, string text)
     {
-        if (_isReplyShown)
-        {
-            CompleteReply();
-        }
-
+        CompleteReply();
         _messages.Add(new ChatMessage(kind, text));
         MessagesChanged?.Invoke(_messages.Count - 1);
     }

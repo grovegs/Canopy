@@ -9,12 +9,18 @@ internal static class ClaudeRequest
 {
     public const string Initialize = """{"type":"control_request","request_id":"initialize","request":{"subtype":"initialize"}}""" + "\n";
 
-    public static void WritePrompt(IBufferWriter<byte> output, string text, ImmutableArray<string> files)
+    public static void WritePrompt(IBufferWriter<byte> output, string text, ImmutableArray<string> files, string id = "")
     {
         using (var json = new Utf8JsonWriter(output))
         {
             json.WriteStartObject();
             json.WriteString("type"u8, "user"u8);
+
+            if (id.Length > 0)
+            {
+                json.WriteString("uuid"u8, id);
+            }
+
             json.WriteStartObject("message"u8);
             json.WriteString("role"u8, "user"u8);
             json.WriteStartArray("content"u8);
@@ -39,6 +45,23 @@ internal static class ClaudeRequest
             json.WriteString("request_id"u8, $"interrupt-{id}");
             json.WriteStartObject("request"u8);
             json.WriteString("subtype"u8, "interrupt"u8);
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+
+        output.Write("\n"u8);
+    }
+
+    public static void WriteTakeBack(IBufferWriter<byte> output, string id)
+    {
+        using (var json = new Utf8JsonWriter(output))
+        {
+            json.WriteStartObject();
+            json.WriteString("type"u8, "control_request"u8);
+            json.WriteString("request_id"u8, id);
+            json.WriteStartObject("request"u8);
+            json.WriteString("subtype"u8, "cancel_async_message"u8);
+            json.WriteString("message_uuid"u8, id);
             json.WriteEndObject();
             json.WriteEndObject();
         }

@@ -18,6 +18,7 @@ public sealed class AcpAgentInfo
     private readonly string _lockError;
     private readonly ImmutableArray<AgentChoice> _modes;
     private readonly string _modeFlag;
+    private readonly bool _takesInterjections;
 
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
@@ -63,7 +64,8 @@ public sealed class AcpAgentInfo
         ".lock",
         "is open in another grok process",
         [AgentModes.Create(string.Empty, AgentModes.Own), AgentModes.Create("default", AgentModes.AskFirst), AgentModes.Create("acceptEdits", AgentModes.AcceptEdits), AgentModes.Create("auto", AgentModes.Auto)],
-        "--permission-mode");
+        "--permission-mode",
+        takesInterjections: true);
 
     public string Id => _id;
     public string Name => _name;
@@ -80,8 +82,9 @@ public sealed class AcpAgentInfo
     public string LockError => _lockError;
     public ImmutableArray<AgentChoice> Modes => _modes;
     public string ModeFlag => _modeFlag;
+    public bool TakesInterjections => _takesInterjections;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "", ImmutableArray<AgentChoice> modes = default, string modeFlag = "")
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "", ImmutableArray<AgentChoice> modes = default, string modeFlag = "", bool takesInterjections = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -101,6 +104,7 @@ public sealed class AcpAgentInfo
         _lockError = lockError;
         _modes = modes.IsDefault ? [] : modes;
         _modeFlag = modeFlag;
+        _takesInterjections = takesInterjections;
     }
 
     private static string GetHome(string variable, string folder)

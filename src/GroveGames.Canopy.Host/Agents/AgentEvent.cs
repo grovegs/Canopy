@@ -51,6 +51,11 @@ public readonly struct AgentEvent
         return new AgentEvent(AgentEventKind.MessageCompleted, string.Empty, string.Empty, string.Empty, false, false);
     }
 
+    public static AgentEvent MessageTaken(string id)
+    {
+        return new AgentEvent(AgentEventKind.MessageTaken, id, string.Empty, string.Empty, false, false);
+    }
+
     public static AgentEvent ToolStarted(string title)
     {
         return new AgentEvent(AgentEventKind.ToolStarted, string.Empty, title, string.Empty, false, false);

@@ -73,7 +73,7 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
     {
     }
 
-    public Task<bool> AskAsync(string text, ImmutableArray<string> files = default)
+    public Task<bool> AskAsync(string text, ImmutableArray<string> files = default, int place = 0)
     {
         if (_state.IsWorking || string.IsNullOrWhiteSpace(text))
         {
@@ -101,7 +101,7 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
         return Task.FromResult(ImmutableArray<string>.Empty);
     }
 
-    public Task<bool> TakeBackAsync()
+    public Task<bool> TakeBackAsync(int id)
     {
         return Task.FromResult(false);
     }

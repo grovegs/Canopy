@@ -5,11 +5,17 @@ namespace GroveGames.Canopy.Host.Agents.Claude;
 
 internal sealed class ClaudeStreamParser
 {
+    private const string GiveCapability = "msg_lifecycle_v1";
+
     private readonly Dictionary<string, JsonElement> _permissions;
+    private readonly Dictionary<string, TaskCompletionSource<bool>> _takeBacks;
     private readonly Lock _lock;
     private string? _mode;
     private bool _hasMode;
     private bool _isStreaming;
+    private volatile bool _takesMessages;
+
+    public bool TakesMessages => _takesMessages;
 
     public ClaudeStreamParser(string mode = "")
     {
@@ -17,6 +23,7 @@ internal sealed class ClaudeStreamParser
 
         _mode = mode.Length > 0 ? mode : null;
         _permissions = [];
+        _takeBacks = [];
         _lock = new Lock();
     }
 
@@ -48,6 +55,10 @@ internal sealed class ClaudeStreamParser
             {
                 ParseControlRequest(root, output);
             }
+            else if (type.ValueEquals("control_response"u8))
+            {
+                ParseControlResponse(root);
+            }
             else if (type.ValueEquals("result"u8))
             {
                 ParseResult(root, output);
@@ -72,6 +83,10 @@ internal sealed class ClaudeStreamParser
             {
                 ParseAssistant(root, output);
             }
+            else if (type.ValueEquals("user"u8) && root.TryGetProperty("isReplay"u8, out var isReplay) && isReplay.ValueKind == JsonValueKind.True && AgentJson.GetString(root, "uuid"u8) is { } messageId)
+            {
+                output.Add(AgentEvent.MessageTaken(messageId));
+            }
         }
     }
 
@@ -82,6 +97,35 @@ internal sealed class ClaudeStreamParser
         lock (_lock)
         {
             return _permissions.Remove(id, out request);
+        }
+    }
+
+    public Task<bool> ExpectTakeBack(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        lock (_lock)
+        {
+            if (!_takeBacks.TryGetValue(id, out var expected))
+            {
+                expected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _takeBacks.Add(id, expected);
+            }
+
+            return expected.Task;
+        }
+    }
+
+    public void EndTakeBacks()
+    {
+        lock (_lock)
+        {
+            foreach (var expected in _takeBacks.Values)
+            {
+                expected.TrySetResult(false);
+            }
+
+            _takeBacks.Clear();
         }
     }
 
@@ -109,7 +153,11 @@ internal sealed class ClaudeStreamParser
             _mode = mode;
         }
 
-        _hasMode |= subtype == "init";
+        if (subtype == "init")
+        {
+            _hasMode = true;
+            _takesMessages = root.TryGetProperty("capabilities"u8, out var capabilities) && capabilities.ValueKind == JsonValueKind.Array && capabilities.EnumerateArray().Any(static capability => capability.ValueKind == JsonValueKind.String && capability.ValueEquals(GiveCapability));
+        }
 
         if (subtype == "compact_boundary" && root.TryGetProperty("compact_metadata"u8, out var metadata) && AgentJson.GetString(metadata, "trigger"u8) == "manual")
         {
@@ -119,6 +167,22 @@ internal sealed class ClaudeStreamParser
         if (subtype == "init" && AgentJson.GetString(root, "session_id"u8) is { Length: > 0 } id)
         {
             output.Add(AgentEvent.SessionStarted(id));
+        }
+    }
+
+    private void ParseControlResponse(JsonElement root)
+    {
+        if (!root.TryGetProperty("response"u8, out var envelope) || AgentJson.GetString(envelope, "request_id"u8) is not { } id)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (_takeBacks.Remove(id, out var expected))
+            {
+                expected.TrySetResult(envelope.TryGetProperty("response"u8, out var response) && response.TryGetProperty("cancelled"u8, out var isCancelled) && isCancelled.ValueKind == JsonValueKind.True);
+            }
         }
     }
 

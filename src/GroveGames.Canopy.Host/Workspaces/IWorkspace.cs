@@ -21,14 +21,14 @@ public interface IWorkspace
 
     void Start();
 
-    Task<bool> AskAsync(string text, ImmutableArray<string> files = default);
+    Task<bool> AskAsync(string text, ImmutableArray<string> files = default, int place = 0);
 
     Task<string?> AddFileAsync(string path, CancellationToken cancellationToken);
     Task<ImmutableArray<AgentCommand>> GetCommandsAsync();
 
     Task<ImmutableArray<string>> FindFilesAsync(string text);
 
-    Task<bool> TakeBackAsync();
+    Task<bool> TakeBackAsync(int id);
 
     void Choose(string optionId, string value);
     void Interrupt();

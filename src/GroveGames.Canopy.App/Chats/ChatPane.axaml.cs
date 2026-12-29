@@ -33,6 +33,9 @@ public sealed partial class ChatPane : UserControl
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
+    private WaitingMessage? _edited;
+    private string _draft;
+    private Control[] _draftFiles;
     private int _firstNew;
     private bool _isSending;
     private bool _isPastingText;
@@ -51,6 +54,8 @@ public sealed partial class ChatPane : UserControl
         _isTouch = isTouch;
         _allowSending = allowSending;
         _firstNew = NothingNew;
+        _draft = string.Empty;
+        _draftFiles = [];
         InitializeComponent();
 
         Header.Text = workspace.Info.Name;
@@ -68,7 +73,7 @@ public sealed partial class ChatPane : UserControl
         OptionsHost.Child = _options;
         SendButton.Click += OnSendClick;
         StopButton.Click += (_, _) => _workspace.Interrupt();
-        TakeBackButton.Click += OnTakeBackClick;
+        CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         SendNowButton.Click += (_, _) => _workspace.SendNow();
         BackButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
@@ -189,14 +194,41 @@ public sealed partial class ChatPane : UserControl
             CompleteReply();
         }
 
-        WaitingRow.IsVisible = state.Waiting is not null;
+        ShowWaiting(state.Queue);
         SendNowButton.IsVisible = state.IsWorking;
-        WaitingText.Text = string.Join(' ', state.Waiting?.Describe().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
 
         if (!wasShown && ChatView.IsVisible && !_isTouch)
         {
             Input.Focus();
         }
+    }
+
+    private void ShowWaiting(ImmutableArray<WaitingMessage> queue)
+    {
+        WaitingPanel.IsVisible = !queue.IsEmpty;
+        WaitingTitle.Text = queue.Length > 1 ? $"Next ({queue.Length})" : "Next";
+        EditRow.IsVisible = _edited is not null;
+        var rows = WaitingList.Children;
+
+        if (rows.Count == queue.Length && !queue.Where((message, i) => !IsShown((WaitingRow)rows[i], message)).Any())
+        {
+            return;
+        }
+
+        rows.Clear();
+
+        foreach (var message in queue)
+        {
+            var row = new WaitingRow(message, _edited is null);
+            row.EditRequested += OnEditRequested;
+            row.RemoveRequested += OnRemoveRequested;
+            rows.Add(row);
+        }
+    }
+
+    private static bool IsShown(WaitingRow row, WaitingMessage message)
+    {
+        return row.Message.Id == message.Id && row.Message.Text == message.Text && row.Message.Files.SequenceEqual(message.Files);
     }
 
     private void ShowNotice(WorkspaceNotice? notice)
@@ -446,7 +478,7 @@ public sealed partial class ChatPane : UserControl
         }
 
         _isSending = true;
-        var isSent = await _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)]);
+        var isSent = await _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)], _edited?.Id ?? 0);
         _isSending = false;
 
         if (isSent)
@@ -455,6 +487,8 @@ public sealed partial class ChatPane : UserControl
             {
                 RemoveFile(file);
             }
+
+            EndEdit();
         }
 
         if (!isSent && string.IsNullOrEmpty(Input.Text))
@@ -609,6 +643,11 @@ public sealed partial class ChatPane : UserControl
         {
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && _edited is not null)
+        {
+            e.Handled = true;
+            await CancelEditAsync();
+        }
         else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && !s_isPhone)
         {
             e.Handled = true;
@@ -629,21 +668,82 @@ public sealed partial class ChatPane : UserControl
         await SendAsync();
     }
 
-    private async void OnTakeBackClick(object? sender, RoutedEventArgs e)
+    private async void OnRemoveRequested(WaitingMessage message)
     {
-        if (_workspace.State.Waiting is not { } waiting || !await _workspace.TakeBackAsync())
+        await _workspace.TakeBackAsync(message.Id);
+    }
+
+    private async void OnEditRequested(WaitingMessage message)
+    {
+        if (_edited is not null || _isSending)
         {
             return;
         }
 
-        Input.Text = string.IsNullOrEmpty(Input.Text) ? waiting.Text : $"{waiting.Text}\n\n{Input.Text}";
+        _isSending = true;
+        var isTaken = await _workspace.TakeBackAsync(message.Id);
+        _isSending = false;
 
-        foreach (var path in waiting.Files)
+        if (!isTaken)
+        {
+            return;
+        }
+
+        _edited = message;
+        _draft = Input.Text ?? string.Empty;
+        _draftFiles = [.. Files.Children];
+        Files.Children.Clear();
+        Files.IsVisible = false;
+        Input.Text = message.Text;
+
+        foreach (var path in message.Files)
         {
             ShowFile(path).SetPath(path);
         }
 
-        Input.CaretIndex = Input.Text.Length;
+        Input.CaretIndex = message.Text.Length;
         Input.Focus();
+        ShowEdit();
+    }
+
+    private async Task CancelEditAsync()
+    {
+        if (_edited is not { } message || _isSending)
+        {
+            return;
+        }
+
+        _isSending = true;
+        var isBack = await _workspace.AskAsync(message.Text, message.Files, message.Id);
+        _isSending = false;
+
+        if (isBack)
+        {
+            EndEdit();
+        }
+    }
+
+    private void EndEdit()
+    {
+        if (_edited is null)
+        {
+            return;
+        }
+
+        _edited = null;
+        Files.Children.Clear();
+        Files.Children.AddRange(_draftFiles);
+        Files.IsVisible = Files.Children.Count > 0;
+        _draftFiles = [];
+        Input.Text = _draft;
+        Input.CaretIndex = _draft.Length;
+        ShowEdit();
+    }
+
+    private void ShowEdit()
+    {
+        WaitingList.Children.Clear();
+        ShowWaiting(_workspace.State.Queue);
+        ShowMessageBox();
     }
 }

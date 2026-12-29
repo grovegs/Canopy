@@ -5,23 +5,25 @@ namespace GroveGames.Canopy.Host.Workspaces;
 
 public sealed class WaitingMessage
 {
+    private readonly int _id;
     private readonly string _text;
     private readonly ImmutableArray<string> _files;
 
+    public int Id => _id;
     public string Text => _text;
     public ImmutableArray<string> Files => _files;
 
     [JsonConstructor]
-    public WaitingMessage(string text, ImmutableArray<string> files)
+    public WaitingMessage(int id, string text, ImmutableArray<string> files)
     {
+        _id = id;
         _text = text ?? string.Empty;
         _files = files.IsDefault ? [] : files;
     }
 
-    public WaitingMessage Add(string text, ImmutableArray<string> files)
+    public static WaitingMessage? Join(ImmutableArray<WaitingMessage> messages)
     {
-        var separator = _text.Length > 0 && text.Length > 0 ? "\n\n" : string.Empty;
-        return new WaitingMessage(_text + separator + text, _files.AddRange(files));
+        return messages.IsDefaultOrEmpty ? null : new WaitingMessage(0, string.Join("\n\n", messages.Select(static message => message.Text).Where(static text => text.Length > 0)), [.. messages.SelectMany(static message => message.Files)]);
     }
 
     public string Describe()

@@ -43,6 +43,42 @@ public sealed class ClaudeSessionTests
     }
 
     [Fact]
+    public async Task TakeBackAsync_GivenMessage_SaysWhetherClaudeHadReadIt()
+    {
+        const string Script = """
+            echo '{"type":"system","subtype":"init","session_id":"s","capabilities":["msg_lifecycle_v1"]}'
+            read given; case "$given" in *'"uuid":"m1"'*) echo '{"type":"user","message":{"role":"user","content":"hi"},"uuid":"m1","isReplay":true}';; esac
+            read first; echo '{"type":"control_response","response":{"subtype":"success","request_id":"m1","response":{"cancelled":false}}}'
+            read second; echo '{"type":"control_response","response":{"subtype":"success","request_id":"m2","response":{"cancelled":true,"message_uuid":"m2"}}}'
+            cat
+            """;
+        await using var session = Start(Script);
+        await ReadUntilAsync(session, AgentEventKind.SessionStarted);
+
+        Assert.True(await session.GiveAsync("m1", "hi", [], TestContext.Current.CancellationToken));
+        Assert.Equal("m1", (await ReadUntilAsync(session, AgentEventKind.MessageTaken)).Id);
+        Assert.False(await session.TakeBackAsync("m1", TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        Assert.True(await session.TakeBackAsync("m2", TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GiveAsync_ClaudeThatDoesNotSayItCan_LeavesTheMessageWithCanopy()
+    {
+        await using var session = Start("echo '{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s\"}'; cat");
+        await ReadUntilAsync(session, AgentEventKind.SessionStarted);
+
+        Assert.False(await session.GiveAsync("m1", "hi", [], TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TakeBackAsync_ProcessEnds_DoesNotWaitForever()
+    {
+        await using var session = Start("read line; exit 0");
+
+        Assert.False(await session.TakeBackAsync("m1", TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Events_ProcessFails_ReportsItsLastErrorAndCompletes()
     {
         await using var session = Start("echo 'first' >&2; echo 'it broke' >&2; exit 1");
