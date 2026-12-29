@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chats="using:GroveGames.Canopy.App.Chats"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
     <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto" Margin="20,12,12,8">
@@ -18,7 +19,7 @@
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
-      <SelectableTextBlock x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
+      <chats:ChatText x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="StartActions" Spacing="8" Margin="0,8,0,0" />
       <Decorator x:Name="StartGameHost" HorizontalAlignment="Center" />
     </StackPanel>
@@ -44,7 +45,7 @@
           <TextBlock x:Name="PermissionTitle" FontWeight="Medium" TextWrapping="Wrap" />
           <Border Classes="code">
             <ScrollViewer x:Name="PermissionScroll" MaxHeight="180">
-              <SelectableTextBlock x:Name="PermissionText" Margin="12,10" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
+              <chats:ChatText x:Name="PermissionText" Margin="12,10" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
             </ScrollViewer>
           </Border>
           <WrapPanel x:Name="PermissionButtons" ItemSpacing="8" LineSpacing="8">

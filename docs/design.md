@@ -434,6 +434,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 - From 640 × 480 points on, a tablet or an open foldable shows game and chat together, like a computer.
 - Without a computer the first page is the forest of the logo with one sentence and two buttons. How to connect is not there but on the page behind **Connect to your computer**, as three steps, because only who wants to connect needs them. The first step is where to get Canopy for the computer. A scanned code skips the steps.
 - The front leaves of that forest are darker than in the logo, so that the clock of the phone stays readable on them.
+- A finger on the text of the chat scrolls and never selects (`ChatText`). Holding it selects the whole paragraph or code block and offers Copy. A mouse selects as usual.
 - **Try an example** is a small game on the phone itself (`App/Examples`), with a chat whose answers are prepared. It says so in its first message, and nothing leaves the device. It uses the same pages as a real tab, because it is one more `IWorkspaces`. It is for people who look before they install something, and for the reviewers of the stores, who have no computer with Canopy.
 - The camera of the phone opens the QR code of the computer. That fills in the connect page, and the user still taps Connect.
 - When the app leaves the screen it stops asking for frames. After more than 10 seconds away it connects again, because the system may have cut the connection without telling.

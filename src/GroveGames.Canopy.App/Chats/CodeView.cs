@@ -59,9 +59,9 @@ internal sealed class CodeView : Border
         ShowLast(_text);
     }
 
-    private static SelectableTextBlock CreatePart()
+    private static ChatText CreatePart()
     {
-        var text = new SelectableTextBlock { FontFamily = CodeFont };
+        var text = new ChatText { FontFamily = CodeFont };
         text.Classes.Add("code");
         return text;
     }
@@ -87,6 +87,6 @@ internal sealed class CodeView : Border
 
     private void ShowLast(string text)
     {
-        ((SelectableTextBlock)_parts.Children[^1]).Text = text;
+        ((ChatText)_parts.Children[^1]).Text = text;
     }
 }
