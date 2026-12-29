@@ -568,7 +568,7 @@ N3b, two Canopy windows in one process over the encrypted connection, with the s
     | Godot 4.8, Compatibility | 59                | 86%               |        |                             |
     | HTML game, Edge 159      | 60                | 65 to 71%         | 14%    | 121 to 129% for the browser |
 
-    An HTML picture is 11 ms old when Canopy has it. One of Godot is about 40 ms old, and 15 ms with Compatibility. Reading the pictures of the browser on a thread of its own instead of with `async` cut Canopy's part from 41% to 14%.
+    An HTML picture is 11 to 31 ms old when Canopy has it, different in every run. One of Godot is about 40 ms old, and 15 ms with Compatibility. Reading the pictures of the browser on a thread of its own instead of with `async` cut Canopy's part from 41% to 14%.
 
 - .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
 
