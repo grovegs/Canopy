@@ -142,13 +142,16 @@ Mobile shows the same game and chat in a layout of its own. It has no computer o
 └────────┬────────────────────┬────────────────────────┬────────┘
          │ local socket       │ WebSocket              │ JSON lines
          │ + GPU texture      │ (chat, input,          ▼
-         ▼                    ▼  JPEG / H.264)      claude, codex,
+         ▼                    ▼  H.264)             claude, codex,
    Unity Editor (hidden)   Canopy.iOS / .Android    any CLI
    + Canopy.Unity
 ```
 
 - The **Host** is a library inside the desktop app, not a separate executable.
-- The desktop shows the game through a **shared texture**. Pixels never pass through the CPU or a video codec.
+- How a picture gets to Canopy depends on the engine, the system and the graphics card, and is chosen while Canopy runs:
+    1. An engine that can share its picture on the graphics card does. The pixels never pass through the processor. That is Unity on macOS.
+    2. Every other engine sends the **shared picture format**, `Nv12Picture`: a small header, the light of every pixel, then one color for four pixels (NV12, BT.601). It is what a video encoder takes, needs three eighths of the bytes of a plain picture, and costs little to make on a graphics card. That is Godot and HTML games, and the way in for a new engine.
+- There is no JPEG on any of these ways. Making and reading one costs more than the bytes it saves on the same computer, and between devices H.264 is smaller.
 - Mobile receives **encoded video** from the Host, because a GPU texture can't leave the machine.
 - The agent is a **process that speaks JSON lines**. Host turns them into a few `AgentEvent`s.
 - A tab lives in Host as an `IWorkspace`: `LocalWorkspace` runs the agent and the engine, `RemoteWorkspace` mirrors one of another computer. The UI draws both the same way and does not know which one it has. A workspace belongs to the UI thread, and messages from the network are handed over to it.
@@ -262,7 +265,7 @@ The log of the Unity Editor stays in `engine.log`, which the agent is not told a
 
 ### 5.1 Running Unity out of sight
 
-Only on macOS for now: the picture reaches Canopy through an IOSurface, and hiding the Editor is done with macOS. Elsewhere the tab says so. A picture sent as JPEGs, as Godot does, would work everywhere (Q14).
+Only on macOS for now: the picture reaches Canopy through an IOSurface, and hiding the Editor is done with macOS. Elsewhere the tab says so. A picture in the shared format, as Godot sends it, would work everywhere (Q14).
 
 Tested on Unity 6000.3.26f1 and 6000.7.0f1. The package hides the Editor when it is started with `-canopyHidden`:
 
@@ -308,8 +311,10 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 - **No warning about modifying apps.** At its start on macOS the browser links to its own app, to survive an update while it runs. The system blocks that, because Canopy started the browser, and tells the user that Canopy "was prevented from modifying apps". `--disable-features=MacAppCodeSignClone` turns it off (tried with Edge 159).
 - **The display may be off.** About 20 seconds after the display of a Mac turns off, the browser hides the page and the game stands still, also for someone who plays it from another device. The flags against throttling do not help. `Emulation.setFocusEmulationEnabled` does (tried with Edge 159). Canopy waits until the browser has done this before it opens the page. Otherwise the page crashed in about 1 of 40 starts on a slow computer with Linux, and in none of 499 since.
 - **No ports.** Canopy controls the browser over two pipes in its DevTools protocol. They are files 3 and 4 of the browser, and on Windows two handles it is told with `--remote-debugging-io-pipes`. A debugging port would let every program on the computer control the page. The page asks for its files at `http://game.canopy.localhost`, and Canopy answers these requests itself, only from the game's folder. When Canopy is gone, the pipes close and the browser ends too.
+- **One exception, for the picture.** The DevTools protocol can only send pictures as JPEG or PNG, one text message each. So a small extension of Canopy captures the tab and posts the raw pictures to an address on the same computer. That is a port, but it listens only on 127.0.0.1, only while the game is open, under a random number, and with a secret of 32 random bytes in the path. It takes pictures and gives nothing back. A program that knew the secret could show a wrong picture, and nothing else. The extension is loaded into Canopy's own browser profile only, never into the browser of the user.
 - **Size.** A chosen size is the size of the page. Each of its pixels is drawn as one or two, whichever looks sharp in the window. The browser sends frames with the scale it was started with, so Canopy limits them to the size it wants.
-- **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: JPEG frames, of which only the newest waits, and pointer, scroll and keyboard input. Remote devices get the same JPEGs. The page gets the size of the pane and the pixels of the display.
+- **Picture and input.** `IEngine.GetStream` returns an `IGameStream`: pictures in the shared format, of which only the newest waits, and pointer, scroll and keyboard input. The page gets the size of the pane and the pixels of the display. The browser captures only even sizes and its colors are BT.709, so Canopy makes the size even and converts the colors when a picture arrives. `getDisplayMedia` is not used, because macOS then asks for permission to record the screen.
+- **A page that never moves.** The browser may capture it without drawing it again, and no picture comes. Canopy then changes the color behind the page by one step, every 50 ms until the first picture is there (tried with Edge 159).
 - **Changes.** The page reloads 0.3 seconds after the last changed file. Canopy runs no build step, so a page that needs one, such as Vite, does not work yet.
 - **Dialogs.** `alert` and `confirm` stop the page where nobody sees them, so they are an `EngineResult.Question`.
 - **The agent** reads the page's console and errors in `engine.log`. It cannot see or click the page yet (Q12).
@@ -322,7 +327,7 @@ A game can be a web page, also inside a Unity project that only wraps it for the
 
 - **The game, not the editor.** The agent edits scenes and scripts as text, and the game needs no editor to run. So Canopy starts Godot with the project, and an editor the user has open is not affected. Nothing is added to the project.
 - **Without a window.** `--headless` draws nothing. Since 4.5 the editor on macOS shows a game inside its own window, with `--embedded`, and Canopy uses the same: the game draws, but has no window and no icon in the Dock. It takes Canopy for the debugger, over a Unix socket only the user can open (`--remote-debug unix://`, no port).
-- **Picture and input.** Canopy starts the game with a script of its own, `runner.gd`, that loads the main scene. It reads the picture back from the GPU without waiting, encodes JPEGs on other threads, and sends them over a second connection from a thread of its own, where only the newest one waits. The debugger connection is too slow for pictures: its thread sleeps for 7 ms at a time, which gave 35 to 52 a second. Now all 60 arrive, in a window of 1400×850 as in one of 2600×1500. Autoloads work as usual. The main loop is the script, so a project with a main loop of its own does not work.
+- **Picture and input.** Canopy starts the game with a script of its own, `runner.gd`, that loads the main scene. It turns the picture into the shared format on the GPU, with a compute shader, reads it back without waiting, and sends it over a second connection from a thread of its own, where only the newest one waits and one that did not change is left out. The Compatibility renderer has no compute shaders. There a canvas shader draws the format into a small picture, and reading it back has to wait. The debugger connection is too slow for pictures: its thread sleeps for 7 ms at a time, which gave 35 to 52 a second. Now all 60 arrive, in a window of 1400×850 as in one of 2600×1500. Autoloads work as usual. The main loop is the script, so a project with a main loop of its own does not work.
 - **Order of input.** Godot's debugger reads messages from inside a script every 2048 lines. A message can then be handled in the middle of the one before, which turns the order around. So every message has a number, and the runner applies them in order once a frame.
 - **Changes.** One second after the last changed file Canopy runs `--import`, about 2 s, and starts the game again. The old one stays on screen until then. What Godot writes itself does not count as a change.
 - **C#.** Needs the .NET edition. Canopy runs `dotnet build` first. Godot's own `--build-solutions` hides the errors, and any start of its editor silently moves an old `.csproj` to a newer .NET, so nothing is imported before the build works.
@@ -484,17 +489,16 @@ With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersi
 ### Connection
 
 - Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
-- Video: **H.264** between all devices. macOS and iOS use the media hardware of Apple, Android its own decoder (`libmediandk.so`), Windows and Linux OpenH264. A device says in its first message that it takes video. JPEG is left for an older Canopy, and for a computer that could not get OpenH264 or where the user turned it off.
+- Video: **H.264** between all devices. macOS and iOS use the media hardware of Apple, Android its own decoder (`libmediandk.so`), Windows and Linux OpenH264. A device says in its first message that it takes video. Without video there is no picture: the tab says why, and the chat works as always. That is the case with an older Canopy, and on a computer that could not get OpenH264 or where the user turned it off.
 - OpenH264 2.7.0 comes from Cisco on the first connection (about 0.6 MB, checked by hash, into `~/.canopy/video`), because only then does Cisco pay for the H.264 license. It also asks for its notice and for a way to turn it off, which are in Settings. The file is packed with bzip2, which neither .NET nor Windows can read, so Host has a small reader for it.
-- One library for both systems instead of Media Foundation and VA-API: it needs no graphics card or driver, some editions of Windows have no Media Foundation, and it can be tried on every machine, macOS included. It works on the processor. Hardware can come later behind `IVideoEncoder` and `IVideoDecoder` if a slow computer needs it.
+- One library for both systems instead of Media Foundation and VA-API: it needs no graphics card or driver, some editions of Windows have no Media Foundation, and it can be tried on every machine, macOS included. It works on the processor. The hardware of Windows (Media Foundation) and Linux (VA-API, NVENC) is to come first later, behind `IVideoEncoder` and `IVideoDecoder`, with OpenH264 for the computers without it. All of them take NV12.
 - OpenH264 keeps the first picture of a Mac back, because that stream would be allowed to change the order of its pictures. Host asks for it at once, as Canopy never changes the order.
-- A Unity game goes from its GPU texture straight into the encoder, without a JPEG in between. The texture is copied first (2 ms), so Unity gets it back at once. Godot and HTML games deliver JPEGs, which Host decodes first. Each device has its own encoder, which works on two frames at once.
-- Every picture is tagged with the colors of a JPEG (BT.601). Untagged, macOS guesses by the size of the picture and changes its mind after the first frame.
+- A Unity game goes from its GPU texture straight into the encoder. The texture is copied first (2 ms), so Unity gets it back at once. The pictures of Godot and HTML games are already in the format an encoder takes. Each device has its own encoder, which works on two frames at once.
+- Every picture is tagged with its colors (BT.601). Untagged, macOS guesses by the size of the picture and changes its mind after the first frame.
 - A picture becomes H.264 right before it leaves. A frame that does not fit is left out before it is encoded, so the ones after it never miss it. A frame that needs no others comes only at the start, after a new size, and when the device asks for one because it lost its decoder.
 - Host measures how long frames take to arrive. When they take longer than the shortest time, the connection is full, and the bit rate goes down (1 to 20 Mbit/s). As many frames may be on their way as the distance needs, so a long connection keeps 60 a second.
 - A slow client gets fewer frames. It never slows the desktop or the engine.
 - Nothing waits in a queue for a slow device. Host remembers what the device knows, and sends the newest state when the connection is free. A reply that is being written sends only what was added.
-- At most three JPEGs are on their way to a device. The next one is sent when it has confirmed one.
 - After a lost connection the device gets everything again, and the tab it had open stays open.
 - Input is checked before it reaches an engine: known kinds, finite numbers and a limited size.
 - A Unity game is encoded by the Mac's media hardware, and only while a device watches it.
@@ -538,7 +542,7 @@ An HTML game (420×800 points at 2x) on a Mac with a locked screen:
 | Way to show it                                    | Result                                                                                                           |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Web view in the window (WKWebView)                | Stands still, 0 FPS. 60 FPS only with a private WebKit setting, and 35 to 38 pictures a second for other devices |
-| Edge without a window, over its DevTools protocol | 60 FPS, and all 60 frames a second arrive as JPEGs of 90 KB. It draws with the GPU                               |
+| Edge without a window, over its DevTools protocol | 60 FPS, and all 60 frames a second arrived as JPEGs of 90 KB, which Canopy no longer uses. It draws with the GPU |
 
 In Canopy's window, with a pane of 764×718 points: 60 FPS shown, the first picture after 0.6 seconds, 6 KB allocated for each frame and 35% of one processor core for Canopy itself, most of it for decoding.
 
@@ -554,6 +558,17 @@ N3b, two Canopy windows in one process over the encrypted connection, with the s
 - H.264 for the sample HTML game at 780×1400 pixels (2026-12-28): 1.2 to 2 Mbit/s instead of 23, 7.5 ms to turn a JPEG into H.264 and 2.2 ms to decode it. Through a real Cloudflare tunnel over a home connection with 17 Mbit/s up it was 60 frames a second, and 14 as JPEGs.
 - H.264 for a real Unity game (1178×2556 pixels, M2 Pro, 2026-12-28): 60 frames a second, 8 to 12 Mbit/s. As JPEGs it would need about 200. Through a real Cloudflare tunnel over 17 Mbit/s up it was 59 frames a second, and 5 as JPEGs. With a JPEG in between and one frame at a time it was only 43, even without a network.
 - OpenH264 at the same size (M2 Pro, 4 threads, 2026-12-29): 149 frames a second from JPEG to H.264, 9 ms each, and 4.3 ms to decode one and turn it into a picture. A computer needs about two fifths of that speed for 60. The decoder of Android 15 in the emulator took 7 ms.
+- The shared format instead of JPEGs (1178×2556 pixels, M2 Pro, 2026-12-30), in percent of one processor core. A picture has 4.5 MB:
+
+    | Game                     | Pictures a second | Engine or browser | Canopy | Before, with JPEGs          |
+    | ------------------------ | ----------------- | ----------------- | ------ | --------------------------- |
+    | Godot 4.8, Forward+      | 60                | 56%               | 18%    | 37.5 a second, 122%         |
+    | Godot 4.8, Mobile        | 55                | 54%               |        |                             |
+    | Godot 4.8, Compatibility | 59                | 86%               |        |                             |
+    | HTML game, Edge 159      | 60                | 65 to 71%         | 14%    | 121 to 129% for the browser |
+
+    An HTML picture is 11 ms old when Canopy has it. One of Godot is about 40 ms old, and 15 ms with Compatibility. Reading the pictures of the browser on a thread of its own instead of with `async` cut Canopy's part from 41% to 14%.
+
 - .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
 
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
@@ -626,7 +641,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Q10 | Should a new worktree start with a copy of `Library`? The import of a large project could take long, but copying while Unity runs may give a broken cache.                                                                                                                                              |
 | Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
 | Q13 | How does Godot run without a window on Windows and Linux? `--position` off the screen on Windows and a virtual display on Linux are candidates.                                                                                                                                                         |
-| Q14 | Unity on Windows and Linux: can the package send JPEGs from `AsyncGPUReadback` at 60 FPS, and does `-batchmode` or another way keep the Editor out of sight there while it still draws?                                                                                                                 |
+| Q14 | Unity on Windows and Linux: can the package send the shared format from `AsyncGPUReadback` at 60 FPS, and does `-batchmode` or another way keep the Editor out of sight there while it still draws?                                                                                                     |
 
 ---
 

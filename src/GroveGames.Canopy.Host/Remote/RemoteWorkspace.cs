@@ -14,6 +14,7 @@ internal sealed class RemoteWorkspace : IWorkspace
     private readonly RemoteGameStream _game;
     private WorkspaceState _state;
     private bool _isStarted;
+    private bool _isOld;
 
     public WorkspaceInfo Info => _info;
     public WorkspaceState State => _state;
@@ -137,6 +138,8 @@ internal sealed class RemoteWorkspace : IWorkspace
 
     internal void Resume()
     {
+        _isOld = false;
+
         if (_isStarted)
         {
             Send(RemoteCommandKind.Start);
@@ -147,9 +150,23 @@ internal sealed class RemoteWorkspace : IWorkspace
 
     internal void Show(WorkspaceState state)
     {
+        if (_isOld && state.IsGameRunning && !state.IsAsking)
+        {
+            state = state.HideGame(new WorkspaceNotice("Update Canopy on the other computer to see the game.", string.Empty, []));
+        }
+
         _state = state;
         _game.SetRunning(state.IsGameRunning);
         StateChanged?.Invoke();
+    }
+
+    internal void ShowOld()
+    {
+        if (!_isOld)
+        {
+            _isOld = true;
+            Show(_state);
+        }
     }
 
     internal void Show(RemoteChat chat)

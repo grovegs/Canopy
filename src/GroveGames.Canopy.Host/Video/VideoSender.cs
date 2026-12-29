@@ -30,11 +30,11 @@ internal sealed class VideoSender : IDisposable
         return _encoder.TryTake(ref buffer, out length);
     }
 
-    public bool TrySubmit(ReadOnlySpan<byte> jpeg)
+    public bool TrySubmit(ReadOnlySpan<byte> frame)
     {
         lock (_lock)
         {
-            return !_disposed && _encoder.TrySubmit(jpeg, Prepare());
+            return !_disposed && _encoder.TrySubmit(frame, Prepare());
         }
     }
 

@@ -10,7 +10,7 @@ internal interface IVideoEncoder : IDisposable
 
     void RequestKeyFrame();
 
-    bool TrySubmit(ReadOnlySpan<byte> jpeg, long time);
+    bool TrySubmit(ReadOnlySpan<byte> frame, long time);
     bool TrySubmit(nint picture, long time);
 
     bool TryTake(ref byte[] buffer, out int length);

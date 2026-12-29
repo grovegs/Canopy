@@ -1,13 +1,14 @@
 ﻿using System.Buffers.Binary;
 using System.Net.Sockets;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Processes;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 
 internal sealed class GodotPictures : IDisposable
 {
     private const int HeaderSize = 4;
-    private const int InitialSize = 1024 * 1024;
     private const int MaxPicture = 64 * 1024 * 1024;
 
     private readonly Socket _socket;
@@ -41,31 +42,35 @@ internal sealed class GodotPictures : IDisposable
 
     private void Read()
     {
-        var buffer = new byte[InitialSize];
+        byte[] picture = [];
+        Span<byte> header = stackalloc byte[HeaderSize];
 
         try
         {
-            while (_socket.TryReceiveAll(buffer.AsSpan(0, HeaderSize)))
+            while (_socket.TryReceiveAll(header))
             {
-                var length = BinaryPrimitives.ReadInt32LittleEndian(buffer);
+                var length = BinaryPrimitives.ReadInt32LittleEndian(header);
 
                 if (length is <= 0 or > MaxPicture)
                 {
                     break;
                 }
 
-                if (length > buffer.Length)
+                if (picture.Length < length)
                 {
-                    buffer = new byte[Math.Max(length, buffer.Length * 2)];
+                    picture = new byte[length];
                 }
 
-                if (!_socket.TryReceiveAll(buffer.AsSpan(0, length)))
+                if (!_socket.TryReceiveAll(picture.AsSpan(0, length)))
                 {
                     break;
                 }
 
-                _frames.Write(buffer.AsSpan(0, length));
-                _received();
+                if (Nv12Picture.TryRead(picture.AsSpan(0, length), out _, out _, out _))
+                {
+                    _frames.Trade(ref picture, length);
+                    _received();
+                }
             }
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException)

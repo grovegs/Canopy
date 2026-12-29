@@ -6,10 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="$(SkiaVersion)" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="DotnetBenchmark" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Host.Tests" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Server" />
@@ -18,6 +14,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Engines/Godot/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Godot.instructions.md" />
     <EmbeddedResource Include="Engines/Godot/runner.gd" LogicalName="GroveGames.Canopy.Host.Engines.Godot.runner.gd" />
+    <EmbeddedResource Include="Engines/Html/Capture/manifest.json" LogicalName="GroveGames.Canopy.Host.Engines.Html.Capture.manifest.json" />
+    <EmbeddedResource Include="Engines/Html/Capture/capture.html" LogicalName="GroveGames.Canopy.Host.Engines.Html.Capture.capture.html" />
+    <EmbeddedResource Include="Engines/Html/Capture/capture.js" LogicalName="GroveGames.Canopy.Host.Engines.Html.Capture.capture.js" />
     <EmbeddedResource Include="Engines/Html/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Html.instructions.md" />
     <EmbeddedResource Include="Engines/Unity/hide.js" LogicalName="GroveGames.Canopy.Host.Engines.Unity.hide.js" />
     <EmbeddedResource Include="Engines/Unity/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Unity.instructions.md" />

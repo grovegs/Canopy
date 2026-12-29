@@ -24,7 +24,6 @@ using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Video;
-using SkiaSharp;
 
 namespace GroveGames.Canopy.Desktop.Tests.Computers;
 
@@ -562,9 +561,8 @@ public sealed class RemoteTabsTests
     {
         return RunAsync(async (mac, notebook, _, engine) =>
         {
-            using var bitmap = new SKBitmap(100, 100);
-            bitmap.Erase(SKColors.Red);
-            var frame = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
+            var frame = new byte[Nv12Picture.GetLength(100, 100)];
+            Nv12Picture.WriteHeader(frame, 100, 100, 100);
             await SelectTabAsync(notebook);
             var view = notebook.GetLogicalDescendants().OfType<StreamGameView>().Single(view => view.IsShown());
             await WaitForAsync(() => view.IsRunning && FindTab(notebook)!.GetLogicalDescendants().OfType<Image>().Any(), () => $"running {view.IsRunning}");

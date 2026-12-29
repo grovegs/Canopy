@@ -1,27 +1,27 @@
-﻿using System.Text;
-using BenchmarkDotNet.Attributes;
+﻿using BenchmarkDotNet.Attributes;
 using GroveGames.Canopy.Host.Engines.Html;
-using GroveGames.Canopy.Host.Projects;
 
 namespace DotnetBenchmark;
 
 [MemoryDiagnoser]
 public class BrowserFrameBenchmarks
 {
-    private readonly byte[] _message;
-    private readonly HtmlPage _page;
+    private const int Width = 1178;
+    private const int Height = 2556;
+
+    private readonly byte[] _source;
+    private byte[] _picture;
 
     public BrowserFrameBenchmarks()
     {
-        var frame = new byte[300_000];
-        new Random(1).NextBytes(frame);
-        _message = Encoding.UTF8.GetBytes($$"""{"method":"Page.screencastFrame","params":{"data":"{{Convert.ToBase64String(frame)}}","metadata":{"offsetTop":0,"timestamp":1.5},"sessionId":7},"sessionId":"A"}""");
-        _page = new HtmlPage("/game/index.html", new Project("/game", Path.GetTempPath()), TimeProvider.System);
+        _source = new byte[HtmlPicture.GetLength(Width, Height)];
+        new Random(1).NextBytes(_source);
+        _picture = [];
     }
 
     [Benchmark]
-    public void Receive()
+    public int Convert()
     {
-        _page.OnMessage(BrowserMessage.Parse(_message));
+        return HtmlPicture.Convert(_source, Width, Height, isPlanar: true, isBt709: true, ref _picture);
     }
 }

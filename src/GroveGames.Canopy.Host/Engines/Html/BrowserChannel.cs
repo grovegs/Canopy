@@ -63,15 +63,20 @@ internal sealed class BrowserChannel : IDisposable
 
     public void Send<T>(string method, T state, Action<Utf8JsonWriter, T> writeParameters)
     {
-        Enqueue(Interlocked.Increment(ref _lastId), method, state, writeParameters);
+        Enqueue(Interlocked.Increment(ref _lastId), _session, method, state, writeParameters);
     }
 
-    public async Task<JsonElement> AskAsync<T>(string method, T state, Action<Utf8JsonWriter, T> writeParameters, CancellationToken cancellationToken)
+    public Task<JsonElement> AskAsync<T>(string method, T state, Action<Utf8JsonWriter, T> writeParameters, CancellationToken cancellationToken)
+    {
+        return AskAsync(_session, method, state, writeParameters, cancellationToken);
+    }
+
+    public async Task<JsonElement> AskAsync<T>(string session, string method, T state, Action<Utf8JsonWriter, T> writeParameters, CancellationToken cancellationToken)
     {
         var id = Interlocked.Increment(ref _lastId);
         var answer = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _answers[id] = answer;
-        Enqueue(id, method, state, writeParameters);
+        Enqueue(id, session, method, state, writeParameters);
 
         if (await Task.WhenAny(answer.Task, Closed).WaitAsync(cancellationToken).ConfigureAwait(false) == Closed)
         {
@@ -92,7 +97,7 @@ internal sealed class BrowserChannel : IDisposable
         _output.Dispose();
     }
 
-    private void Enqueue<T>(long id, string method, T state, Action<Utf8JsonWriter, T> writeParameters)
+    private void Enqueue<T>(long id, string session, string method, T state, Action<Utf8JsonWriter, T> writeParameters)
     {
         ArraySegment<byte> message;
 
@@ -104,9 +109,9 @@ internal sealed class BrowserChannel : IDisposable
             _writer.WriteNumber("id"u8, id);
             _writer.WriteString("method"u8, method);
 
-            if (_session.Length > 0)
+            if (session.Length > 0)
             {
-                _writer.WriteString("sessionId"u8, _session);
+                _writer.WriteString("sessionId"u8, session);
             }
 
             _writer.WriteStartObject("params"u8);

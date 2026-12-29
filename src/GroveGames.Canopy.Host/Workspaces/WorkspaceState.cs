@@ -76,4 +76,11 @@ public sealed class WorkspaceState
         _waiting = waiting ?? WaitingMessage.Join(queue);
         _options = options.IsDefault ? [] : options;
     }
+
+    public WorkspaceState HideGame(WorkspaceNotice notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+
+        return new WorkspaceState(_title, _branch, _isStarted, _isWorking, _isAsking, false, _hasSaved, _canChooseAgent, _activity, _agentName, _agentIcon, _size, _agent, notice, _permission, _waiting, _options, _queue);
+    }
 }

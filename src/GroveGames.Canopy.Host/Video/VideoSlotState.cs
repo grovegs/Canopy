@@ -3,8 +3,7 @@
 internal enum VideoSlotState
 {
     Free,
-    Reading,
-    Read,
+    Waiting,
     Encoded,
     Failed,
 }

@@ -77,33 +77,33 @@ public sealed unsafe class VideoColorsTests
     [InlineData(2)]
     [InlineData(16)]
     [InlineData(54)]
-    public void FromBgra_AndBack_KeepsTheColor(int width)
+    public void FromBt709_EveryColor_LooksTheSame(int width)
     {
-        for (var color = 0; color < 512; color++)
+        for (var number = 0; number < 512; number++)
         {
-            byte[] pixel = [(byte)((color & 7) * 36), (byte)((color >> 3 & 7) * 36), (byte)((color >> 6) * 36), 255];
-            var source = new byte[width * 4 * 4];
-            var light = new byte[width * 4];
-            var u = new byte[width];
-            var v = new byte[width];
-            var colors = new byte[width * 2];
-            var target = new byte[source.Length];
+            double[] pixel = [(number & 7) * 36 / 255.0, (number >> 3 & 7) * 36 / 255.0, (number >> 6) * 36 / 255.0];
+            var bright = 0.0722 * pixel[0] + 0.7152 * pixel[1] + 0.2126 * pixel[2];
+            var light = new byte[width * 2];
+            var color = new byte[width];
+            Array.Fill(light, (byte)Math.Round(16 + 219 * bright));
 
-            for (var i = 0; i < source.Length; i++)
+            for (var i = 0; i < width; i++)
             {
-                source[i] = pixel[i % 4];
+                color[i] = (byte)Math.Round(128 + 224 * (i % 2 == 0 ? (pixel[0] - bright) / 1.8556 : (pixel[2] - bright) / 1.5748));
             }
 
-            fixed (byte* first = source, y = light, second = u, third = v, both = colors, last = target)
+            fixed (byte* first = light, second = color)
             {
-                VideoColors.FromBgra(first, width * 4, y, second, third, width, 4);
-                VideoColors.Interleave(second, third, both, width);
-                VideoColors.ToBgra(y, width, both, width, last, width * 4, width, 4);
+                VideoColors.LightFromBt709(first, second, first, width);
+                VideoColors.LightFromBt709(first + width, second, first + width, width);
+                VideoColors.ColorFromBt709(second, width / 2);
             }
 
-            for (var i = 0; i < source.Length; i++)
+            var picture = ToBgra(light, color, width, 2);
+
+            for (var i = 0; i < picture.Length; i++)
             {
-                Assert.InRange(target[i], source[i] - 5, source[i] + 5);
+                Assert.InRange(picture[i], (i % 4 == 3 ? 255 : pixel[i % 4] * 255) - 6, (i % 4 == 3 ? 255 : pixel[i % 4] * 255) + 6);
             }
         }
     }
@@ -111,7 +111,7 @@ public sealed unsafe class VideoColorsTests
     [Theory]
     [InlineData(3)]
     [InlineData(37)]
-    public void Interleave_TwoPlanes_TakeTurns(int count)
+    public void InterleaveAndSplit_TwoPlanes_TakeTurnsAndPart(int count)
     {
         var u = new byte[count];
         var v = new byte[count];
@@ -125,11 +125,15 @@ public sealed unsafe class VideoColorsTests
         fixed (byte* first = u, second = v, third = target)
         {
             VideoColors.Interleave(first, second, third, count);
+            new Span<byte>(first, count).Clear();
+            new Span<byte>(second, count).Clear();
+            VideoColors.Split(third, first, second, count);
         }
 
         for (var i = 0; i < count; i++)
         {
             Assert.Equal((i, 100 + i), (target[i * 2], target[i * 2 + 1]));
+            Assert.Equal((i, 100 + i), (u[i], v[i]));
         }
     }
 }

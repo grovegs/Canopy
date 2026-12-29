@@ -6,41 +6,43 @@ namespace GroveGames.Canopy.Host.Remote;
 
 internal sealed class SharedTab : IDisposable
 {
-    private const int MaxFramesOnTheWay = 3;
-
     private readonly LocalWorkspace _workspace;
     private readonly GameViewer? _game;
-    private readonly VideoSender? _video;
+    private readonly bool _takesVideo;
     private readonly Action _changed;
     private readonly Action _frameReady;
-    private bool _isStateNew;
+    private readonly Lock _videoLock;
+    private volatile VideoSender? _video;
+    private volatile bool _isStateNew;
     private int _firstNew;
     private int _sentMessages;
     private int _sentLength;
-    private int _framesOnTheWay;
-    private byte[] _jpeg;
+    private byte[] _picture;
+    private bool _disposed;
 
     public LocalWorkspace Workspace => _workspace;
     public GameViewer? Game => _game;
 
-    public SharedTab(LocalWorkspace workspace, VideoSender? video, Action changed, Action frameReady)
+    public SharedTab(LocalWorkspace workspace, bool takesVideo, Action changed, Action frameReady)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(changed);
         ArgumentNullException.ThrowIfNull(frameReady);
 
         _workspace = workspace;
-        _video = video;
+        _takesVideo = takesVideo;
         _changed = changed;
         _frameReady = frameReady;
+        _videoLock = new Lock();
         _isStateNew = true;
-        _jpeg = [];
+        _picture = [];
         workspace.StateChanged += OnStateChanged;
         workspace.MessagesChanged += OnMessagesChanged;
-        _game = workspace.OpenGame(video is not null);
+        _game = workspace.OpenGame();
 
         if (_game is not null)
         {
+            StartVideo();
             _game.FrameReady += frameReady;
         }
     }
@@ -54,7 +56,7 @@ internal sealed class SharedTab : IDisposable
         if (_isStateNew)
         {
             _isStateNew = false;
-            messages.Add(RemoteMessage.Create(RemoteMessageKind.State, new RemoteState(id, _workspace.State), RemoteJsonContext.Default.RemoteState));
+            messages.Add(RemoteMessage.Create(RemoteMessageKind.State, new RemoteState(id, GetState()), RemoteJsonContext.Default.RemoteState));
         }
 
         var all = _workspace.Messages;
@@ -79,28 +81,37 @@ internal sealed class SharedTab : IDisposable
         _firstNew = all.Count;
     }
 
-    public bool TryTakeFrame(ref byte[] buffer, out RemoteMessageKind kind, out int length)
+    public bool TryTakeVideo(ref byte[] buffer, out int length)
     {
-        kind = RemoteMessageKind.Frame;
         length = 0;
 
-        if (_game is null)
+        if (_game is null || (_video ?? StartVideo()) is not { } video)
         {
             return false;
         }
 
-        if (_video is not null)
+        if (video.TryTake(ref buffer, out length))
         {
-            return TryTakeVideo(_game, _video, ref buffer, out kind, out length);
+            video.OnSent();
+            return true;
         }
 
-        if (Volatile.Read(ref _framesOnTheWay) >= MaxFramesOnTheWay || !_game.TryTakeFrame(ref buffer, out length))
+        if (!video.CanSubmit)
         {
             return false;
         }
 
-        Interlocked.Increment(ref _framesOnTheWay);
-        return true;
+        if (_game.TryTakePicture(out var picture))
+        {
+            video.TrySubmit(picture);
+            AppleMedia.CFRelease(picture);
+        }
+        else if (_game.TryTakeFrame(ref _picture, out var size))
+        {
+            video.TrySubmit(_picture.AsSpan(0, size));
+        }
+
+        return false;
     }
 
     public void RestartVideo()
@@ -111,12 +122,6 @@ internal sealed class SharedTab : IDisposable
     public void OnFrameReceived()
     {
         _video?.OnReceived();
-
-        if (Interlocked.Decrement(ref _framesOnTheWay) < 0)
-        {
-            Interlocked.Increment(ref _framesOnTheWay);
-        }
-
         _frameReady();
     }
 
@@ -131,41 +136,44 @@ internal sealed class SharedTab : IDisposable
             _game.Dispose();
         }
 
-        _video?.Dispose();
+        lock (_videoLock)
+        {
+            _disposed = true;
+            _video?.Dispose();
+        }
     }
 
-    private bool TryTakeVideo(GameViewer game, VideoSender video, ref byte[] buffer, out RemoteMessageKind kind, out int length)
+    private VideoSender? StartVideo()
     {
-        kind = RemoteMessageKind.Video;
-
-        if (video.TryTake(ref buffer, out length))
+        if (!_takesVideo || !VideoCodec.CanEncode)
         {
-            video.OnSent();
-            return true;
+            return null;
         }
 
-        if (!video.CanSubmit)
+        lock (_videoLock)
         {
-            return false;
+            if (_video is null && !_disposed)
+            {
+                _video = new VideoSender(TimeProvider.System, _frameReady);
+                OnStateChanged();
+            }
+
+            return _video;
+        }
+    }
+
+    private WorkspaceState GetState()
+    {
+        var state = _workspace.State;
+
+        if (_video is not null || state.IsAsking || !state.IsGameRunning)
+        {
+            return state;
         }
 
-        if (game.TryTakePicture(out var picture))
-        {
-            video.TrySubmit(picture);
-            AppleMedia.CFRelease(picture);
-            return false;
-        }
-
-        if (!game.TryTakeFrame(ref _jpeg, out var size) || video.TrySubmit(_jpeg.AsSpan(0, size)))
-        {
-            return false;
-        }
-
-        kind = RemoteMessageKind.Frame;
-        (_jpeg, buffer) = (buffer, _jpeg);
-        length = size;
-        video.OnSent();
-        return true;
+        return state.HideGame(_takesVideo
+            ? new WorkspaceNotice("The other computer cannot send the game yet. It is still downloading its video codec, or “Games on other devices” is off in its Settings.", string.Empty, [])
+            : new WorkspaceNotice("This device cannot show the game. Update Canopy on it. On Windows and Linux, “Games on other devices” also has to be on in Settings.", string.Empty, []));
     }
 
     private void OnStateChanged()

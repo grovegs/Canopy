@@ -1,9 +1,9 @@
-﻿using System.Buffers.Binary;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Engines.Godot;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Godot;
 
@@ -125,16 +125,9 @@ public sealed class GodotEngineTests : IAsyncLifetime
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
     }
 
-    private static GameSize ReadSize(ReadOnlySpan<byte> jpeg)
+    private static GameSize ReadSize(ReadOnlySpan<byte> frame)
     {
-        var position = 2;
-
-        while (jpeg[position + 1] is not (0xC0 or 0xC2))
-        {
-            position += 2 + BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 2)..]);
-        }
-
-        return new GameSize(BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 5)..]));
+        return Nv12Picture.TryRead(frame, out var width, out var height, out _) ? new GameSize(width, height) : default;
     }
 
     private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
@@ -170,6 +163,26 @@ public sealed class GodotEngineTests : IAsyncLifetime
         Assert.Equal(EngineStatus.Closed, (await waiting).Status);
         Assert.False(_stream.IsRunning);
         Assert.True(File.Exists(Path.Combine(_directory, ".closed")));
+    }
+
+    [Theory]
+    [InlineData("forward_plus")]
+    [InlineData("mobile")]
+    [InlineData("gl_compatibility")]
+    public async Task Frame_OfEveryRenderer_HasTheColorsOfTheGame(string renderer)
+    {
+        Write("project.godot", Settings + $"\n[rendering]\nrenderer/rendering_method=\"{renderer}\"\n");
+        Write("main.gd", Script.Replace("Color(randf(), randf(), randf())", "Color8(232, 160, 96 + Engine.get_frames_drawn() % 2)"));
+        await OpenAsync();
+        await WaitForFrameAsync(new GameSize(600, 400));
+
+        Assert.True(Nv12Picture.TryRead(_frame, out _, out _, out var stride));
+        var light = _frame[Nv12Picture.HeaderSize + 200 * stride + 300];
+        var color = _frame.AsSpan(Nv12Picture.HeaderSize + (400 + 100) * stride + 300, 2);
+
+        Assert.InRange(light, 164, 168);
+        Assert.InRange(color[0], 86, 90);
+        Assert.InRange(color[1], 163, 167);
     }
 
     [Fact]

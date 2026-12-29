@@ -225,10 +225,10 @@ public sealed class RemoteWorkspaces : IWorkspaces
             switch ((RemoteMessageKind)message.Span[0])
             {
                 case RemoteMessageKind.Frame when message.Length > RemoteMessage.FrameHeaderSize:
-                    ReceiveFrame(message.Span, false);
+                    ReceiveOldFrame(message.Span);
                     break;
                 case RemoteMessageKind.Video when message.Length > RemoteMessage.FrameHeaderSize:
-                    ReceiveFrame(message.Span, true);
+                    ReceiveVideo(message.Span);
                     break;
                 case RemoteMessageKind.Tabs:
                     var tabs = RemoteMessage.Read(message.Span, RemoteJsonContext.Default.RemoteTabs);
@@ -253,23 +253,22 @@ public sealed class RemoteWorkspaces : IWorkspaces
         }
     }
 
-    private void ReceiveFrame(ReadOnlySpan<byte> message, bool isVideo)
+    private void ReceiveVideo(ReadOnlySpan<byte> message)
     {
         var tab = RemoteMessage.ReadFrameTab(message);
         Send(RemoteInput.Simple(RemoteInputKind.Received, tab));
 
         if (_byId.TryGetValue(tab, out var workspace))
         {
-            var frame = message[RemoteMessage.FrameHeaderSize..];
+            workspace.Game.ReceiveVideo(message[RemoteMessage.FrameHeaderSize..]);
+        }
+    }
 
-            if (isVideo)
-            {
-                workspace.Game.ReceiveVideo(frame);
-            }
-            else
-            {
-                workspace.Game.Receive(frame);
-            }
+    private void ReceiveOldFrame(ReadOnlySpan<byte> message)
+    {
+        if (_byId.TryGetValue(RemoteMessage.ReadFrameTab(message), out var workspace))
+        {
+            _context.Post(static workspace => ((RemoteWorkspace)workspace!).ShowOld(), workspace);
         }
     }
 

@@ -8,7 +8,6 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Video;
-using SkiaSharp;
 
 namespace GroveGames.Canopy.App.Games;
 
@@ -53,7 +52,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 
         if (_shown is { } shown)
         {
-            context.DrawImage(shown, GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height));
+            context.DrawImage(shown, GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height, GetScaling()));
         }
     }
 
@@ -70,7 +69,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        _stream.SetView((int)finalSize.Width, (int)finalSize.Height, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
+        _stream.SetView((int)finalSize.Width, (int)finalSize.Height, GetScaling());
         return finalSize;
     }
 
@@ -132,6 +131,11 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
         _stream.ResetInput();
     }
 
+    private double GetScaling()
+    {
+        return TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+    }
+
     private void SendPointer(GamePointerPhase phase, PointerEventArgs e, MouseButton button)
     {
         if (!IsRunning || Bounds.Width <= 0 || Bounds.Height <= 0)
@@ -139,7 +143,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             return;
         }
 
-        var picture = _shown is { } shown ? GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height) : new Rect(Bounds.Size);
+        var picture = _shown is { } shown ? GamePicture.Fit(Bounds.Size, shown.PixelSize.Width, shown.PixelSize.Height, GetScaling()) : new Rect(Bounds.Size);
         var point = e.GetPosition(this);
         var gameButton = button switch
         {
@@ -168,7 +172,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
         }
     }
 
-    private unsafe bool Read(int length)
+    private bool Read(int length)
     {
         if (RawPicture.TryRead(_frame.AsSpan(0, length), out var width, out var height))
         {
@@ -176,21 +180,13 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
             return true;
         }
 
-        fixed (byte* pointer = _frame)
+        if (!Nv12Picture.TryRead(_frame.AsSpan(0, length), out width, out height, out _))
         {
-            using var data = SKData.Create((nint)pointer, length);
-            using var codec = SKCodec.Create(data);
-
-            if (codec is null)
-            {
-                return false;
-            }
-
-            var size = new PixelSize(codec.Info.Width, codec.Info.Height);
-            using var target = Lock(size);
-            var info = new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
-            return codec.GetPixels(info, target.Address, target.RowBytes, SKCodecOptions.Default) == SKCodecResult.Success;
+            return false;
         }
+
+        using var target = Lock(new PixelSize(width, height));
+        return Nv12Picture.TryShow(_frame.AsSpan(0, length), target.Address, target.RowBytes);
     }
 
     private unsafe void Copy(ReadOnlySpan<byte> pixels, PixelSize size)

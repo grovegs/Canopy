@@ -135,12 +135,6 @@ internal sealed class RemoteGameStream : IGameStream
         }
     }
 
-    internal void Receive(ReadOnlySpan<byte> frame)
-    {
-        _frames.Write(frame);
-        FrameReady?.Invoke();
-    }
-
     private bool TryDecode(ReadOnlySpan<byte> frame)
     {
         lock (_decoderLock)

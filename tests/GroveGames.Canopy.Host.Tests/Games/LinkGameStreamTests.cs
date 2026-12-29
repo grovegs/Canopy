@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Games;
 
@@ -109,7 +110,7 @@ public sealed unsafe partial class LinkGameStreamTests
 
     [Fact]
     [SupportedOSPlatform("macos")]
-    public void Frames_OfTheGame_BecomeJpegsAndGoBackWhileWatched()
+    public void Frames_OfTheGame_BecomePicturesAndGoBackWhileWatched()
     {
         if (!OperatingSystem.IsMacOS())
         {
@@ -121,8 +122,13 @@ public sealed unsafe partial class LinkGameStreamTests
         var port = new TestSurfacePort();
         var link = new GameLink(path, port);
         var stream = new LinkGameStream(link);
+        var size = default(GameSize);
         using var frameReady = new AutoResetEvent(false);
-        stream.FrameReady += () => frameReady.Set();
+        stream.PictureReady += picture =>
+        {
+            size = new GameSize((int)AppleMedia.CVPixelBufferGetWidth(picture), (int)AppleMedia.CVPixelBufferGetHeight(picture));
+            frameReady.Set();
+        };
         stream.SetPaused(false);
         link.Start();
         var game = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 5000 };
@@ -131,14 +137,12 @@ public sealed unsafe partial class LinkGameStreamTests
         ImmutableArray<nint> surfaces = [CreateSurface(320, 200), CreateSurface(320, 200), CreateSurface(320, 200)];
         port.Incoming.Enqueue(surfaces);
         Send(game, new GameMessage(GameMessageKind.Surfaces, 320, 200, 0, 0, 0));
-        byte[] frame = [];
 
         for (var i = 0; i < 6; i++)
         {
             Send(game, new GameMessage(GameMessageKind.Frame, (uint)(i % 3), 0, 0, 0, 0));
             Assert.True(frameReady.WaitOne(s_timeout));
-            Assert.True(stream.TryTakeFrame(ref frame, out var length));
-            Assert.True(frame.AsSpan(0, length).StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]));
+            Assert.Equal(new GameSize(320, 200), size);
             var released = Read(game);
             Assert.Equal((GameMessageKind.Release, (uint)(i % 3)), (released.Kind, released.A));
         }
