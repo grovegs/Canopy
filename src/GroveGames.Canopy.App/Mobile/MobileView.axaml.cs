@@ -433,6 +433,7 @@ public sealed partial class MobileView : UserControl
         ConfirmButton.Content = label;
         ConfirmPrivacyButton.IsVisible = false;
         ConfirmPanel.IsVisible = true;
+        _top?.FocusManager?.Focus(null);
     }
 
     private bool AllowSending(IWorkspace workspace, Action allowed)
@@ -480,6 +481,7 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
+        ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, bottom);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {
@@ -489,7 +491,6 @@ public sealed partial class MobileView : UserControl
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
         Welcome.SetSafeArea(safe);
-        ComputersHost.Padding = ConfirmSheet.Padding = new Thickness(0, 0, 0, safe.Bottom);
         ShowBar();
     }
 

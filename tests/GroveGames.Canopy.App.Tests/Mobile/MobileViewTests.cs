@@ -444,9 +444,11 @@ public sealed class MobileViewTests
             await WaitForAsync(() => input.IsShown() && workspaces.All[0].State.AgentName.Length > 0);
             var messages = workspaces.All[0].Messages;
 
+            input.Focus();
             input.Text = "jump higher";
             Click(send);
             Assert.NotNull(Find(window, "Allow Test"));
+            Assert.False(input.IsFocused);
             Click(window, "Cancel");
             Assert.Equal("jump higher", input.Text);
             Assert.Empty(messages);
