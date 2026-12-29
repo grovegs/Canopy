@@ -6,8 +6,10 @@ internal ref struct VideoBits
     private int _index;
     private int _bit;
     private int _zeros;
+    private int _count;
     private bool _isBroken;
 
+    public readonly int Count => _count;
     public readonly bool IsBroken => _isBroken;
 
     public VideoBits(ReadOnlySpan<byte> data)
@@ -16,6 +18,7 @@ internal ref struct VideoBits
         _index = 0;
         _bit = 7;
         _zeros = 0;
+        _count = 0;
         _isBroken = data.IsEmpty;
     }
 
@@ -62,6 +65,7 @@ internal ref struct VideoBits
         }
 
         var value = (_data[_index] >> _bit) & 1;
+        _count++;
 
         if (--_bit < 0)
         {

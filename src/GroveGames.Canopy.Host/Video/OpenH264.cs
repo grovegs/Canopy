@@ -12,6 +12,7 @@ internal static unsafe class OpenH264
     private static volatile bool s_isLoaded;
     private static volatile bool s_isAllowed = true;
 
+    public static bool IsAllowed => s_isAllowed;
     public static bool IsReady => s_isLoaded && s_isAllowed;
 
     public static void Allow(bool isAllowed)

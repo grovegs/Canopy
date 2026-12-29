@@ -36,6 +36,7 @@ Architecture: $architecture
 Maintainer: Grove Games
 Section: devel
 Depends: libc6, libfontconfig1, libice6, libsm6, libx11-6, libssl3 | libssl3t64
+Recommends: gstreamer1.0-plugins-bad
 Description: Develop a game with an AI agent next to the running game
 EOF
 dpkg-deb --root-owner-group --build "$package" "$output/$name.deb"

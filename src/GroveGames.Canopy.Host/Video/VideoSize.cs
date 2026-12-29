@@ -6,6 +6,14 @@ internal static class VideoSize
 
     public static bool TryRead(ReadOnlySpan<byte> sequence, out int width, out int height)
     {
+        return TryRead(sequence, out width, out height, out _, out _);
+    }
+
+    // The bits are counted after the first four bytes, up to what is said about colors and order.
+    public static bool TryRead(ReadOnlySpan<byte> sequence, out int width, out int height, out int references, out int bitCount)
+    {
+        references = 0;
+        bitCount = 0;
         width = 0;
         height = 0;
 
@@ -26,7 +34,7 @@ internal static class VideoSize
 
         bits.ReadNumber();
         SkipOrder(ref bits);
-        bits.ReadNumber();
+        references = bits.ReadNumber();
         bits.Read(1);
         var columns = bits.ReadNumber() + 1;
         var rows = bits.ReadNumber() + 1;
@@ -39,6 +47,7 @@ internal static class VideoSize
 
         bits.Read(1);
         var (left, right, top, bottom) = bits.Read(1) == 1 ? (bits.ReadNumber(), bits.ReadNumber(), bits.ReadNumber(), bits.ReadNumber()) : default;
+        bitCount = bits.Count;
 
         if (bits.IsBroken || columns > MaxSide / 16 || rows > MaxSide / 16)
         {
