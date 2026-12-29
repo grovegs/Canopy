@@ -8,10 +8,14 @@ internal sealed class ClaudeStreamParser
     private readonly Dictionary<string, JsonElement> _permissions;
     private readonly Lock _lock;
     private string? _mode;
+    private bool _hasMode;
     private bool _isStreaming;
 
-    public ClaudeStreamParser()
+    public ClaudeStreamParser(string mode = "")
     {
+        ArgumentNullException.ThrowIfNull(mode);
+
+        _mode = mode.Length > 0 ? mode : null;
         _permissions = [];
         _lock = new Lock();
     }
@@ -90,15 +94,22 @@ internal sealed class ClaudeStreamParser
     {
         var subtype = AgentJson.GetString(root, "subtype"u8);
 
-        if (AgentJson.GetString(root, "permissionMode"u8) is { } mode && mode != _mode)
+        if (AgentJson.GetString(root, "permissionMode"u8) is { } reported && ClaudeOptions.NameMode(reported) is var mode && mode != _mode)
         {
             if (_mode is not null)
             {
-                output.Add(AgentEvent.SettingChanged(ClaudeOptions.ModeId, ClaudeOptions.NameMode(mode)));
+                output.Add(AgentEvent.SettingChanged(ClaudeOptions.ModeId, mode));
+            }
+
+            if (!_hasMode && ClaudeOptions.IsAuto(_mode))
+            {
+                output.Add(AgentEvent.Notice("Claude cannot use Auto with this model or these settings, so it asks first."));
             }
 
             _mode = mode;
         }
+
+        _hasMode |= subtype == "init";
 
         if (subtype == "compact_boundary" && root.TryGetProperty("compact_metadata"u8, out var metadata) && AgentJson.GetString(metadata, "trigger"u8) == "manual")
         {

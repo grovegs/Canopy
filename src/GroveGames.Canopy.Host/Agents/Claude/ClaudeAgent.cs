@@ -156,7 +156,7 @@ public sealed class ClaudeAgent : IAgent
         ClaudeOptions.AddArguments(arguments, options.Settings);
         var startInfo = CreateStartInfo([.. arguments]);
         startInfo.WorkingDirectory = options.WorkingDirectory;
-        return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo));
+        return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo, ClaudeOptions.FindMode(options.Settings)));
     }
 
     private Task<HoldingProgram?> FindProgramAsync(string sessionId, CancellationToken cancellationToken)

@@ -156,6 +156,23 @@ public sealed class AcpSessionTests : IDisposable
         Assert.DoesNotContain(offer.Commands, static command => command.Name is "always-approve" or "logout" || command.Name.Contains(' '));
     }
 
+    [Theory]
+    [InlineData("codex.jsonl", "read-only=Ask first,workspace-write=Accept edits,agent=Auto")]
+    [InlineData("antigravity.jsonl", "default=Ask first,accept-edits=Accept edits,plan=Plan first")]
+    [InlineData("gemini.jsonl", "default=Default,autoEdit=Auto Edit,plan=Plan")]
+    public async Task GetOfferAsync_Modes_HaveTheNamesOfCanopy(string recording, string expected)
+    {
+        await using var session = Start(recording[0] == 'c' ? AcpAgentInfo.Codex : recording[0] == 'a' ? AcpAgentInfo.Antigravity : s_older, ReadRecording(recording));
+
+        var offering = session.GetOfferAsync(TimeProvider.System, TestContext.Current.CancellationToken);
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+        var offer = await offering;
+
+        var modes = offer!.Options.Single(static option => option.Id == "mode").Choices;
+        Assert.Equal(expected, string.Join(',', modes.Select(static choice => $"{choice.Value}={choice.Name}")));
+        Assert.All(modes, static choice => Assert.NotEmpty(choice.Description));
+    }
+
     [Fact]
     public async Task GetOfferAsync_ModelWasChosen_AsksWhatItOffers()
     {

@@ -63,14 +63,28 @@ public sealed class ClaudeOptionsTests
     }
 
     [Theory]
-    [InlineData("manual", "manual,plan")]
-    [InlineData("acceptEdits", "acceptEdits,manual,plan")]
-    [InlineData("plan", "plan,manual")]
-    [InlineData("bypassPermissions", "")]
-    public void Create_ModeOfTheUser_IsOfferedUnlessItSkipsPermissions(string own, string expected)
+    [InlineData("manual", true, "manual,acceptEdits,auto,plan")]
+    [InlineData("manual", false, "manual,acceptEdits,plan")]
+    [InlineData("auto", true, "manual,acceptEdits,auto,plan")]
+    [InlineData("auto", false, "manual,acceptEdits,plan")]
+    [InlineData("dontAsk", false, "dontAsk,manual,acceptEdits,plan")]
+    [InlineData("bypassPermissions", true, "")]
+    public void Create_ModeOfTheUser_IsOfferedUnlessItSkipsPermissions(string own, bool hasAuto, string expected)
     {
-        var options = ClaudeOptions.Create(new ClaudeOffer([], [], own), []);
+        var options = ClaudeOptions.Create(new ClaudeOffer([new ClaudeModel("default", "Default", string.Empty, [], hasAuto)], [], own), []);
 
-        Assert.Equal(expected, string.Join(',', options.SelectMany(static option => option.Choices).Select(static choice => choice.Value)));
+        var modes = options.Where(static option => option.Id == "mode").ToArray();
+        Assert.Equal(expected, string.Join(',', modes.SelectMany(static option => option.Choices).Select(static choice => choice.Value)));
+        Assert.All(modes, option => Assert.Equal(own == "auto" && !hasAuto ? "manual" : own, option.Value));
+    }
+
+    [Theory]
+    [InlineData("acceptEdits")]
+    [InlineData("auto")]
+    public void Create_ModeWasChosen_KeepsIt(string mode)
+    {
+        var options = ClaudeOptions.Create(ClaudeOptions.Read(ReadRecording())!, [new AgentSetting("mode", mode)]);
+
+        Assert.Equal(mode, options.Single(static option => option.Id == "mode").Value);
     }
 }

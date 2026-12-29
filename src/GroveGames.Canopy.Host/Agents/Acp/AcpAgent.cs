@@ -61,7 +61,7 @@ public sealed class AcpAgent : IAgent
     {
         ArgumentException.ThrowIfNullOrEmpty(methodId);
 
-        await using var connection = new AcpConnection(CreateStartInfo(null));
+        await using var connection = new AcpConnection(CreateStartInfo(null, []));
         var greeting = await connection.RequestAsync("initialize", AcpRequest.WriteInitialize, cancellationToken).ConfigureAwait(false);
 
         if (greeting.IsError)
@@ -89,14 +89,14 @@ public sealed class AcpAgent : IAgent
             }
         }
 
-        return new AgentFeatures(AcpOptions.Apply(offer.Options, chosen), offer.Commands);
+        return new AgentFeatures(AcpOptions.Apply(AcpOptions.AddStartMode(offer.Options, _info), chosen), offer.Commands);
     }
 
     public Task<IAgentSession> StartAsync(AgentSessionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory)), _info, options));
+        return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory, options.Settings)), _info, options));
     }
 
     public string GetChatVersion(string sessionId)
@@ -140,7 +140,7 @@ public sealed class AcpAgent : IAgent
 
         try
         {
-            await using var session = new AcpSession(new AcpConnection(CreateStartInfo(directory)), _info, new AgentSessionOptions(directory, string.Empty, null, settings));
+            await using var session = new AcpSession(new AcpConnection(CreateStartInfo(directory, [])), _info, new AgentSessionOptions(directory, string.Empty, null, settings));
             var offer = await session.GetOfferAsync(_timeProvider, cancellationToken).ConfigureAwait(false);
 
             if (offer is not null)
@@ -157,14 +157,14 @@ public sealed class AcpAgent : IAgent
         }
     }
 
-    private ProcessStartInfo CreateStartInfo(string? directory)
+    private ProcessStartInfo CreateStartInfo(string? directory, ImmutableArray<AgentSetting> settings)
     {
         if (_command is null)
         {
             throw new InvalidOperationException("The agent is not installed.");
         }
 
-        var startInfo = new ProcessStartInfo(_command, [.. _info.Arguments]);
+        var startInfo = new ProcessStartInfo(_command, [.. AcpOptions.GetStartArguments(_info, settings)]);
         startInfo.Environment["PATH"] = _path;
 
         if (directory is not null)

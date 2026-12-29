@@ -194,7 +194,7 @@ internal sealed class AcpSession : IAgentSession
                 _sessionId = AgentJson.GetString(answer.Result, "sessionId"u8) ?? string.Empty;
             }
 
-            _options = AcpOptions.Read(answer.Result, _info.SkipMode, out _hasOptions);
+            _options = AcpOptions.Read(answer.Result, _info, out _hasOptions);
             await ChooseAsync(cancellationToken).ConfigureAwait(false);
             await _events.Writer.WriteAsync(AgentEvent.SessionStarted(_sessionId), cancellationToken).ConfigureAwait(false);
             _isSetUp = true;
@@ -272,7 +272,7 @@ internal sealed class AcpSession : IAgentSession
 
             if (!answer.IsError)
             {
-                var options = AcpOptions.ReadOptions(answer.Result, _info.SkipMode);
+                var options = AcpOptions.ReadOptions(answer.Result, _info);
                 _options = options.IsEmpty ? AcpOptions.Apply(_options, [setting]) : options;
             }
         }
@@ -403,7 +403,7 @@ internal sealed class AcpSession : IAgentSession
             case "current_mode_update":
                 return ChangeAsync(AcpOptions.Apply(_options, [new AgentSetting(AcpOptions.ModeId, AgentJson.GetString(update, "currentModeId"u8) ?? string.Empty)]));
             case "config_option_update":
-                return ChangeAsync(AcpOptions.ReadOptions(update, _info.SkipMode));
+                return ChangeAsync(AcpOptions.ReadOptions(update, _info));
             default:
                 return ValueTask.CompletedTask;
         }

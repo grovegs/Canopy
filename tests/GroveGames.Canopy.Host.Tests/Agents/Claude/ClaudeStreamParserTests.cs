@@ -114,6 +114,24 @@ public sealed class ClaudeStreamParserTests
         Assert.Empty(ParseLine(line));
     }
 
+    [Theory]
+    [InlineData("auto", "auto", 0, 0)]
+    [InlineData("auto", "default", 1, 1)]
+    [InlineData("manual", "default", 0, 0)]
+    [InlineData("", "default", 0, 0)]
+    public void Parse_FirstMode_TellsWhenItIsNotTheChosenOne(string chosen, string reported, int changes, int notices)
+    {
+        var parser = new ClaudeStreamParser(chosen);
+        var events = new List<AgentEvent>();
+        var line = Encoding.UTF8.GetBytes($$"""{"type":"system","subtype":"init","permissionMode":"{{reported}}","session_id":"s"}""");
+
+        parser.Parse(new ReadOnlySequence<byte>(line), events);
+        parser.Parse(new ReadOnlySequence<byte>(line), events);
+
+        Assert.Equal(changes, events.Count(static e => e is { Kind: AgentEventKind.SettingChanged, Id: "mode", Text: "manual" }));
+        Assert.Equal(notices, events.Count(static e => e.Kind == AgentEventKind.Notice));
+    }
+
     [Fact]
     public void Parse_PlanAgreed_TellsThatTheModeChanged()
     {

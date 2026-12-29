@@ -16,6 +16,8 @@ public sealed class AcpAgentInfo
     private readonly string _chatDirectory;
     private readonly string _chatExtension;
     private readonly string _lockError;
+    private readonly ImmutableArray<AgentChoice> _modes;
+    private readonly string _modeFlag;
 
     public static AcpAgentInfo Codex { get; } = new AcpAgentInfo(
         "codex",
@@ -29,7 +31,8 @@ public sealed class AcpAgentInfo
         "logout",
         Path.Combine(GetHome("CODEX_HOME", ".codex"), "thread-writer-locks"),
         ".lock",
-        "already has an active writer");
+        "already has an active writer",
+        [AgentModes.Create("read-only", AgentModes.AskFirst), AgentModes.Create("workspace-write", AgentModes.AcceptEdits), AgentModes.Create("agent", AgentModes.Auto)]);
 
     public static AcpAgentInfo Antigravity { get; } = new AcpAgentInfo(
         "antigravity",
@@ -42,7 +45,9 @@ public sealed class AcpAgentInfo
         string.Empty,
         string.Empty,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli", "conversations"),
-        ".db");
+        ".db",
+        string.Empty,
+        [AgentModes.Create("default", AgentModes.AskFirst), AgentModes.Create("accept-edits", AgentModes.AcceptEdits), AgentModes.Create("plan", AgentModes.PlanFirst)]);
 
     public static AcpAgentInfo Grok { get; } = new AcpAgentInfo(
         "grok",
@@ -56,7 +61,9 @@ public sealed class AcpAgentInfo
         "always-approve",
         Path.Combine(GetHome("GROK_HOME", ".grok"), "agent-host", "session-leases"),
         ".lock",
-        "is open in another grok process");
+        "is open in another grok process",
+        [AgentModes.Create(string.Empty, AgentModes.Own), AgentModes.Create("default", AgentModes.AskFirst), AgentModes.Create("acceptEdits", AgentModes.AcceptEdits), AgentModes.Create("auto", AgentModes.Auto)],
+        "--permission-mode");
 
     public string Id => _id;
     public string Name => _name;
@@ -71,8 +78,10 @@ public sealed class AcpAgentInfo
     public string ChatDirectory => _chatDirectory;
     public string ChatExtension => _chatExtension;
     public string LockError => _lockError;
+    public ImmutableArray<AgentChoice> Modes => _modes;
+    public string ModeFlag => _modeFlag;
 
-    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "")
+    public AcpAgentInfo(string id, string name, string icon, string command, ImmutableArray<string> arguments, string installCommand, AgentSignInMethod signInMethod, string skipMode, string skipCommand, string chatDirectory = "", string chatExtension = "", string lockError = "", ImmutableArray<AgentChoice> modes = default, string modeFlag = "")
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -90,6 +99,8 @@ public sealed class AcpAgentInfo
         _chatDirectory = chatDirectory;
         _chatExtension = chatExtension;
         _lockError = lockError;
+        _modes = modes.IsDefault ? [] : modes;
+        _modeFlag = modeFlag;
     }
 
     private static string GetHome(string variable, string folder)
