@@ -18,6 +18,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
     private readonly SynchronizationContext _context;
     private readonly List<RemoteWorkspace> _all;
     private readonly ConcurrentDictionary<ulong, RemoteWorkspace> _byId;
+    private readonly HashSet<ulong> _closing;
     private readonly Dictionary<int, TaskCompletionSource<RemoteReply?>> _requests;
     private ImmutableArray<RecentProject> _recent;
     private ImmutableArray<GameSize> _sizes;
@@ -26,12 +27,14 @@ public sealed class RemoteWorkspaces : IWorkspaces
     private int _lastRequest;
     private int _lastFile;
     private bool _isLoaded;
+    private bool _isKnown;
 
     public IReadOnlyList<IWorkspace> All => _all;
     public ImmutableArray<RecentProject> Recent => _recent;
     public ImmutableArray<GameSize> Sizes => _sizes;
 
     public bool IsLoaded => _isLoaded;
+    public bool IsKnown => _isKnown;
 
     public event Action? Changed;
 
@@ -44,6 +47,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
         _context = context;
         _all = [];
         _byId = new ConcurrentDictionary<ulong, RemoteWorkspace>();
+        _closing = [];
         _requests = [];
         _recent = [];
         _sizes = [];
@@ -77,7 +81,25 @@ public sealed class RemoteWorkspaces : IWorkspaces
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
-        return await RequestAsync(RemoteCommandKind.Close, workspace.Info.Id, string.Empty) is { IsDone: true };
+        var request = RequestAsync(RemoteCommandKind.Close, workspace.Info.Id, string.Empty);
+        _closing.Add(workspace.Info.Id);
+        Changed?.Invoke();
+
+        if (await request is { IsDone: true })
+        {
+            return true;
+        }
+
+        _closing.Remove(workspace.Info.Id);
+        Changed?.Invoke();
+        return false;
+    }
+
+    public bool IsClosing(IWorkspace workspace)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+
+        return _closing.Contains(workspace.Info.Id);
     }
 
     internal async Task RunAsync(RemoteConnection connection, CancellationToken cancellationToken)
@@ -282,6 +304,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
         var isBack = !_isLoaded;
         var known = _all.ToArray();
         _isLoaded = true;
+        _isKnown = true;
         _recent = tabs.Recent;
         _sizes = tabs.Sizes;
         _all.Clear();
@@ -300,6 +323,8 @@ public sealed class RemoteWorkspaces : IWorkspaces
                 workspace.Resume();
             }
         }
+
+        _closing.RemoveWhere(id => !_byId.ContainsKey(id));
 
         foreach (var closed in known.Except(_all))
         {

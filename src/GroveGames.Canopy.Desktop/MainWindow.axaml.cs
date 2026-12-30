@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private readonly SettingsPage _settingsPage;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
+    private readonly ConnectionBar _connection;
     private RemoteComputer? _computer;
     private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
@@ -71,8 +72,11 @@ public sealed partial class MainWindow : Window
         _settingsPage = new SettingsPage(_access, _updater, _video);
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
+        _connection = new ConnectionBar(timeProvider);
         InitializeComponent();
         Pages.Children.AddRange([_here, _connectPage, _computerPage]);
+        ConnectionHost.Child = _connection;
+        _connection.LostChanged += ShowConnection;
         MenuHost.Child = _menu;
         SettingsHost.Child = _settingsPage;
         _workspaces.QuitAnswered += Quit;
@@ -98,9 +102,9 @@ public sealed partial class MainWindow : Window
         _computerPage.RemoveRequested += RemoveComputer;
         AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
         RefuseButton.Click += (_, _) => _allowing?.TrySetResult(false);
-        _access.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
-        _computers.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
-        _updater.Changed += () => Dispatcher.UIThread.Post(ShowUpdate);
+        _access.Changed += () => Dispatcher.Post(ShowRemote);
+        _computers.Changed += () => Dispatcher.Post(ShowRemote);
+        _updater.Changed += () => Dispatcher.Post(ShowUpdate);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
         _here.Select(first);
@@ -195,11 +199,13 @@ public sealed partial class MainWindow : Window
         }
 
         _isWaitingToClose = true;
+        QuitPanel.IsVisible = true;
         var waiting = await _workspaces.QuitAsync(answered, answer);
         _isWaitingToClose = false;
 
         if (waiting is not null)
         {
+            QuitPanel.IsVisible = false;
             LeaveSettings();
             LeavePage();
             _here.Select(waiting);
@@ -405,12 +411,16 @@ public sealed partial class MainWindow : Window
 
     private void ShowComputerTabs()
     {
+        var isKnown = _computer is { Workspaces.IsKnown: true, Status: not RemoteComputerStatus.Removed };
+
         foreach (var (computer, pane) in _panes)
         {
-            pane.Show(computer == _computer && computer.Workspaces.IsLoaded);
+            pane.Show(computer == _computer && isKnown);
         }
 
-        var isReady = _computer is null ? _page is null : _computer.Workspaces.IsLoaded;
+        _connection.Show(isKnown ? _computer : null);
+        ShowConnection();
+        var isReady = _computer is null ? _page is null : isKnown;
         _computerPage.IsVisible = _computer is not null && !isReady;
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
@@ -422,6 +432,16 @@ public sealed partial class MainWindow : Window
         }
 
         Title = _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
+    }
+
+    private void ShowConnection()
+    {
+        foreach (var (computer, pane) in _panes)
+        {
+            pane.SetLost(computer == _computer && _connection.IsLost ? computer : null);
+        }
+
+        ConnectionHost.IsVisible = Shown.Selected is null;
     }
 
     private void UpdatePanes()
@@ -436,6 +456,7 @@ public sealed partial class MainWindow : Window
             var pane = new WorkspacesPane(computer.Workspaces, computer.Name, _layout);
             pane.ConfirmRequested += Confirm;
             pane.StateChanged += ShowWaiting;
+            pane.SelectionChanged += ShowConnection;
             computer.Workspaces.Changed += ShowRemote;
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);
@@ -481,7 +502,7 @@ public sealed partial class MainWindow : Window
 
     private Task<bool> AllowDeviceAsync(string name, CancellationToken cancellationToken)
     {
-        return Dispatcher.UIThread.InvokeAsync(async () =>
+        return Dispatcher.InvokeAsync(async () =>
         {
             if (_allowing is not null)
             {

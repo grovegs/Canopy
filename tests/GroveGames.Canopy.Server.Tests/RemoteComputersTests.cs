@@ -9,7 +9,21 @@ public sealed class RemoteComputersTests : IAsyncLifetime
 {
     private sealed class TestTimeProvider : TimeProvider
     {
+        private long _skipped;
         private volatile bool _isHeld;
+        private volatile bool _isHolding;
+
+        public bool IsHolding => _isHolding;
+
+        public void Skip(TimeSpan time)
+        {
+            Interlocked.Add(ref _skipped, (long)(time.TotalSeconds * TimestampFrequency));
+        }
+
+        public override long GetTimestamp()
+        {
+            return System.GetTimestamp() + Interlocked.Read(ref _skipped);
+        }
 
         public void Hold()
         {
@@ -19,6 +33,13 @@ public sealed class RemoteComputersTests : IAsyncLifetime
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var isWait = dueTime == TimeSpan.FromSeconds(2) || dueTime == TimeSpan.FromSeconds(4) || dueTime == TimeSpan.FromSeconds(8) || dueTime == TimeSpan.FromSeconds(16) || dueTime == TimeSpan.FromSeconds(30);
+
+            if (isWait)
+            {
+                Skip(dueTime);
+                _isHolding = _isHeld;
+            }
+
             return System.CreateTimer(callback, state, isWait ? _isHeld ? Timeout.InfiniteTimeSpan : TimeSpan.FromMilliseconds(20) : dueTime, period);
         }
     }
@@ -121,12 +142,40 @@ public sealed class RemoteComputersTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Access_OffForAMoment_KeepsConnecting()
+    {
+        var computer = await PairAsync();
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Connected);
+        _time.Hold();
+
+        await _access.TurnOffAsync();
+
+        await WaitForAsync(() => _time.IsHolding);
+        Assert.Equal(RemoteComputerStatus.Connecting, computer.Status);
+    }
+
+    [Fact]
+    public async Task Reconnect_Offline_IsConnectingAtOnce()
+    {
+        var computer = await PairAsync();
+        await _access.TurnOffAsync();
+        await WaitForAsync(() => computer.Status == RemoteComputerStatus.Offline);
+        _time.Hold();
+        await WaitForAsync(() => _time.IsHolding);
+
+        computer.Reconnect();
+
+        Assert.Equal(RemoteComputerStatus.Connecting, computer.Status);
+    }
+
+    [Fact]
     public async Task TryAgain_Offline_DoesNotWaitForTheNextTry()
     {
         var computer = await PairAsync();
-        _time.Hold();
         await _access.TurnOffAsync();
         await WaitForAsync(() => computer.Status == RemoteComputerStatus.Offline);
+        _time.Hold();
+        await WaitForAsync(() => _time.IsHolding);
         await _access.TurnOnAsync(Token);
         Assert.Equal(RemoteComputerStatus.Offline, computer.Status);
 

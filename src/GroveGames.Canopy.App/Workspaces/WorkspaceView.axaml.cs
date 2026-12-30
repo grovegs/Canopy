@@ -3,6 +3,7 @@ using Avalonia.Input;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
@@ -15,6 +16,10 @@ public sealed partial class WorkspaceView : UserControl
     private const string SizeIcon = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
     private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
 
+    private static readonly WorkspaceNotice s_lost = new("The game comes back with the connection.", string.Empty, []);
+    private static readonly WorkspaceNotice s_offline = new("Not connected", string.Empty, []);
+    private static readonly WorkspaceNotice s_reconnecting = new("Reconnecting…", string.Empty, [], isWorking: true);
+
     private readonly IWorkspace _workspace;
     private readonly IWorkspaces _workspaces;
     private readonly ChatPane _chat;
@@ -23,6 +28,9 @@ public sealed partial class WorkspaceView : UserControl
     private readonly PaneLayout _layout;
     private readonly IGameView? _game;
     private WorkspaceNotice? _notice;
+    private RemoteComputer? _lost;
+    private RemoteComputerStatus _lostStatus;
+    private bool _isClosing;
 
     public IWorkspace Workspace => _workspace;
 
@@ -74,6 +82,27 @@ public sealed partial class WorkspaceView : UserControl
     {
         IsVisible = false;
         _game?.SetPaused(true);
+    }
+
+    public void SetClosing(bool isClosing)
+    {
+        _isClosing = isClosing;
+        _chat.SetUsable(_lost is null && !_isClosing, _lost, _lostStatus);
+    }
+
+    internal void SetLost(RemoteComputer? lost)
+    {
+        var status = lost?.Status ?? default;
+
+        if (_lost == lost && _lostStatus == status)
+        {
+            return;
+        }
+
+        _lost = lost;
+        _lostStatus = status;
+        _chat.SetUsable(_lost is null && !_isClosing, _lost, _lostStatus);
+        ShowState();
     }
 
     private void AddToMenu()
@@ -131,6 +160,7 @@ public sealed partial class WorkspaceView : UserControl
         SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
         SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
         _game?.SetPaused(!hasGame);
+        ShowState();
     }
 
     private void SetColumn(int index, double share, double minWidth)
@@ -155,7 +185,7 @@ public sealed partial class WorkspaceView : UserControl
     private void ShowState()
     {
         ShowPanel();
-        var notice = _workspace.State.Engine;
+        var notice = _lost is null ? _workspace.State.Engine : _layout.Mode != PaneMode.Game ? s_lost : _lostStatus == RemoteComputerStatus.Offline ? s_offline : s_reconnecting;
 
         if (notice == _notice)
         {
@@ -163,6 +193,7 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         _notice = notice;
+        StatusWaiting.IsVisible = notice.IsWorking;
         StatusText.Text = notice.Text;
         StatusDetails.Text = notice.Details;
         StatusDetails.IsVisible = notice.Details.Length > 0;
@@ -175,10 +206,17 @@ public sealed partial class WorkspaceView : UserControl
             button.Click += (_, _) => _workspace.Run(action.Id);
             StatusActions.Children.Add(button);
         }
+
+        if (notice == s_offline)
+        {
+            var retry = new Button { Name = "RetryButton", Content = "Try again" };
+            retry.Click += (_, _) => _lost?.TryAgain();
+            StatusActions.Children.Add(retry);
+        }
     }
 
     private void ShowPanel()
     {
-        StatusPanel.IsVisible = _workspace.State.IsAsking || _game is not { IsRunning: true };
+        StatusPanel.IsVisible = _lost is not null || _workspace.State.IsAsking || !(_game is { IsRunning: true } || (_game is StreamGameView { ShownFrames: > 0 } && _workspace.State.IsGameRunning));
     }
 }

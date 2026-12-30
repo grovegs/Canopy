@@ -22,6 +22,14 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         </script>
         """;
 
+    private sealed class TestTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            return System.CreateTimer(callback, state, dueTime == TimeSpan.FromSeconds(10) || dueTime == TimeSpan.FromSeconds(5) ? TimeSpan.FromMilliseconds(200) : dueTime, period);
+        }
+    }
+
     private readonly string _directory;
     private readonly string _data;
     private readonly HtmlEngine _engine;
@@ -292,5 +300,30 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.True(_engine.Supports(_directory));
         Assert.Contains(page, instructions);
         Assert.Contains("wrapped in a Unity project", instructions);
+    }
+
+    [Fact]
+    public async Task Open_BrowserThatDoesNotAnswer_IsStartedAgain()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The test browser is a shell script.");
+            return;
+        }
+
+        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
+        var script = Path.Combine(_data, "browser.sh");
+        Directory.CreateDirectory(_data);
+        await File.WriteAllTextAsync(script, $"#!/bin/sh\necho start >> \"$0.log\"\n[ $(wc -l < \"$0.log\") -eq 1 ] && exec sleep 60\nexec \"{Browser.Find()}\" \"$@\"\n", Token);
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var engine = new HtmlEngine(_data, new TestTimeProvider(), script);
+        var stream = engine.GetStream(_directory)!;
+
+        var result = await engine.OpenAsync(_directory, string.Empty, Token);
+
+        Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
+        await WaitForAsync(() => stream.IsRunning);
+        Assert.Equal(2, (await File.ReadAllLinesAsync(script + ".log", Token)).Length);
+        await engine.CloseAsync(_directory, string.Empty, CancellationToken.None);
     }
 }

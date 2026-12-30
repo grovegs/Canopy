@@ -81,6 +81,25 @@ public sealed class StartPaneTests
         });
     }
 
+    [Fact]
+    public Task Opening_Game_ShowsWhichOneAndTakesNoOther()
+    {
+        return RunAsync(s_games, (pane, search) =>
+        {
+            pane.SetOpening("/games/Miner");
+            pane.ShowProjects(s_games);
+            GetGames(pane);
+            var row = pane.GetVisualDescendants().OfType<Button>().Single(static button => button.Classes.Contains("row") && button.GetVisualDescendants().OfType<Spinner>().Any());
+            Assert.Equal("Miner", row.GetVisualDescendants().OfType<TextBlock>().First().Text);
+            Assert.False(row.IsEffectivelyEnabled);
+
+            pane.SetOpening(null);
+
+            GetGames(pane);
+            Assert.All(pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")), static button => Assert.True(button.IsEffectivelyEnabled && !button.GetVisualDescendants().OfType<Spinner>().Any()));
+        });
+    }
+
     private static Task RunAsync(ImmutableArray<RecentProject> games, Action<StartPane, TextBox> test)
     {
         return HeadlessApplication.RunAsync(() =>

@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Layout;
 using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
@@ -17,12 +18,14 @@ internal sealed class WorkspacesPane : Panel
     private WorkspaceTab? _selected;
     private ulong? _awaited;
     private bool _isShown;
+    private RemoteComputer? _lost;
 
     public Control Strip => _strip;
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
     public event Action? StateChanged;
+    public event Action? CloseStarted;
 
     public event Action<string, string, string, Action>? ConfirmRequested;
     public event Action<IWorkspace>? RenameRequested;
@@ -58,6 +61,17 @@ internal sealed class WorkspacesPane : Panel
         _isShown = isShown;
         IsVisible = isShown;
         Select(_selected);
+    }
+
+    public void SetLost(RemoteComputer? lost)
+    {
+        _lost = lost;
+        _start.IsEnabled = lost is null;
+
+        foreach (var tab in _tabs)
+        {
+            tab.View.SetLost(lost);
+        }
     }
 
     public void Select(IWorkspace? workspace)
@@ -102,6 +116,7 @@ internal sealed class WorkspacesPane : Panel
         }
 
         _start.IsVisible = selected is null;
+        _start.SetOpening(null);
 
         if (selected is null)
         {
@@ -150,7 +165,7 @@ internal sealed class WorkspacesPane : Panel
         }
         else if (_selected is not null && !_tabs.Contains(_selected))
         {
-            Select(_tabs.Count > 0 ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
+            Select(_tabs.Count > 0 && !_layout.IsTouch ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
         }
         else if (_selected is null && _start.IsShowingProjects)
         {
@@ -165,6 +180,7 @@ internal sealed class WorkspacesPane : Panel
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
         workspace.StateChanged += () => StateChanged?.Invoke();
+        tab.View.SetLost(_lost);
         _tabs.Add(tab);
         _strip.Children.Add(tab);
         Children.Add(tab.View);
@@ -172,10 +188,18 @@ internal sealed class WorkspacesPane : Panel
 
     private async void Open(RecentProject project)
     {
-        var result = await _workspaces.OpenAsync(project.Directory);
+        var opening = _workspaces.OpenAsync(project.Directory);
+
+        if (!opening.IsCompleted)
+        {
+            _start.SetOpening(project.Directory);
+        }
+
+        var result = await opening;
 
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
+            _start.SetOpening(null);
             _start.ShowAlreadyOpen(project, result.Id);
             return;
         }
@@ -193,6 +217,7 @@ internal sealed class WorkspacesPane : Panel
     {
         if (result.Status == WorkspaceOpenStatus.Failed)
         {
+            _start.SetOpening(null);
             _start.ShowMessage(failure, reason);
         }
         else if (Find(result.Id) is { } tab)
@@ -233,7 +258,23 @@ internal sealed class WorkspacesPane : Panel
 
     private async void Close(IWorkspace workspace)
     {
-        if (!await _workspaces.CloseAsync(workspace))
+        var view = Find(workspace.Info.Id)?.View;
+        view?.SetClosing(true);
+        var closing = _workspaces.CloseAsync(workspace);
+
+        if (_layout.IsTouch)
+        {
+            CloseStarted?.Invoke();
+        }
+
+        if (await closing)
+        {
+            return;
+        }
+
+        view?.SetClosing(false);
+
+        if (!_layout.IsTouch)
         {
             Select(workspace);
         }

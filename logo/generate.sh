@@ -32,3 +32,8 @@ magick "$work/square.png" "$work/badge.png" -composite "$work/square-dev.png"
 
 icons "$work/square.png" Canopy Canopy canopy AppIcon
 icons "$work/square-dev.png" CanopyDev CanopyDev canopy-dev AppIconDev
+
+round "$work/square.png" 1024 205 "$work/launch.png"
+for scale in 1 2 3; do
+  magick "$work/launch.png" -resize "$((112 * scale))x$((112 * scale))" -strip "PNG32:$apps.iOS/Assets.xcassets/LaunchIcon.imageset/icon@${scale}x.png"
+done

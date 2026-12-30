@@ -110,7 +110,7 @@ internal sealed class AgentChat : IAsyncDisposable
         {
             if (_agent is null)
             {
-                ShowNotice(_project.Name, "Looking for your agents…");
+                ShowProgress(_project.Name, "Looking for your agents…");
             }
 
             var found = await Task.WhenAll(_agents.Select(agent => agent.IsInstalledAsync(_disposeSource.Token)));
@@ -131,7 +131,7 @@ internal sealed class AgentChat : IAsyncDisposable
             _log.SetAgent(agent.Id);
 
             SetAgent(agent);
-            ShowNotice(agent.Name, "Checking your sign-in…");
+            ShowProgress(agent.Name, "Checking your sign-in…");
             var status = await agent.GetStatusAsync(_project.Directory, _disposeSource.Token);
 
             if (status == AgentStatus.Ready)
@@ -318,10 +318,20 @@ internal sealed class AgentChat : IAsyncDisposable
         _disposeSource.Dispose();
     }
 
+    private void ShowProgress(string text, string details, params ReadOnlySpan<WorkspaceAction> actions)
+    {
+        Show(new WorkspaceNotice(text, details, [.. actions], isWorking: true));
+    }
+
     private void ShowNotice(string text, string details, params ReadOnlySpan<WorkspaceAction> actions)
     {
+        Show(new WorkspaceNotice(text, details, [.. actions]));
+    }
+
+    private void Show(WorkspaceNotice notice)
+    {
         _actions.Remove(_notice);
-        _notice = new WorkspaceNotice(text, details, [.. actions]);
+        _notice = notice;
         Changed?.Invoke();
     }
 
@@ -400,7 +410,7 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         _isChoosing = false;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_disposeSource.Token);
-        ShowNotice($"Installing {agent.Name}…", "This can take a few minutes.", _actions.Add("Cancel", false, cancel.Cancel));
+        ShowProgress($"Installing {agent.Name}…", "This can take a few minutes.", _actions.Add("Cancel", false, cancel.Cancel));
 
         try
         {
@@ -428,7 +438,7 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         _isChoosing = false;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_disposeSource.Token);
-        ShowNotice("Finish in the browser", "This continues by itself once you have signed in.", _actions.Add("Cancel", false, cancel.Cancel));
+        ShowProgress("Finish in the browser", "This continues by itself once you have signed in.", _actions.Add("Cancel", false, cancel.Cancel));
 
         try
         {
@@ -878,7 +888,7 @@ internal sealed class AgentChat : IAsyncDisposable
     private async Task CloseHolderAsync(IAgent agent, string sessionId, string holder)
     {
         _isChoosing = false;
-        ShowNotice($"Closing {holder}…", string.Empty);
+        ShowProgress($"Closing {holder}…", string.Empty);
 
         try
         {

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:GroveGames.Canopy.App"
              x:Class="GroveGames.Canopy.App.Workspaces.WorkspaceView">
   <Grid x:Name="Layout">
     <Grid.ColumnDefinitions>
@@ -12,6 +13,7 @@
         <Panel x:Name="GameHost" />
         <Border x:Name="StatusPanel" Background="{StaticResource SurfaceBrush}">
           <StackPanel MaxWidth="420" Margin="16" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <app:Spinner x:Name="StatusWaiting" HorizontalAlignment="Center" />
             <TextBlock x:Name="StatusText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
             <SelectableTextBlock x:Name="StatusDetails" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
             <WrapPanel x:Name="StatusActions" ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center" HorizontalAlignment="Center" />

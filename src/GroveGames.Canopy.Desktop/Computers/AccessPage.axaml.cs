@@ -119,7 +119,11 @@ public sealed partial class AccessPage : UserControl
         }
 
         var remove = new Button { Content = "Remove", VerticalAlignment = VerticalAlignment.Center };
-        remove.Click += async (_, _) => await _access.RemoveDeviceAsync(device.Fingerprint);
+        remove.Click += async (_, _) =>
+        {
+            remove.IsEnabled = false;
+            await _access.RemoveDeviceAsync(device.Fingerprint);
+        };
         Grid.SetColumn(remove, 1);
         var row = new Border { Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { details, remove } } };
         row.Classes.Add("line");
@@ -135,6 +139,7 @@ public sealed partial class AccessPage : UserControl
 
         ProblemText.IsVisible = false;
         AccessSwitch.IsEnabled = false;
+        SwitchWaiting.IsVisible = true;
 
         try
         {
@@ -154,6 +159,7 @@ public sealed partial class AccessPage : UserControl
         }
 
         AccessSwitch.IsEnabled = true;
+        SwitchWaiting.IsVisible = false;
         HideCode();
         Refresh();
         ShowCode();

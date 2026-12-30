@@ -37,7 +37,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
         _frame = [];
         ClipToBounds = true;
         Focusable = true;
-        stream.RunningChanged += () => Dispatcher.UIThread.Post(() => RunningChanged?.Invoke());
+        stream.RunningChanged += () => Dispatcher.Post(() => RunningChanged?.Invoke());
         stream.FrameReady += Decode;
     }
 
@@ -60,7 +60,7 @@ internal sealed class StreamGameView : Control, IGameView, IThreadPoolWorkItem
     {
         if (_stream.TryTakeFrame(ref _frame, out var length) && Read(length))
         {
-            Dispatcher.UIThread.Post(_show, DispatcherPriority.Render);
+            Dispatcher.Post(_show, DispatcherPriority.Render);
             return;
         }
 

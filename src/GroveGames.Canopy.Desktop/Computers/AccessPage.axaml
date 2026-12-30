@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:GroveGames.Canopy.App"
              x:Class="GroveGames.Canopy.Desktop.Computers.AccessPage">
   <ScrollViewer>
     <StackPanel MaxWidth="760" Margin="32,24" Spacing="32">
@@ -8,9 +9,10 @@
         <TextBlock x:Name="BodyText" Classes="secondary" TextWrapping="Wrap" Margin="0,8,0,4" />
         <Border Classes="line">
           <StackPanel Spacing="8">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
               <TextBlock Text="Other devices can connect" VerticalAlignment="Center" />
-              <ToggleSwitch x:Name="AccessSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Other devices can connect" />
+              <app:Spinner x:Name="SwitchWaiting" Grid.Column="1" Classes="late" Margin="0,0,12,0" VerticalAlignment="Center" IsVisible="False" />
+              <ToggleSwitch x:Name="AccessSwitch" Grid.Column="2" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" AutomationProperties.Name="Other devices can connect" />
             </Grid>
             <SelectableTextBlock x:Name="ProblemText" Classes="notice" TextWrapping="Wrap" IsVisible="False" />
           </StackPanel>
