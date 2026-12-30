@@ -57,9 +57,9 @@ public sealed partial class WorkspaceView : UserControl
         _sizes.AddChosen += AddSize;
         _sizes.RemoveChosen += RemoveSize;
 
-        if (!layout.IsTouch && workspace.Info.EngineName.Length > 0)
+        if (workspace.Info.EngineName.Length > 0)
         {
-            _sizeButton = new GameSizeButton(workspace, _sizes, ShowSizes);
+            _sizeButton = new GameSizeButton(workspace, _sizes, ShowSizes, layout.IsTouch);
             chat.ShowSizeButton(_sizeButton);
         }
 
@@ -119,11 +119,6 @@ public sealed partial class WorkspaceView : UserControl
     {
         _menu.Add(new ChatMenuItem(RenameIcon, "Rename", () => RenameRequested?.Invoke()));
 
-        if (_layout.IsTouch && _workspace.Info.EngineName.Length > 0)
-        {
-            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizePage, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
-        }
-
         _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));
     }
 
@@ -132,15 +127,8 @@ public sealed partial class WorkspaceView : UserControl
         _sizes.Show(_workspaces.Sizes, _workspace.State.Size);
     }
 
-    private void ShowSizePage()
-    {
-        ShowSizes();
-        _menu.ShowPage("Game size", _sizes);
-    }
-
     private void CloseSizes()
     {
-        _menu.Close();
         _sizeButton?.Flyout!.Hide();
     }
 

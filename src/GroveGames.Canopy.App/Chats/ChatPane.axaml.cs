@@ -37,7 +37,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ChatMenu _menu;
     private readonly AgentOptionsButton _options;
     private readonly ModeButton _mode;
-    private readonly BranchLabel _branch;
+    private readonly ProjectLabel _project;
     private readonly bool _isTouch;
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
@@ -76,8 +76,6 @@ public sealed partial class ChatPane : UserControl
         InitializeComponent();
         Input.Margin = new Thickness(ClosedInputInset, 0, 0, 0);
 
-        Header.Text = workspace.Info.Name;
-        ShowEngine(workspace.Info);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         Input.PropertyChanged += OnInputChanged;
@@ -92,8 +90,8 @@ public sealed partial class ChatPane : UserControl
         UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
-        _branch = new BranchLabel();
-        (isTouch ? BranchHost : BelowBranchHost).Child = _branch;
+        _project = new ProjectLabel(workspace.Info);
+        (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
@@ -169,24 +167,11 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
-        BranchHost.IsVisible = !Input.IsFocused && !Activity.IsVisible && !SendingText.IsVisible;
+        ProjectHost.IsVisible = !Input.IsFocused && !Activity.IsVisible && !SendingText.IsVisible;
         GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
         GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
         GameDot.Classes.Set("attention", state.IsAsking);
         GameDot.Classes.Set("working", !state.IsAsking);
-    }
-
-    private void ShowEngine(WorkspaceInfo info)
-    {
-        if (info.EngineIcon.Length == 0)
-        {
-            return;
-        }
-
-        EngineIcon.IsVisible = true;
-        EngineIcon.Data = Geometry.Parse(info.EngineIcon);
-        ToolTip.SetTip(EngineIcon, info.EngineName);
-        AutomationProperties.SetName(EngineIcon, info.EngineName);
     }
 
     private void UseTouch()
@@ -235,7 +220,7 @@ public sealed partial class ChatPane : UserControl
     private void ShowState()
     {
         var state = _workspace.State;
-        _branch.Show(state.Branch, _workspace.Info.IsWorktree);
+        _project.ShowBranch(state.Branch);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);
@@ -243,12 +228,7 @@ public sealed partial class ChatPane : UserControl
         StopButton.IsVisible = state.IsWorking;
         ShowMessageBox();
 
-        if (_isTouch)
-        {
-            Header.Text = state.Title;
-            HeaderDetails.Text = _workspace.Info.Name;
-            HeaderDetails.IsVisible = state.Title != _workspace.Info.Name;
-        }
+        Header.Text = ChatView.IsVisible && _workspace.Messages.Count == 0 && state.Title == _workspace.Info.Name ? "New chat" : state.Title;
 
         if (!state.IsWorking)
         {
@@ -288,7 +268,7 @@ public sealed partial class ChatPane : UserControl
         ConnectionWaiting.IsVisible = _lost is not null && !isOffline;
         RetryButton.IsVisible = isOffline;
         GameHost.IsVisible = _lost is null;
-        BranchHost.IsVisible = _isTouch && !Input.IsFocused && !Activity.IsVisible && !isSending;
+        ProjectHost.IsVisible = _isTouch && !Input.IsFocused && !Activity.IsVisible && !isSending;
         ActivityRow.MinHeight = _lost is null ? 0 : _isTouch ? TouchLostHeight : LostHeight;
     }
 

@@ -1611,6 +1611,7 @@ public sealed class ChatPaneTests
             workspace.ShowBranch("canopy/Game-2");
 
             Assert.Contains("Worktree Game-2", VisibleText(window));
+            Assert.Contains("New chat", VisibleText(window));
             return Task.CompletedTask;
         });
     }
