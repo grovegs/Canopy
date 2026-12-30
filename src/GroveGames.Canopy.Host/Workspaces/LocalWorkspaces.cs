@@ -197,7 +197,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     {
         var engine = FindEngine(project.Directory);
 
-        var link = engine?.GetStream(project.Directory) is null ? _createLink(project) : null;
+        var link = engine?.GetStream(project.Directory) is null or ILinkedStream ? _createLink(project) : null;
         var workspace = new LocalWorkspace(project, _agents, engine, link, _sizes, _timeProvider);
         workspace.CloseRequested += OnCloseAnswered;
         _all.Add(workspace);
