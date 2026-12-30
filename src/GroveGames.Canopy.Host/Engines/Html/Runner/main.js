@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, session } = require("electron");
 const fs = require("fs");
 const net = require("net");
 const path = require("path");
+const { setTimeout: delay } = require("timers/promises");
 
 const allowed = new Set([
     "clipboard-sanitized-write",
@@ -10,6 +11,11 @@ const allowed = new Set([
     "pointerLock",
 ]);
 const frame = `data:text/html,${encodeURIComponent('<body style="margin:0;background:#000"><webview src="about:blank" style="position:fixed;width:100%;height:100%"></webview>')}`;
+const patience = 2000;
+const whenDrawn = `new Promise((drawn) => {
+    const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
+    document.readyState === "complete" ? draw() : addEventListener("load", draw);
+})`;
 const [port, secret] = process.env.CANOPY_PICTURES.split("/");
 delete process.env.CANOPY_PICTURES;
 const surfaces = process.env.CANOPY_SURFACES?.split("\n");
@@ -17,6 +23,7 @@ delete process.env.CANOPY_SURFACES;
 let window = null;
 let game = null;
 let isDrawn = false;
+let visits = 0;
 let dialog = null;
 let zoom = 1;
 let newest = null;
@@ -135,17 +142,26 @@ function start(contents) {
     game.on("did-navigate", async (_event, url) => {
         game.setZoomFactor(zoom);
 
-        if (isDrawn || url === "about:blank") {
+        if (url === "about:blank") {
             return;
         }
 
-        await game.debugger
-            .sendCommand("Runtime.evaluate", {
-                awaitPromise: true,
-                expression:
-                    "new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))",
-            })
-            .catch(() => {});
+        const visit = ++visits;
+        isDrawn = false;
+        await Promise.race([
+            game.debugger
+                .sendCommand("Runtime.evaluate", {
+                    awaitPromise: true,
+                    expression: whenDrawn,
+                })
+                .catch(() => delay(patience)),
+            delay(patience),
+        ]);
+
+        if (visit !== visits) {
+            return;
+        }
+
         isDrawn = true;
         window.webContents.invalidate();
     });
