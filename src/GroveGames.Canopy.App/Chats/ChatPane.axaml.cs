@@ -101,7 +101,7 @@ public sealed partial class ChatPane : UserControl
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
-        MenuHost.Child = _menu;
+        (isTouch ? CornerMenuHost : MenuHost).Child = _menu;
         Scroller.ScrollChanged += OnScrollChanged;
         EndButton.Click += (_, _) => Scroller.ScrollToEnd();
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
@@ -183,6 +183,8 @@ public sealed partial class ChatPane : UserControl
         HeaderRow.Margin = new Thickness(12, 8);
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
+        Corner.Classes.Add("capsule");
+        _menu.OpenToTheLeft();
         MessageBox.CornerRadius = new CornerRadius(28);
 
         _options.Padding = _mode.Padding = new Thickness(12, 0);

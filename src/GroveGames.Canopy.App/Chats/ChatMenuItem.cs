@@ -4,18 +4,22 @@ internal sealed class ChatMenuItem
 {
     private readonly string _icon;
     private readonly string _label;
+    private readonly bool _isPage;
     private readonly bool _startsGroup;
     private readonly Action _action;
     private readonly Func<bool>? _isEnabled;
+    private readonly Func<string>? _details;
 
     public string Icon => _icon;
     public string Label => _label;
 
+    public bool IsPage => _isPage;
     public bool StartsGroup => _startsGroup;
     public Action Action => _action;
     public bool IsEnabled => _isEnabled?.Invoke() ?? true;
+    public string Details => _details?.Invoke() ?? string.Empty;
 
-    public ChatMenuItem(string icon, string label, Action action, bool startsGroup = false, Func<bool>? isEnabled = null)
+    public ChatMenuItem(string icon, string label, Action action, bool startsGroup = false, bool isPage = false, Func<bool>? isEnabled = null, Func<string>? details = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(icon);
         ArgumentException.ThrowIfNullOrEmpty(label);
@@ -25,6 +29,8 @@ internal sealed class ChatMenuItem
         _label = label;
         _action = action;
         _startsGroup = startsGroup;
+        _isPage = isPage;
         _isEnabled = isEnabled;
+        _details = details;
     }
 }

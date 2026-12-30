@@ -13,7 +13,12 @@
         <TextBlock x:Name="Header" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <Decorator x:Name="SizeHost" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" />
-      <Decorator x:Name="UsageHost" Grid.Column="3" Margin="8,0,0,0" />
+      <Border x:Name="Corner" Grid.Column="3" Margin="8,0,0,0">
+        <StackPanel Orientation="Horizontal">
+          <Decorator x:Name="UsageHost" />
+          <Decorator x:Name="CornerMenuHost" />
+        </StackPanel>
+      </Border>
     </Grid>
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">

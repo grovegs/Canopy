@@ -14,19 +14,19 @@ internal sealed class GameSizeButton : Button
 
     protected override Type StyleKeyOverride => typeof(Button);
 
-    public GameSizeButton(IWorkspace workspace, GameSizeMenu menu, Action opening, bool isTouch)
+    public GameSizeButton(IWorkspace workspace, GameSizeMenu menu, Action opening)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(menu);
         ArgumentNullException.ThrowIfNull(opening);
 
         _workspace = workspace;
-        _text = new TextBlock { IsVisible = !isTouch };
+        _text = new TextBlock();
         var flyout = new Flyout { Content = new Decorator { Child = menu, Width = MenuWidth }, Placement = PlacementMode.BottomEdgeAlignedRight };
         flyout.Opening += (_, _) => opening();
         Flyout = flyout;
         Content = Icons.CreateLabel(Icons.Create(Icons.Size), _text);
-        Classes.AddRange(isTouch ? ["round", "quiet"] : ["pill", "quiet"]);
+        Classes.AddRange(["pill", "quiet"]);
         ToolTip.SetTip(this, "Size of the game");
         workspace.StateChanged += ShowSize;
         ShowSize();

@@ -9,6 +9,8 @@ namespace GroveGames.Canopy.App.Chats;
 internal sealed class ChatMenu : Button
 {
     private const string Dots = "M3,8 H3.01 M8,8 H8.01 M13,8 H13.01";
+    private const string Back = "M10,3 L5,8 L10,13";
+    private const string Forward = "M6,3 L11,8 L6,13";
     private const double MenuWidth = 250;
 
     private readonly List<ChatMenuItem> _items;
@@ -37,6 +39,21 @@ internal sealed class ChatMenu : Button
         _items.Add(item);
     }
 
+    public void ShowPage(string title, Control page)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(page);
+
+        _rows.Children.Clear();
+        _rows.Children.Add(CreateRow(Back, title, string.Empty, false, ShowItems));
+        _rows.Children.Add(page);
+    }
+
+    public void OpenToTheLeft()
+    {
+        _flyout.Placement = PlacementMode.BottomEdgeAlignedRight;
+    }
+
     public void Close()
     {
         _flyout.Hide();
@@ -53,7 +70,7 @@ internal sealed class ChatMenu : Button
                 _rows.Children.Add(new Separator());
             }
 
-            var row = CreateRow(item.Icon, item.Label, () => Run(item));
+            var row = CreateRow(item.Icon, item.Label, item.Details, item.IsPage, () => Run(item));
             row.IsEnabled = item.IsEnabled;
             _rows.Children.Add(row);
         }
@@ -61,17 +78,32 @@ internal sealed class ChatMenu : Button
 
     private void Run(ChatMenuItem item)
     {
-        Close();
+        if (!item.IsPage)
+        {
+            Close();
+        }
+
         item.Action();
     }
 
-    private static Button CreateRow(string icon, string label, Action action)
+    private static Button CreateRow(string icon, string label, string details, bool isPage, Action action)
     {
         var drawing = CreateDrawing(icon, 1.4);
         drawing.Margin = new Thickness(0, 0, 12, 0);
         var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        var more = new TextBlock { Text = details, VerticalAlignment = VerticalAlignment.Center };
+        more.Classes.Add("secondary");
         Grid.SetColumn(name, 1);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { drawing, name } };
+        Grid.SetColumn(more, 2);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Children = { drawing, name, more } };
+
+        if (isPage)
+        {
+            var arrow = CreateDrawing(Forward, 1.4);
+            arrow.Margin = new Thickness(6, 0, 0, 0);
+            Grid.SetColumn(arrow, 3);
+            row.Children.Add(arrow);
+        }
 
         var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         button.Classes.Add("menu");
