@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.Host.Workspaces;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace GroveGames.Canopy.App.Chats;
 
@@ -11,6 +12,7 @@ internal sealed class ProjectLabel : Decorator
 {
     private const string BranchIcon = "M4,5 V11 M12,5 V6 Q12,8 10,8 H4 M4,1 A2,2 0 1 1 4,5 A2,2 0 1 1 4,1 M4,11 A2,2 0 1 1 4,15 A2,2 0 1 1 4,11 M12,1 A2,2 0 1 1 12,5 A2,2 0 1 1 12,1";
     private const double PartSpacing = 14;
+    private const double IconSize = 16;
     private const double MaxNameWidth = 160;
     private const double MaxMenuWidth = 300;
 
@@ -18,8 +20,11 @@ internal sealed class ProjectLabel : Decorator
     private readonly FirstFitPanel _choices;
     private readonly Button? _button;
     private readonly StackPanel _menu;
+    private Control? _shortest;
     private string? _repository;
     private string? _branch;
+
+    public double NeededWidth => IsVisible && _shortest is not null ? _shortest.DesiredSize.Width : 0;
 
     public ProjectLabel(WorkspaceInfo info, bool isTouch = false)
     {
@@ -54,6 +59,7 @@ internal sealed class ProjectLabel : Decorator
         _branch = branch;
         _choices.Children.Clear();
         _menu.Children.Clear();
+        _shortest = null;
         var name = repository.Length > 0 ? repository : branch.Length > 0 ? _info.Name : string.Empty;
         IsVisible = name.Length > 0;
 
@@ -65,11 +71,12 @@ internal sealed class ProjectLabel : Decorator
         if (branch.Length > 0 && _button is null)
         {
             _choices.Children.Add(CreateChoice(name, CreateBranch(branch, double.PositiveInfinity)));
-            _choices.Children.Add(CreateChoice(name, CreateBranch(string.Empty, 0)));
+            _choices.Children.Add(CreateChoice(name, Icons.CreateLabel(CreateIcon(BranchIcon), new TextBlock { IsVisible = false })));
         }
 
-        _choices.Children.Add(CreateChoice(name, null));
-        _choices.Children.Add(CreateChoice(string.Empty, null));
+        _shortest = _choices.Children.Count > 0 ? _choices.Children[^1] : null;
+        _choices.Children.Add(CreateName(name));
+        _shortest ??= _choices.Children[^1];
         var project = _info.EngineName.Length > 0 ? $"{name}, {_info.EngineName}" : name;
         var details = branch.Length == 0 ? project : _info.IsWorktree ? $"{project}\nA separate copy of the project (git worktree) on the branch {branch}" : $"{project}\nGit branch {branch}";
 
@@ -109,18 +116,24 @@ internal sealed class ProjectLabel : Decorator
         }
     }
 
-    private StackPanel CreateChoice(string name, Control? branch)
+    private StackPanel CreateChoice(string name, Control branch)
+    {
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = PartSpacing, ClipToBounds = true, Children = { CreateName(name), branch } };
+    }
+
+    private DockPanel CreateName(string name)
     {
         var text = CreateText(name);
         text.MaxWidth = MaxNameWidth;
-        var choice = new StackPanel { Orientation = Orientation.Horizontal, Spacing = PartSpacing, ClipToBounds = true, Children = { _info.EngineIcon.Length > 0 ? CreateLabel(_info.EngineIcon, text) : text } };
+        var panel = new DockPanel { HorizontalSpacing = 8, ClipToBounds = true };
 
-        if (branch is not null)
+        if (_info.EngineIcon.Length > 0)
         {
-            choice.Children.Add(branch);
+            panel.Children.Add(CreateIcon(_info.EngineIcon));
         }
 
-        return choice;
+        panel.Children.Add(text);
+        return panel;
     }
 
     private static Control CreateBranch(string text, double maxWidth)
@@ -139,8 +152,14 @@ internal sealed class ProjectLabel : Decorator
 
     private static Control CreateLabel(string data, TextBlock text)
     {
+        return Icons.CreateLabel(CreateIcon(data), text);
+    }
+
+    private static Path CreateIcon(string data)
+    {
         var icon = Icons.Create(data);
+        icon.Width = icon.Height = IconSize;
         icon.Classes.Add("secondary");
-        return Icons.CreateLabel(icon, text);
+        return icon;
     }
 }

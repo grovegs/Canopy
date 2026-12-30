@@ -244,15 +244,15 @@ public sealed class ChatPaneTests
             StateChanged?.Invoke();
         }
 
-        public void ShowBranch(string branch, string repository = "")
+        public void ShowBranch(string branch, string repository = "", ImmutableArray<AgentOption> options = default)
         {
-            _state = CreateState(false, null, [], branch, repository);
+            _state = CreateState(false, null, [], branch, repository, options);
             StateChanged?.Invoke();
         }
 
-        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "", string repository = "")
+        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "", string repository = "", ImmutableArray<AgentOption> options = default)
         {
-            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue, default, repository);
+            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", "M1,8 H15", default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, options, queue, default, repository);
         }
 
         public IGameStream? OpenGame()
@@ -1638,8 +1638,7 @@ public sealed class ChatPaneTests
 
     [Theory]
     [InlineData(400, false, new[] { "Fireflies", "feature/softer-landing" })]
-    [InlineData(190, false, new[] { "Fireflies", "" })]
-    [InlineData(80, false, new[] { "Fireflies" })]
+    [InlineData(190, false, new[] { "Fireflies" })]
     [InlineData(400, true, new[] { "Fireflies" })]
     public Task Branch_WithoutRoomForItsFullName_IsOnlyItsIcon(double width, bool isTouch, string[] expected)
     {
@@ -1652,8 +1651,29 @@ public sealed class ChatPaneTests
             window.UpdateLayout();
 
             var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
-            Assert.Equal(expected, shown.GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
+            Assert.Equal(expected, shown.GetLogicalDescendants().OfType<TextBlock>().Where(static text => text.IsShown()).Select(static text => text.Text));
             window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(700)]
+    [InlineData(400)]
+    [InlineData(300)]
+    public Task Repository_ChatOfAnyWidth_KeepsItsWholeName(double width)
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            window.Width = width;
+            workspace.ShowBranch("feature/a-very-long-name-of-a-branch-for-softer-landing", "Fireflies", [new AgentOption("model", "Model", "big", [new AgentChoice("big", "A model with a long name", string.Empty)]), new AgentOption(AgentOption.ModeId, "Mode", "edits", [new AgentChoice("edits", "Accept edits", string.Empty)])]);
+            window.UpdateLayout();
+
+            var choices = window.GetLogicalDescendants().OfType<ProjectLabel>().Single().GetLogicalDescendants().OfType<FirstFitPanel>().Single();
+            Assert.All(choices.Children, static choice => Assert.True(choice.ClipToBounds));
+            var name = choices.Shown!.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Text == "Fireflies");
+            Assert.True(name.Bounds.Width > 0);
+            Assert.False(name.TextLayout.TextLines[0].HasCollapsed);
             return Task.CompletedTask;
         });
     }
