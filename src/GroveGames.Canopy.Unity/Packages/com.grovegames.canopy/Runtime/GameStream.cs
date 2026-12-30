@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using UnityEditor;
 using UnityEngine;
 
 namespace GroveGames.Canopy.Unity
@@ -7,6 +8,8 @@ namespace GroveGames.Canopy.Unity
     internal sealed class GameStream : MonoBehaviour
     {
         private const int DefaultFrameRate = 60;
+
+        private static readonly EditorApplication.CallbackFunction? s_wakeEditor = (EditorApplication.CallbackFunction?)Delegate.CreateDelegate(typeof(EditorApplication.CallbackFunction), typeof(EditorApplication), "SignalTick", false, false);
 
         private readonly RemoteInput _input;
         private CanopyLink? _link;
@@ -75,6 +78,7 @@ namespace GroveGames.Canopy.Unity
             }
 
             SurfacePlugin.KeepAwake(true);
+            EditorApplication.update += s_wakeEditor;
             _input.Start();
         }
 
@@ -87,6 +91,7 @@ namespace GroveGames.Canopy.Unity
 
             _isStreaming = false;
             _input.Stop();
+            EditorApplication.update -= s_wakeEditor;
             SurfacePlugin.KeepAwake(false);
             SurfacePlugin.SetSource(IntPtr.Zero);
             ReleaseTarget();

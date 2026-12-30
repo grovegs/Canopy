@@ -278,6 +278,7 @@ The hidden Editor needs:
 
 - Windows kept open but fully transparent and click-through, and no Dock icon (accessory policy).
 - An App Nap exemption (`NSActivityLatencyCritical`), or macOS throttles an app nobody sees.
+- **A wake-up on every update while Canopy shows the game.** While the screen of the Mac is locked, Unity wakes itself only 10 times a second, and so did the game someone played from another device. The package calls the Editor's own `EditorApplication.SignalTick` from `EditorApplication.update`: 10.0 frames a second became 58.6 (6000.7.0f1, macOS 15.4.1, 2026-12-30). It is not a public method, so the package goes on without it where it is missing. 6000.3.26f1 has it too, but was not measured.
 - **A clean exit:** leave Play mode, then quit.
 - **No dialogs**, because nobody could see them. What matters becomes a question in the tab (§5):
 
