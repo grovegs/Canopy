@@ -1,5 +1,5 @@
 ﻿using BenchmarkDotNet.Attributes;
-using GroveGames.Canopy.Host.Engines.Html;
+using GroveGames.Canopy.Host.Video;
 
 namespace DotnetBenchmark;
 
@@ -14,7 +14,7 @@ public class BrowserFrameBenchmarks
 
     public BrowserFrameBenchmarks()
     {
-        _source = new byte[HtmlPicture.GetLength(Width, Height)];
+        _source = new byte[Width * Height * 4];
         new Random(1).NextBytes(_source);
         _picture = [];
     }
@@ -22,6 +22,6 @@ public class BrowserFrameBenchmarks
     [Benchmark]
     public int Convert()
     {
-        return HtmlPicture.Convert(_source, Width, Height, isPlanar: true, isBt709: true, ref _picture);
+        return Nv12Picture.FromBgra(_source, Width, Height, ref _picture);
     }
 }

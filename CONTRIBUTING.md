@@ -28,7 +28,7 @@ Canopy leaves three things to the person: say what you want, play it, decide. Th
 
 ## Set up
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and Chrome or Edge for the tests of HTML games. [Node.js](https://nodejs.org) is only for the formatter of JSON and Markdown.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). The tests of HTML games download [Electron](https://www.electronjs.org) once into the temporary folder. [Node.js](https://nodejs.org) is only for the formatter of JSON and Markdown.
 
 ```bash
 git clone https://github.com/grovegs/Canopy.git
@@ -42,12 +42,13 @@ dotnet run --project src/GroveGames.Canopy.Desktop -- sandbox/HtmlGame
 
 Some parts need more:
 
-| Part                | How                                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Native AOT app      | `src/GroveGames.Canopy.Desktop/MacOS/bundle.sh`, needs the Xcode command line tools                         |
-| Installers          | `MacOS/dmg.sh`, `Windows/setup.ps1` and `Linux/package.sh` in the same project; each says what it needs     |
-| iOS and Android     | Not in `Canopy.slnx`, because they need workloads. See [the phone app](docs/install.md#the-phone-app)       |
-| Unity native plugin | `src/GroveGames.Canopy.Unity/Native/build.sh` after a change to `CanopySurface.mm`; commit the new `.dylib` |
+| Part                           | How                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Native AOT app                 | `src/GroveGames.Canopy.Desktop/MacOS/bundle.sh`, needs the Xcode command line tools                                             |
+| Installers                     | `MacOS/dmg.sh`, `Windows/setup.ps1` and `Linux/package.sh` in the same project; each says what it needs                         |
+| iOS and Android                | Not in `Canopy.slnx`, because they need workloads. See [the phone app](docs/install.md#the-phone-app)                           |
+| Unity native plugin            | `src/GroveGames.Canopy.Unity/Native/build.sh` after a change to `CanopySurface.mm`; commit the new `.dylib`                     |
+| Graphics module for HTML games | `src/GroveGames.Canopy.Host/Engines/Html/Native/build.sh` after a change to `CanopyPictures.mm`; commit the new `pictures.node` |
 
 ## Find your way
 

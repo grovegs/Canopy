@@ -74,38 +74,81 @@ public sealed unsafe class VideoColorsTests
     }
 
     [Theory]
-    [InlineData(2)]
-    [InlineData(16)]
-    [InlineData(54)]
-    public void FromBt709_EveryColor_LooksTheSame(int width)
+    [InlineData(1, 1)]
+    [InlineData(2, 3)]
+    [InlineData(16, 2)]
+    [InlineData(53, 3)]
+    public void FromBgra_EveryColor_LooksTheSame(int width, int height)
     {
         for (var number = 0; number < 512; number++)
         {
-            double[] pixel = [(number & 7) * 36 / 255.0, (number >> 3 & 7) * 36 / 255.0, (number >> 6) * 36 / 255.0];
-            var bright = 0.0722 * pixel[0] + 0.7152 * pixel[1] + 0.2126 * pixel[2];
-            var light = new byte[width * 2];
-            var color = new byte[width];
-            Array.Fill(light, (byte)Math.Round(16 + 219 * bright));
+            byte[] pixel = [(byte)((number & 7) * 36), (byte)((number >> 3 & 7) * 36), (byte)((number >> 6) * 36), 255];
+            var source = new byte[width * height * 4];
 
-            for (var i = 0; i < width; i++)
+            for (var i = 0; i < source.Length; i++)
             {
-                color[i] = (byte)Math.Round(128 + 224 * (i % 2 == 0 ? (pixel[0] - bright) / 1.8556 : (pixel[2] - bright) / 1.5748));
+                source[i] = pixel[i % 4];
             }
 
-            fixed (byte* first = light, second = color)
-            {
-                VideoColors.LightFromBt709(first, second, first, width);
-                VideoColors.LightFromBt709(first + width, second, first + width, width);
-                VideoColors.ColorFromBt709(second, width / 2);
-            }
+            byte[] frame = [];
+            var length = Nv12Picture.FromBgra(source, width, height, ref frame);
+            var picture = new byte[source.Length];
 
-            var picture = ToBgra(light, color, width, 2);
+            fixed (byte* target = picture)
+            {
+                Assert.True(Nv12Picture.TryShow(frame.AsSpan(0, length), (nint)target, width * 4));
+            }
 
             for (var i = 0; i < picture.Length; i++)
             {
-                Assert.InRange(picture[i], (i % 4 == 3 ? 255 : pixel[i % 4] * 255) - 6, (i % 4 == 3 ? 255 : pixel[i % 4] * 255) + 6);
+                Assert.InRange(picture[i], pixel[i % 4] - 5, pixel[i % 4] + 5);
             }
         }
+    }
+
+    [Fact]
+    public void FromBgra_WideAndNarrow_AreTheSame()
+    {
+        const int Width = 64;
+        const int Height = 6;
+        var source = new byte[Width * Height * 4];
+        new Random(1).NextBytes(source);
+        byte[] wide = [];
+        Nv12Picture.FromBgra(source, Width, Height, ref wide);
+
+        for (var x = 0; x < Width; x += 2)
+        {
+            var part = new byte[2 * Height * 4];
+
+            for (var y = 0; y < Height; y++)
+            {
+                source.AsSpan((y * Width + x) * 4, 8).CopyTo(part.AsSpan(y * 8));
+            }
+
+            byte[] narrow = [];
+            Nv12Picture.FromBgra(part, 2, Height, ref narrow);
+
+            for (var y = 0; y < Height * 3 / 2; y++)
+            {
+                Assert.Equal(narrow.AsSpan(Nv12Picture.HeaderSize + y * 2, 2), wide.AsSpan(Nv12Picture.HeaderSize + y * Width + x, 2));
+            }
+        }
+    }
+
+    [Fact]
+    public void FromBgra_ManyPictures_AllocatesNothing()
+    {
+        var source = new byte[320 * 200 * 4];
+        byte[] frame = [];
+        Nv12Picture.FromBgra(source, 320, 200, ref frame);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0; i < 100; i++)
+        {
+            Nv12Picture.FromBgra(source, 320, 200, ref frame);
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 
     [Theory]

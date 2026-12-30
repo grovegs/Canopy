@@ -222,7 +222,9 @@ jobs:
           Xvfb :9 -screen 0 1920x1080x24 > /dev/null 2>&1 &
           sleep 2
           DISPLAY=:9 openbox &
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
           DISPLAY=:9 dotnet test --nologo -maxcpucount:1
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=1
 
       - name: 📦 Build Installer
         shell: bash
@@ -249,7 +251,13 @@ jobs:
           kill -0 "${canopy}"
           DISPLAY=:7 xwininfo -root -tree | grep -q "\"${title}\""
           kill "${canopy}"
+          mkdir -p ~/.canopy
+          cp -r /tmp/canopy-test-browsers ~/.canopy/browsers
+          status=0
+          timeout 10 ~/.canopy/browsers/*/electron --ozone-platform=headless > /dev/null 2>&1 || status=$?
+          test "${status}" -eq 124
           sudo apt-get remove -y -qq "${app}"
+          test ! -e /etc/apparmor.d/canopy-browser
           test ! -e "/usr/bin/${app}"
 
       - name: 📤 Upload Installer

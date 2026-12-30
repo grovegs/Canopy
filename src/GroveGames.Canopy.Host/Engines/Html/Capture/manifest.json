@@ -1,8 +1,0 @@
-{
-  "manifest_version": 3,
-  "name": "Canopy",
-  "version": "1",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhlDuD+Awt0Z0dcNKdd++AUjCPXiXPfNNIEo9q0JPKQDcnugcRZ9A4Xxk7pVEKtT7jGg339G3IxEEDq2x8M+ZKu7lswPZTJezgrBaK6G6BUROLoX/Dua6Ev6HvPUdbZNXFpfDOlbGLoGrLjQoqENX63uDIDDhWExqtc80ghHbWN16CSWyDsAazj5dAoAX0beX4YCWMJ33AycEGBz2RGbpHntjALGgx/5IM7jpCvT06zVad9+ylzx6/1oQxy5AS7+vkraogEeAohy5kLGEQUwCSVcgW38IeP50EIpyW3PajVRBzmNyZ3uo6DC6ahfFRw6GMLtqHSVHR145Air2CAKRjQIDAQAB",
-  "permissions": ["tabCapture", "tabs"],
-  "host_permissions": ["http://127.0.0.1/*"]
-}

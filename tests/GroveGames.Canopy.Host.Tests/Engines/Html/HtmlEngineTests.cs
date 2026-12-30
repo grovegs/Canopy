@@ -16,19 +16,14 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         localStorage.setItem("level", "2");
         for (const type of ["pointerdown", "pointerup", "keydown", "keyup", "wheel"])
             addEventListener(type, e => console.log(type, e.code ?? "", e.key ?? "", e.clientX ?? "", e.clientY ?? "", e.button ?? ""));
+        addEventListener("wheel", e => console.log("delta", e.deltaX, e.deltaY));
         fetch("missing.json");
         addEventListener("keydown", e => { if (e.key === "a") console.log("answer", confirm("Leave?")); if (e.key === "x") null.f(); });
         setInterval(() => document.body.style.background = "#" + Math.floor(Math.random() * 4095).toString(16).padStart(3, "0"), 16);
         </script>
         """;
 
-    private sealed class TestTimeProvider : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            return System.CreateTimer(callback, state, dueTime == TimeSpan.FromSeconds(10) || dueTime == TimeSpan.FromSeconds(5) ? TimeSpan.FromMilliseconds(200) : dueTime, period);
-        }
-    }
+    private static readonly BrowserProgram s_program = new(Path.Combine(Path.GetTempPath(), "canopy-test-browsers"), new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, TimeProvider.System);
 
     private readonly string _directory;
     private readonly string _data;
@@ -46,7 +41,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Directory.CreateDirectory(_directory);
         File.WriteAllText(Path.Combine(_directory, "index.html"), Page);
         File.WriteAllText(Path.Combine(_directory, "game.js"), "console.log('version 1')");
-        _engine = new HtmlEngine(_data, TimeProvider.System);
+        _engine = new HtmlEngine(_data, TimeProvider.System, s_program);
         _stream = _engine.GetStream(_directory)!;
         _frame = [];
     }
@@ -64,7 +59,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
 
     private async Task OpenAsync()
     {
-        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
+        await s_program.AddAsync(BrowserRelease.FindForThisComputer()!.Value, Token);
         _stream.SetView(300, 200, 2);
         var result = await _engine.OpenAsync(_directory, string.Empty, Token);
         Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
@@ -87,6 +82,11 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     {
         var last = default(GameSize);
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
+    }
+
+    private Task WaitForGameAsync(GameSize size)
+    {
+        return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && ReadSize(_frame.AsSpan(0, length)) == size && _frame[Nv12Picture.HeaderSize + (size.Width * size.Height) - 1] > 100, () => $"The game is not in the picture of {size}.");
     }
 
     private static GameSize ReadSize(ReadOnlySpan<byte> frame)
@@ -141,9 +141,14 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         _stream.SendKey(0x1A, "w", true);
         _stream.SendKey(0x50, string.Empty, true);
         _stream.ResetInput();
+        await WaitForLogAsync("keyup ArrowLeft");
+        _stream.SendKey(0x07, "d", true);
+        await WaitForLogAsync("keydown KeyD d");
+        _stream.SendKey(0x07, "d", false);
+        await WaitForLogAsync("keyup KeyD");
         _stream.SendScroll(0, -1);
 
-        await WaitForLogAsync("wheel");
+        await WaitForLogAsync("delta 0 50");
         var log = ReadLog();
         Assert.Contains("pointerdown   150 50 2", log);
         Assert.Contains("pointerup   150 50 2", log);
@@ -151,6 +156,86 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.Contains("keydown ArrowLeft ArrowLeft", log);
         Assert.Contains("keyup KeyW", log);
         Assert.Contains("keyup ArrowLeft", log);
+    }
+
+    [Fact]
+    public async Task Resize_LayerDrawnOnlyOnce_StaysInThePicture()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="margin:0;background:#000;overflow:hidden"><script src="game.js"></script><canvas id="still" width="2000" height="2000" style="position:absolute"></canvas><canvas id="moving" width="9" height="9" style="position:absolute"></canvas>
+            <script>
+            const once = still.getContext("2d");
+            once.fillStyle = "#fff";
+            once.fillRect(0, 0, 2000, 2000);
+            const context = moving.getContext("2d");
+            setInterval(() => { context.fillStyle = "#" + Math.floor(Math.random() * 4095).toString(16).padStart(3, "0"); context.fillRect(0, 0, 9, 9); }, 16);
+            </script>
+            """, Token);
+        await OpenAsync();
+        await WaitForGameAsync(new GameSize(600, 400));
+
+        foreach (var size in (GameSize[])[new GameSize(390, 844), new GameSize(433, 611), new GameSize(390, 844)])
+        {
+            _stream.SetView(size.Width, size.Height, 2);
+            await WaitForGameAsync(new GameSize(size.Width * 2, size.Height * 2));
+        }
+    }
+
+    [Fact]
+    public async Task PointerLock_OfThePage_KeepsThePlaceAndTellsTheMovement()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="margin:0;height:100vh;background:#e8a060"><script src="game.js"></script><canvas width="10" height="10"></canvas>
+            <script>
+            const canvas = document.querySelector("canvas");
+            document.onpointerlockchange = () => console.log("lock", document.pointerLockElement === canvas);
+            onmousedown = () => document.pointerLockElement ? document.exitPointerLock() : canvas.requestPointerLock();
+            onmousemove = e => console.log("move", e.movementX, e.movementY, e.clientX, e.target.tagName);
+            </script>
+            """, Token);
+        await OpenAsync();
+        await WaitForGameAsync(new GameSize(600, 400));
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("lock true");
+        _stream.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0.6, 0.55);
+        await WaitForLogAsync("move 30 10 150 CANVAS");
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.6, 0.55);
+        await WaitForLogAsync("lock false");
+        _stream.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0.5, 0.55);
+        await WaitForLogAsync("move -30 0 150 BODY");
+    }
+
+    [Fact]
+    public async Task FullScreen_OfThePage_KeepsTheSize()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="background:#e8a060"><script src="game.js"></script>
+            <script>onmousedown = () => document.body.requestFullscreen().then(() => console.log("full", innerWidth, innerHeight), e => console.log("no", e));</script>
+            """, Token);
+        await OpenAsync();
+        await WaitForGameAsync(new GameSize(600, 400));
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+
+        await WaitForLogAsync("full 300 200");
+    }
+
+    [Fact]
+    public async Task ChangedFile_PageThatAsksBeforeItLeaves_Reloads()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="background:#e8a060"><script src="game.js"></script>
+            <script>onbeforeunload = e => { e.preventDefault(); e.returnValue = "stay"; }; onmousedown = () => console.log("pressed");</script>
+            """, Token);
+        await OpenAsync();
+        await WaitForFrameAsync(new GameSize(600, 400));
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pressed");
+
+        await File.WriteAllTextAsync(Path.Combine(_directory, "game.js"), "console.log('version 2')", Token);
+
+        await WaitForLogAsync("version 2");
     }
 
     [Fact]
@@ -163,11 +248,12 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         _stream.SetView(1500, 1500, 2);
 
         await _engine.ResizeAsync(_directory, new GameSize(1080, 1920), Token);
+        await WaitForFrameAsync(new GameSize(2160, 3840));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
         await WaitForLogAsync("pointerdown   540 960 0");
-        await WaitForFrameAsync(new GameSize(2160, 3840));
 
         await _engine.ResizeAsync(_directory, default, Token);
+        await WaitForFrameAsync(new GameSize(3000, 3000));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
         await WaitForLogAsync("pointerdown   750 750 0");
     }
@@ -303,27 +389,47 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Open_BrowserThatDoesNotAnswer_IsStartedAgain()
+    public async Task Open_GameThatAnotherBrowserSaved_BringsWhatItSaved()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("The test browser is a shell script.");
-            return;
-        }
+        await OpenAsync();
+        await WaitForLogAsync("saved null");
+        await _engine.CloseAsync(_directory, string.Empty, Token);
+        var project = new Project(_directory, _data);
+        Directory.CreateDirectory(Path.GetDirectoryName(project.OldPagePath)!);
+        Directory.Move(project.PagePath, project.OldPagePath);
 
-        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
-        var script = Path.Combine(_data, "browser.sh");
-        Directory.CreateDirectory(_data);
-        await File.WriteAllTextAsync(script, $"#!/bin/sh\necho start >> \"$0.log\"\n[ $(wc -l < \"$0.log\") -eq 1 ] && exec sleep 60\nexec \"{Browser.Find()}\" \"$@\"\n", Token);
-        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var engine = new HtmlEngine(_data, new TestTimeProvider(), script);
-        var stream = engine.GetStream(_directory)!;
+        await OpenAsync();
+
+        await WaitForLogAsync("saved 2");
+        Assert.True(Directory.Exists(Path.Combine(project.OldPagePath, "Local Storage")));
+    }
+
+    [Fact]
+    public async Task Open_WithoutABrowser_AsksToAddIt()
+    {
+        var engine = new HtmlEngine(_data, TimeProvider.System);
 
         var result = await engine.OpenAsync(_directory, string.Empty, Token);
 
-        Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
-        await WaitForAsync(() => stream.IsRunning);
-        Assert.Equal(2, (await File.ReadAllLinesAsync(script + ".log", Token)).Length);
-        await engine.CloseAsync(_directory, string.Empty, CancellationToken.None);
+        Assert.Equal(EngineStatus.Question, result.Status);
+        Assert.Equal(["Add the browser"], result.Choices.Select(static choice => choice.Label));
+        Assert.False(Directory.Exists(Path.Combine(_data, "browsers")));
+    }
+
+    [Fact]
+    public async Task Open_WithAnOlderBrowser_AsksToUpdateItOrUsesIt()
+    {
+        var added = await s_program.AddAsync(BrowserRelease.FindForThisComputer()!.Value, Token);
+        var folder = Path.Combine(Path.GetTempPath(), "canopy-test-browsers", BrowserRelease.Version);
+        var older = Path.Combine(_data, "browsers", "1.0.0");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(older, Path.GetRelativePath(folder, added)))!);
+        await File.WriteAllTextAsync(Path.Combine(older, Path.GetRelativePath(folder, added)), "nothing", Token);
+        var engine = new HtmlEngine(_data, TimeProvider.System);
+
+        var result = await engine.OpenAsync(_directory, string.Empty, Token);
+
+        Assert.Equal(["Update the browser", "Not now"], result.Choices.Select(static choice => choice.Label));
+        var kept = await engine.OpenAsync(_directory, result.Choices[1].Value, Token);
+        Assert.Equal(EngineStatus.Failed, kept.Status);
     }
 }

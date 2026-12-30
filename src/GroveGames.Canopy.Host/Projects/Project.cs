@@ -22,8 +22,9 @@ public sealed partial class Project
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
     public string ConsoleLogPath => Path.Combine(_dataDirectory, "console.log");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
-    public string BrowserPath => Path.Combine(_dataDirectory, "browser");
-    public string CapturePath => Path.Combine(_dataDirectory, "capture");
+    public string PagePath => Path.Combine(_dataDirectory, "page");
+    public string OldPagePath => Path.Combine(_dataDirectory, "browser", "Default");
+    public string RunnerPath => Path.Combine(_dataDirectory, "runner");
     public string GodotPath => Path.Combine(_dataDirectory, "godot");
     public string FilesPath => Path.Combine(_dataDirectory, "files");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");

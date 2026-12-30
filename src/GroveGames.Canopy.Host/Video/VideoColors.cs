@@ -13,12 +13,6 @@ internal static unsafe class VideoColors
     private const short BlueFromU = 129;
     private const short Half = 32;
     private const int Shift = 6;
-    private const short LightFromU = 25;
-    private const short LightFromV = 49;
-    private const short UFromU = -3;
-    private const short UFromV = -28;
-    private const short VFromU = -19;
-    private const short VFromV = -4;
 
     public static void ToBgra(byte* light, nint lightStride, byte* color, nint colorStride, byte* target, nint targetStride, int width, int height)
     {
@@ -67,46 +61,17 @@ internal static unsafe class VideoColors
         }
     }
 
-    // BT.709 weighs red, green and blue differently, so its light depends on the color here. Both are in steps of 1/256.
-    public static void LightFromBt709(byte* light, byte* color, byte* target, int width)
+    public static void FromBgra(byte* source, nint sourceStride, byte* light, nint lightStride, byte* color, nint colorStride, int width, int height)
     {
-        var x = 0;
-
-        for (; x <= width - Vector128<byte>.Count; x += Vector128<byte>.Count)
+        for (var y = 0; y < height; y++)
         {
-            var y = Vector128.Load(light + x);
-            var (u, v) = SplitColor(color + x);
-            var change = (u * LightFromU + v * LightFromV + Vector128.Create((short)128)) >> 8;
-            var lower = Vector128.WidenLower(y).AsInt16() + Twice(change, false);
-            var upper = Vector128.WidenUpper(y).AsInt16() + Twice(change, true);
-            Vector128.Store(Vector128.Narrow(CutToByte(lower).AsUInt16(), CutToByte(upper).AsUInt16()), target + x);
+            LightFromBgra(source + y * sourceStride, light + y * lightStride, width);
         }
 
-        for (; x < width; x++)
+        for (var y = 0; y < height; y += 2)
         {
-            target[x] = (byte)Math.Clamp(light[x] + (((color[x & ~1] - 128) * LightFromU + (color[x | 1] - 128) * LightFromV + 128) >> 8), 0, 255);
-        }
-    }
-
-    public static void ColorFromBt709(byte* color, int count)
-    {
-        var x = 0;
-
-        for (; x <= count - Vector128<ushort>.Count; x += Vector128<ushort>.Count)
-        {
-            var (u, v) = SplitColor(color + x * 2);
-            var half = Vector128.Create((short)128);
-            var newU = CutToByte(u + half + ((u * UFromU + v * UFromV + half) >> 8));
-            var newV = CutToByte(v + half + ((u * VFromU + v * VFromV + half) >> 8));
-            Vector128.Store((newU | (newV << 8)).AsByte(), color + x * 2);
-        }
-
-        for (; x < count; x++)
-        {
-            var u = color[x * 2] - 128;
-            var v = color[x * 2 + 1] - 128;
-            color[x * 2] = (byte)Math.Clamp(u + 128 + ((u * UFromU + v * UFromV + 128) >> 8), 0, 255);
-            color[x * 2 + 1] = (byte)Math.Clamp(v + 128 + ((u * VFromU + v * VFromV + 128) >> 8), 0, 255);
+            var row = source + y * sourceStride;
+            ColorFromBgra(row, y + 1 < height ? row + sourceStride : row, color + y / 2 * colorStride, width);
         }
     }
 
@@ -122,6 +87,88 @@ internal static unsafe class VideoColors
     private static Vector128<short> CutToByte(Vector128<short> value)
     {
         return Vector128.Min(Vector128.Max(value, Vector128<short>.Zero), Vector128.Create((short)255));
+    }
+
+    private static void LightFromBgra(byte* source, byte* target, int width)
+    {
+        var x = 0;
+
+        for (; x <= width - Vector128<byte>.Count; x += Vector128<byte>.Count)
+        {
+            var lower = Vector128.Narrow(GetLight(source + x * 4), GetLight(source + x * 4 + 16));
+            var upper = Vector128.Narrow(GetLight(source + x * 4 + 32), GetLight(source + x * 4 + 48));
+            Vector128.Store(Vector128.Narrow(lower, upper), target + x);
+        }
+
+        for (; x < width; x++)
+        {
+            target[x] = (byte)((source[x * 4] * 25 + source[x * 4 + 1] * 129 + source[x * 4 + 2] * 66 + 128 >> 8) + 16);
+        }
+    }
+
+    private static void ColorFromBgra(byte* first, byte* second, byte* target, int width)
+    {
+        var x = 0;
+
+        for (; x <= width - Vector128<byte>.Count; x += Vector128<byte>.Count)
+        {
+            var lower = GetColor(first + x * 4, second + x * 4);
+            var upper = GetColor(first + x * 4 + 32, second + x * 4 + 32);
+            Vector128.Store(Vector128.Narrow(lower, upper), target + x);
+        }
+
+        for (; x < width; x += 2)
+        {
+            var next = Math.Min(x + 1, width - 1);
+            var blue = Average(first, second, x, next, 0);
+            var green = Average(first, second, x, next, 1);
+            var red = Average(first, second, x, next, 2);
+            target[x] = (byte)((blue * 112 - green * 74 - red * 38 + 128 >> 8) + 128);
+            target[x + 1] = (byte)((red * 112 - green * 94 - blue * 18 + 128 >> 8) + 128);
+        }
+    }
+
+    private static int Average(byte* first, byte* second, int x, int next, int channel)
+    {
+        return first[x * 4 + channel] + first[next * 4 + channel] + second[x * 4 + channel] + second[next * 4 + channel] + 2 >> 2;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> GetLight(byte* source)
+    {
+        var pixels = Vector128.Load(source).AsUInt16();
+        var blueRed = ((pixels & Vector128.Create((ushort)0xFF)) * Vector128.Create(66u << 16 | 25u).AsUInt16()).AsUInt32();
+        var green = ((pixels >>> 8) * Vector128.Create(129u).AsUInt16()).AsUInt32();
+        var sum = (blueRed & Vector128.Create(0xFFFFu)) + (blueRed >>> 16) + green;
+        return ((sum + Vector128.Create(128u)) >>> 8) + Vector128.Create(16u);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ushort> GetColor(byte* first, byte* second)
+    {
+        var blueRed = AverageOfFour(first, second, 0);
+        var green = AverageOfFour(first, second, 8).AsInt32();
+        var blue = (blueRed & Vector128.Create(0xFFFFu)).AsInt32();
+        var red = (blueRed >>> 16).AsInt32();
+        var half = Vector128.Create(128);
+        var u = ((blue * 112 - green * 74 - red * 38 + half) >> 8) + half;
+        var v = ((red * 112 - green * 94 - blue * 18 + half) >> 8) + half;
+        return (u | (v << 16)).AsUInt16();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> AverageOfFour(byte* first, byte* second, int shift)
+    {
+        var mask = Vector128.Create(shift == 0 ? 0x00FF00FFu : 0x000000FFu);
+        var left = AddNeighbours(((Vector128.Load(first).AsUInt32() >>> shift) & mask) + ((Vector128.Load(second).AsUInt32() >>> shift) & mask));
+        var right = AddNeighbours(((Vector128.Load(first + 16).AsUInt32() >>> shift) & mask) + ((Vector128.Load(second + 16).AsUInt32() >>> shift) & mask));
+        return ((Vector128.Narrow(left, right).AsUInt16() + Vector128.Create((ushort)2)) >>> 2).AsUInt32();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ulong> AddNeighbours(Vector128<uint> values)
+    {
+        return (values.AsUInt64() & Vector128.Create(0xFFFFFFFFul)) + (values.AsUInt64() >>> 32);
     }
 
     private static void RowToBgra(byte* light, byte* color, byte* target, int width)
