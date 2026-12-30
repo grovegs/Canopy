@@ -6,7 +6,7 @@ public sealed class VideoLibrary
 {
     public const string Notice = "OpenH264 Video Codec provided by Cisco Systems, Inc.";
 
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(15);
 
     private readonly string _directory;
     private readonly string _offPath;

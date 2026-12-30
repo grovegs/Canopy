@@ -1,9 +1,9 @@
-﻿using System.Buffers.Binary;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Engines.Html;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Html;
 
@@ -58,7 +58,8 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     {
         Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
         _stream.SetView(300, 200, 2);
-        Assert.Equal(EngineStatus.Open, (await _engine.OpenAsync(_directory, string.Empty, Token)).Status);
+        var result = await _engine.OpenAsync(_directory, string.Empty, Token);
+        Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
         await WaitForLogAsync("version 1");
         await WaitForAsync(() => _stream.IsRunning);
     }
@@ -80,16 +81,9 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
     }
 
-    private static GameSize ReadSize(ReadOnlySpan<byte> jpeg)
+    private static GameSize ReadSize(ReadOnlySpan<byte> frame)
     {
-        var position = 2;
-
-        while (jpeg[position + 1] is not (0xC0 or 0xC2))
-        {
-            position += 2 + BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 2)..]);
-        }
-
-        return new GameSize(BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(jpeg[(position + 5)..]));
+        return Nv12Picture.TryRead(frame, out var width, out var height, out _) ? new GameSize(width, height) : default;
     }
 
     private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
@@ -112,8 +106,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
 
         await WaitForAsync(() => Volatile.Read(ref frames) > 20);
         Assert.True(_stream.TryTakeFrame(ref _frame, out var length));
-        Assert.Equal([0xFF, 0xD8, 0xFF], _frame[..3]);
-        Assert.True(length > 100);
+        Assert.Equal(new GameSize(600, 400), ReadSize(_frame.AsSpan(0, length)));
 
         _stream.SetPaused(true);
         await Task.Delay(200, Token);
@@ -198,6 +191,60 @@ public sealed class HtmlEngineTests : IAsyncLifetime
 
         Assert.Equal(EngineStatus.Open, (await _engine.WaitAsync(_directory, EngineStatus.Question, Token)).Status);
         await WaitForLogAsync("answer false");
+    }
+
+    [Theory]
+    [InlineData(1, 300, 200)]
+    [InlineData(1.5, 450, 300)]
+    public async Task Frame_OfThePage_HasItsColors(double scale, int width, int height)
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="margin:0;background:#e8a060"><script src="game.js"></script>
+            <div style="position:absolute;left:150px;width:151px;height:201px;background:#141">.</div>
+            <script>let on = 0; setInterval(() => document.querySelector("div").textContent = on++, 16);</script>
+            """, Token);
+        await OpenAsync();
+        _stream.SetView(301, 201, scale);
+        var size = new GameSize(width, height);
+        await WaitForFrameAsync(size);
+        await WaitForFrameAsync(size);
+        await WaitForFrameAsync(size);
+
+        var pixels = new byte[size.Width * size.Height * 4];
+        unsafe
+        {
+            fixed (byte* target = pixels)
+            {
+                Assert.True(Nv12Picture.TryShow(_frame.AsSpan(0, Nv12Picture.GetLength(size.Height, size.Width)), (nint)target, size.Width * 4));
+            }
+        }
+
+        AssertColor([0x60, 0xA0, 0xE8], 0.25);
+        AssertColor([0x11, 0x44, 0x11], 0.75);
+
+        void AssertColor(byte[] color, double x)
+        {
+            var place = (size.Height / 2 * size.Width + (int)(size.Width * x)) * 4;
+
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.InRange(pixels[place + i], color[i] - 5, color[i] + 5);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Resize_PageThatNeverMoves_StillSendsItsPicture()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), "<body style=\"background:#e8a060\"><script src=\"game.js\"></script>still", Token);
+        await OpenAsync();
+
+        foreach (var size in (GameSize[])[new GameSize(400, 300), new GameSize(200, 400), new GameSize(600, 200)])
+        {
+            await Task.Delay(100, Token);
+            _stream.SetView(size.Width, size.Height, 1);
+            await WaitForFrameAsync(size);
+        }
     }
 
     [Fact]

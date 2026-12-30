@@ -114,9 +114,9 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.TurnEnded += OnTurnEnded;
     }
 
-    public GameViewer? OpenGame(bool takesPictures = false)
+    public GameViewer? OpenGame()
     {
-        return _game?.Open(takesPictures: takesPictures);
+        return _game?.Open();
     }
 
     public void Resize(GameSize size)

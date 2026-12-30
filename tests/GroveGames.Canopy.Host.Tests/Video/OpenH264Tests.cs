@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Tests.Video;
 
 public sealed class OpenH264Tests : IAsyncLifetime
 {
-    private const string Picture = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCABAAQADASIAAhEBAxEB/8QAGAABAAMBAAAAAAAAAAAAAAAAAAYICgn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAGQEBAQADAQAAAAAAAAAAAAAAAAgDBgoJ/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AtwAk9UgAAAAADOGArRHYAAAAAC8ADI1MAAAAABEwElukgAAAAAB2IAY3lOAAAAAAzhgK0R2AAAAAAvAAyNTAAAAAARMBJbpIAAAAAAdiAGN5TgAAAAAM4YCtEdgAAAAALwAMjUwAAAAAETASW6SAAAAAAHYgBjeU4AAAAADOGArRHYAAAAAC8ADI1MAAAAABEwElukgAAAAAB//Z";
     private static readonly byte[][] s_colors = [[96, 160, 232], [33, 36, 20], [90, 100, 60], [0, 0, 255]];
 
     private readonly SemaphoreSlim _encoded;
@@ -46,15 +45,35 @@ public sealed class OpenH264Tests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
+    private static byte[] CreatePicture(int width = 256, int height = 64)
+    {
+        var frame = new byte[Nv12Picture.GetLength(height, width)];
+        Nv12Picture.WriteHeader(frame, width, height, width);
+
+        for (var y = 0; y < height * 3 / 2; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var color = s_colors[x * s_colors.Length / width];
+                var value = y < height ? 16 + 0.0979 * color[0] + 0.5041 * color[1] + 0.2568 * color[2]
+                    : x % 2 == 0 ? 128 + 0.4392 * color[0] - 0.2910 * color[1] - 0.1482 * color[2]
+                    : 128 - 0.0714 * color[0] - 0.3678 * color[1] + 0.4392 * color[2];
+                frame[Nv12Picture.HeaderSize + y * width + x] = (byte)Math.Round(value);
+            }
+        }
+
+        return frame;
+    }
+
     private OpenH264Encoder CreateEncoder()
     {
         return new OpenH264Encoder(4_000_000, () => _encoded.Release());
     }
 
-    private ReadOnlyMemory<byte> Encode(OpenH264Encoder encoder, byte[] jpeg, long time)
+    private ReadOnlyMemory<byte> Encode(OpenH264Encoder encoder, byte[] input, long time)
     {
         byte[] buffer = [];
-        Assert.True(encoder.TrySubmit(jpeg, time));
+        Assert.True(encoder.TrySubmit(input, time));
         Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
         return encoder.TryTake(ref buffer, out var length) ? buffer.AsMemory(0, length) : default;
     }
@@ -88,7 +107,7 @@ public sealed class OpenH264Tests : IAsyncLifetime
 
         for (var i = 0; i < frames; i++)
         {
-            Assert.True(decoder.TryDecode(Encode(encoder, Convert.FromBase64String(Picture), i * 16).Span));
+            Assert.True(decoder.TryDecode(Encode(encoder, CreatePicture(), i * 16).Span));
         }
 
         AssertColors(pictures);
@@ -98,18 +117,18 @@ public sealed class OpenH264Tests : IAsyncLifetime
     public void Decode_WithTheHardwareOfApple_HasTheSameColors()
     {
         Assert.SkipUnless(AppleMedia.IsSupported, "Only macOS and iOS have it.");
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         var pictures = new FrameBuffer();
         using var encoder = CreateEncoder();
         using var hardware = new AppleVideoDecoder(pictures, static () => { });
-        Assert.True(hardware.TryDecode(Encode(encoder, jpeg, 0).Span));
-        Assert.True(hardware.TryDecode(Encode(encoder, jpeg, 16).Span));
+        Assert.True(hardware.TryDecode(Encode(encoder, input, 0).Span));
+        Assert.True(hardware.TryDecode(Encode(encoder, input, 16).Span));
         AssertColors(pictures);
 
         using var hardwareEncoder = new AppleVideoEncoder(4_000_000, static () => { });
         using var decoder = new OpenH264Decoder(pictures, static () => { });
         byte[] frame = [];
-        Assert.True(hardwareEncoder.TrySubmit(jpeg, 0));
+        Assert.True(hardwareEncoder.TrySubmit(input, 0));
         hardwareEncoder.Finish();
         Assert.True(hardwareEncoder.TryTake(ref frame, out var length));
         Assert.True(decoder.TryDecode(frame.AsSpan(0, length)));
@@ -119,7 +138,7 @@ public sealed class OpenH264Tests : IAsyncLifetime
     [Fact]
     public void Encode_OnlyTheFirstFrameAndRequestedOnes_NeedNoOthers()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = CreateEncoder();
         var starts = new List<bool>();
 
@@ -130,7 +149,7 @@ public sealed class OpenH264Tests : IAsyncLifetime
                 encoder.RequestKeyFrame();
             }
 
-            starts.Add(VideoStream.IsStart(Encode(encoder, jpeg, i * 16).Span));
+            starts.Add(VideoStream.IsStart(Encode(encoder, input, i * 16).Span));
         }
 
         Assert.Equal([true, false, false, true], starts);
@@ -139,57 +158,56 @@ public sealed class OpenH264Tests : IAsyncLifetime
     [Fact]
     public void Decode_WithoutTheStart_FailsAndGoesOnWithTheNextStart()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = CreateEncoder();
         using var decoder = new OpenH264Decoder(new FrameBuffer(), static () => { });
-        Encode(encoder, jpeg, 0);
+        Encode(encoder, input, 0);
 
-        Assert.False(decoder.TryDecode(Encode(encoder, jpeg, 16).Span));
+        Assert.False(decoder.TryDecode(Encode(encoder, input, 16).Span));
         Assert.False(decoder.TryDecode([1, 2, 3]));
 
         encoder.RequestKeyFrame();
-        Assert.True(decoder.TryDecode(Encode(encoder, jpeg, 32).Span));
+        Assert.True(decoder.TryDecode(Encode(encoder, input, 32).Span));
     }
 
     [Fact]
-    public void Encode_NotAJpeg_GoesOnWithTheNextPicture()
+    public void Submit_NotAPicture_TakesTheNextOne()
     {
         using var encoder = CreateEncoder();
 
-        Assert.True(Encode(encoder, [1, 2, 3, 4], 0).IsEmpty);
-        Assert.False(Encode(encoder, Convert.FromBase64String(Picture), 16).IsEmpty);
-        Assert.True(Encode(encoder, [1, 2, 3, 4], 32).IsEmpty);
-        Assert.False(Encode(encoder, Convert.FromBase64String(Picture), 48).IsEmpty);
+        Assert.False(encoder.TrySubmit([1, 2, 3, 4], 0));
+        Assert.False(encoder.TrySubmit(CreatePicture(8, 8), 0));
+        Assert.False(Encode(encoder, CreatePicture(), 16).IsEmpty);
     }
 
     [Fact]
     public void Submit_TwoFramesWait_TakesNoMoreUntilOneIsTaken()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = CreateEncoder();
         byte[] frame = [];
-        Assert.True(encoder.TrySubmit(jpeg, 0));
-        Assert.True(encoder.TrySubmit(jpeg, 16));
+        Assert.True(encoder.TrySubmit(input, 0));
+        Assert.True(encoder.TrySubmit(input, 16));
         Assert.False(encoder.CanSubmit);
-        Assert.False(encoder.TrySubmit(jpeg, 32));
+        Assert.False(encoder.TrySubmit(input, 32));
 
         Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
         Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
         Assert.True(encoder.TryTake(ref frame, out _));
         Assert.True(VideoStream.IsStart(frame));
-        Assert.True(encoder.TrySubmit(jpeg, 48));
+        Assert.True(encoder.TrySubmit(input, 48));
     }
 
     [Fact]
     public void Dispose_WhileFramesAreRead_DoesNotEncodeThem()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
 
         for (var i = 0; i < 50; i++)
         {
             var encoder = CreateEncoder();
-            encoder.TrySubmit(jpeg, 0);
-            encoder.TrySubmit(jpeg, 16);
+            encoder.TrySubmit(input, 0);
+            encoder.TrySubmit(input, 16);
             encoder.Dispose();
         }
     }

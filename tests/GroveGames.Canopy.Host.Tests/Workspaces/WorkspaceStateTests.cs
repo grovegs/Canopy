@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -36,6 +37,18 @@ public sealed class WorkspaceStateTests
         Assert.Equal("second\n\nthird", state.Waiting!.Text);
         Assert.Equal(["/a.png", "/b.png"], state.Waiting.Files);
         Assert.Null(Create().Waiting);
+    }
+
+    [Fact]
+    public void HideGame_RunningGame_OnlyChangesTheGame()
+    {
+        var state = new WorkspaceState("Game", "main", true, true, false, true, true, true, "Reading", "Claude", "M0", new GameSize(100, 200), null, new WorkspaceNotice("Runs", string.Empty, []), null, null, [], [new WaitingMessage(1, "next", [])]);
+
+        var hidden = state.HideGame(new WorkspaceNotice("Hidden", string.Empty, []));
+
+        Assert.Equal((false, "Hidden"), (hidden.IsGameRunning, hidden.Engine.Text));
+        Assert.Equal((state.Title, state.Branch, state.IsStarted, state.IsWorking, state.HasSaved, state.CanChooseAgent, state.Activity, state.AgentName, state.Size), (hidden.Title, hidden.Branch, hidden.IsStarted, hidden.IsWorking, hidden.HasSaved, hidden.CanChooseAgent, hidden.Activity, hidden.AgentName, hidden.Size));
+        Assert.Equal("next", Assert.Single(hidden.Queue).Text);
     }
 
     [Fact]

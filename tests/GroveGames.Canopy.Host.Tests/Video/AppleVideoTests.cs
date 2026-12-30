@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Tests.Video;
 
 public sealed class AppleVideoTests
 {
-    private const string Picture = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCABAAQADASIAAhEBAxEB/8QAGAABAAMBAAAAAAAAAAAAAAAAAAYICgn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAGQEBAQADAQAAAAAAAAAAAAAAAAgDBgoJ/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AtwAk9UgAAAAADOGArRHYAAAAAC8ADI1MAAAAABEwElukgAAAAAB2IAY3lOAAAAAAzhgK0R2AAAAAAvAAyNTAAAAAARMBJbpIAAAAAAdiAGN5TgAAAAAM4YCtEdgAAAAALwAMjUwAAAAAETASW6SAAAAAAHYgBjeU4AAAAADOGArRHYAAAAAC8ADI1MAAAAABEwElukgAAAAAB//Z";
     private static readonly byte[][] s_colors = [[96, 160, 232], [33, 36, 20], [90, 100, 60], [0, 0, 255]];
 
     public AppleVideoTests()
@@ -13,12 +12,32 @@ public sealed class AppleVideoTests
         Assert.SkipUnless(AppleMedia.IsSupported, "Only macOS and iOS have it.");
     }
 
-    private static bool TryEncode(AppleVideoEncoder encoder, ReadOnlySpan<byte> jpeg, long time, out ReadOnlyMemory<byte> frame)
+    private static byte[] CreatePicture(int width = 256, int height = 64)
+    {
+        var frame = new byte[Nv12Picture.GetLength(height, width)];
+        Nv12Picture.WriteHeader(frame, width, height, width);
+
+        for (var y = 0; y < height * 3 / 2; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var color = s_colors[x * s_colors.Length / width];
+                var value = y < height ? 16 + 0.0979 * color[0] + 0.5041 * color[1] + 0.2568 * color[2]
+                    : x % 2 == 0 ? 128 + 0.4392 * color[0] - 0.2910 * color[1] - 0.1482 * color[2]
+                    : 128 - 0.0714 * color[0] - 0.3678 * color[1] + 0.4392 * color[2];
+                frame[Nv12Picture.HeaderSize + y * width + x] = (byte)Math.Round(value);
+            }
+        }
+
+        return frame;
+    }
+
+    private static bool TryEncode(AppleVideoEncoder encoder, ReadOnlySpan<byte> input, long time, out ReadOnlyMemory<byte> frame)
     {
         byte[] buffer = [];
         frame = default;
 
-        if (!encoder.TrySubmit(jpeg, time))
+        if (!encoder.TrySubmit(input, time))
         {
             return false;
         }
@@ -54,7 +73,7 @@ public sealed class AppleVideoTests
 
         for (var i = 0; i < frames; i++)
         {
-            Assert.True(TryEncode(encoder, Convert.FromBase64String(Picture), i * 16, out var frame));
+            Assert.True(TryEncode(encoder, CreatePicture(), i * 16, out var frame));
             Assert.True(decoder.TryDecode(frame.Span));
         }
 
@@ -68,7 +87,7 @@ public sealed class AppleVideoTests
     [Fact]
     public void Encode_OnlyTheFirstFrameAndRequestedOnes_NeedNoOthers()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
         var starts = new List<bool>();
 
@@ -79,7 +98,7 @@ public sealed class AppleVideoTests
                 encoder.RequestKeyFrame();
             }
 
-            Assert.True(TryEncode(encoder, jpeg, i * 16, out var frame));
+            Assert.True(TryEncode(encoder, input, i * 16, out var frame));
             starts.Add(VideoStream.IsStart(frame.Span));
         }
 
@@ -89,23 +108,23 @@ public sealed class AppleVideoTests
     [Fact]
     public void Decode_WithoutTheStart_FailsAndGoesOnWithTheNextStart()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
         var pictures = new FrameBuffer();
         using var decoder = new AppleVideoDecoder(pictures, static () => { });
-        TryEncode(encoder, jpeg, 0, out _);
-        TryEncode(encoder, jpeg, 16, out var second);
+        TryEncode(encoder, input, 0, out _);
+        TryEncode(encoder, input, 16, out var second);
         Assert.False(decoder.TryDecode(second.Span));
         Assert.False(decoder.TryDecode([1, 2, 3]));
 
         encoder.RequestKeyFrame();
-        TryEncode(encoder, jpeg, 32, out var start);
+        TryEncode(encoder, input, 32, out var start);
 
         Assert.True(decoder.TryDecode(start.Span));
     }
 
     [Fact]
-    public void Encode_NotAJpeg_Fails()
+    public void Encode_NotAPicture_Fails()
     {
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
 
@@ -115,7 +134,7 @@ public sealed class AppleVideoTests
     [Fact]
     public void EncodeAndDecode_ManyFrames_AllocateNothing()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
         var pictures = new FrameBuffer();
         using var decoder = new AppleVideoDecoder(pictures, static () => { });
@@ -137,7 +156,7 @@ public sealed class AppleVideoTests
         {
             for (var i = 0; i < 60; i++)
             {
-                encoder.TrySubmit(jpeg, (round * 60 + i) * 16);
+                encoder.TrySubmit(input, (round * 60 + i) * 16);
                 encoder.Finish();
                 encoder.TryTake(ref frame, out var length);
                 decoder.TryDecode(frame.AsSpan(0, length));
@@ -148,18 +167,18 @@ public sealed class AppleVideoTests
     [Fact]
     public void Submit_TwoFramesWait_TakesNoMoreUntilOneIsTaken()
     {
-        var jpeg = Convert.FromBase64String(Picture);
+        var input = CreatePicture();
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
         byte[] frame = [];
-        Assert.True(encoder.TrySubmit(jpeg, 0));
-        Assert.True(encoder.TrySubmit(jpeg, 16));
+        Assert.True(encoder.TrySubmit(input, 0));
+        Assert.True(encoder.TrySubmit(input, 16));
         encoder.Finish();
 
         Assert.False(encoder.CanSubmit);
-        Assert.False(encoder.TrySubmit(jpeg, 32));
+        Assert.False(encoder.TrySubmit(input, 32));
 
         Assert.True(encoder.TryTake(ref frame, out _));
         Assert.True(VideoStream.IsStart(frame));
-        Assert.True(encoder.TrySubmit(jpeg, 48));
+        Assert.True(encoder.TrySubmit(input, 48));
     }
 }

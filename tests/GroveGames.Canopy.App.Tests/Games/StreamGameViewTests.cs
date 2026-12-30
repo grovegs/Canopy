@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 using SkiaSharp;
 
 namespace GroveGames.Canopy.App.Tests.Games;
@@ -74,12 +75,18 @@ public sealed class StreamGameViewTests
         }
     }
 
-    private static byte[] Encode(SKColor color)
+    private static byte[] Encode(byte light, byte u, byte v)
     {
-        using var bitmap = new SKBitmap(80, 60);
-        bitmap.Erase(color);
-        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
-        return data.ToArray();
+        var frame = new byte[Nv12Picture.GetLength(60, 80)];
+        Nv12Picture.WriteHeader(frame, 80, 60, 80);
+        frame.AsSpan(Nv12Picture.HeaderSize, 80 * 60).Fill(light);
+
+        for (var i = Nv12Picture.HeaderSize + 80 * 60; i < frame.Length; i += 2)
+        {
+            (frame[i], frame[i + 1]) = (u, v);
+        }
+
+        return frame;
     }
 
     private static Task RunAsync(Func<Window, StreamGameView, TestStream, Task> test)
@@ -111,10 +118,10 @@ public sealed class StreamGameViewTests
     {
         return RunAsync(async (window, view, stream) =>
         {
-            stream.Show(Encode(SKColors.Blue));
+            stream.Show(Encode(41, 240, 110));
             await WaitForAsync(() => view.ShownFrames == 1);
             stream.Show([1, 2, 3]);
-            stream.Show(Encode(SKColors.Red));
+            stream.Show(Encode(81, 90, 240));
             await WaitForAsync(() => view.ShownFrames == 2);
 
             using var picture = new MemoryStream();

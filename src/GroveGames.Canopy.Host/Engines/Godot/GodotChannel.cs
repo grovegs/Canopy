@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Threading.Channels;
+using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Engines.Godot;
 

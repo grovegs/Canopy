@@ -8,7 +8,6 @@ namespace GroveGames.Canopy.Host.Video;
 
 internal sealed unsafe class AppleVideoEncoder : IVideoEncoder
 {
-    private const uint Jpeg = 0x6A706567;
     private const uint H264 = 0x61766331;
     private const uint ValidTime = 1;
     private const int TicksPerSecond = 1000;
@@ -25,15 +24,13 @@ internal sealed unsafe class AppleVideoEncoder : IVideoEncoder
     private readonly Lock _lock;
     private readonly byte[][] _frames;
     private readonly int[] _lengths;
-    private ApplePictureDecoder? _pictures;
+    private ApplePicturePool? _pictures;
     private nint _session;
     private int _first;
     private int _count;
     private int _working;
     private int _width;
     private int _height;
-    private int _jpegWidth;
-    private int _jpegHeight;
     private int _bitRate;
     private volatile bool _needsKeyFrame;
     private bool _disposed;
@@ -83,17 +80,31 @@ internal sealed unsafe class AppleVideoEncoder : IVideoEncoder
         _needsKeyFrame = true;
     }
 
-    public bool TrySubmit(ReadOnlySpan<byte> jpeg, long time)
+    public bool TrySubmit(ReadOnlySpan<byte> frame, long time)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (!CanSubmit || !JpegSize.TryRead(jpeg, out var width, out var height) || !PrepareJpeg(width, height))
+        if (!CanSubmit || !Nv12Picture.TryRead(frame, out var width, out var height, out var stride) || width < 2 || height < 2)
         {
             return false;
         }
 
-        var pixels = _pictures!.Decode(jpeg);
-        return pixels != 0 && TrySubmit(pixels, time);
+        if (_pictures is null || _pictures.Width != (width & ~1) || _pictures.Height != (height & ~1))
+        {
+            _pictures?.Dispose();
+            _pictures = new ApplePicturePool(width, height);
+        }
+
+        var pixels = _pictures.Create();
+
+        if (pixels == 0)
+        {
+            return false;
+        }
+
+        var isSubmitted = TryFill(pixels, frame[Nv12Picture.HeaderSize..], width & ~1, height, stride) && TrySubmit(pixels, time);
+        CFRelease(pixels);
+        return isSubmitted;
     }
 
     public bool TrySubmit(nint pixels, long time)
@@ -170,25 +181,27 @@ internal sealed unsafe class AppleVideoEncoder : IVideoEncoder
         _self.Free();
     }
 
-    private bool PrepareJpeg(int width, int height)
+    private static bool TryFill(nint pixels, ReadOnlySpan<byte> picture, int width, int height, int stride)
     {
-        if (_pictures is not null && width == _jpegWidth && height == _jpegHeight)
-        {
-            return true;
-        }
-
-        nint format;
-
-        if (CMVideoFormatDescriptionCreate(0, Jpeg, width, height, 0, &format) != 0)
+        if (CVPixelBufferLockBaseAddress(pixels, 0) != 0)
         {
             return false;
         }
 
-        _pictures?.Dispose();
-        _pictures = new ApplePictureDecoder(format, ApplePictureDecoder.VideoRange420);
-        _jpegWidth = width;
-        _jpegHeight = height;
-        return true;
+        CopyPlane(picture, stride, pixels, 0, width, height & ~1);
+        CopyPlane(picture[(height * stride)..], stride, pixels, 1, width, height / 2);
+        return CVPixelBufferUnlockBaseAddress(pixels, 0) == 0;
+    }
+
+    private static void CopyPlane(ReadOnlySpan<byte> source, int sourceStride, nint pixels, nuint plane, int width, int height)
+    {
+        var target = CVPixelBufferGetBaseAddressOfPlane(pixels, plane);
+        var stride = (nint)CVPixelBufferGetBytesPerRowOfPlane(pixels, plane);
+
+        for (var y = 0; y < height; y++)
+        {
+            source.Slice(y * sourceStride, width).CopyTo(new Span<byte>(target + y * stride, width));
+        }
     }
 
     private bool Prepare(int width, int height)

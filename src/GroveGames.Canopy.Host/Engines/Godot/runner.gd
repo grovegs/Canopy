@@ -3,23 +3,91 @@ extends SceneTree
 
 enum Phase { MOVED, PRESSED, RELEASED }
 
-# Pictures on their way from the GPU or being encoded.
-const MAX_WORK := 8
+const MAX_WORK := 4
 const SOCKET := "game.sock"
 const MAX_FPS := 60
-const QUALITY := 0.85
 const MAX_SILENCE := 10.0
 const MAX_STEP := 0.25
 const SCENE_SETTING := "application/run/main_scene"
 
+# What Canopy takes: a mark, the width, the height and the stride, then the light of every pixel, then one color for four pixels (NV12, BT.601).
+const MARK := 0x3231564E
+
+const COMPUTE_SHADER := """#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D source;
+layout(set = 0, binding = 1, std430) writeonly buffer Target { uint data[]; };
+layout(push_constant) uniform Settings { ivec2 size; int stride; int is_linear; };
+
+vec3 read(ivec2 place) {
+	vec3 color = texelFetch(source, min(place, size - 1), 0).rgb;
+	if (is_linear == 0) return color;
+	color = clamp(color, 0.0, 1.0);
+	return mix(1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThan(color, vec3(0.0031308)));
+}
+
+uint light(vec3 color) {
+	return uint(dot(color, vec3(65.481, 128.553, 24.966)) + 16.5);
+}
+
+void main() {
+	ivec2 group = ivec2(gl_GlobalInvocationID.xy);
+	int x = group.x * 4;
+	int y = group.y * 2;
+	if (x >= stride || y >= size.y) return;
+	uint first = 0u, second = 0u, colors = 0u;
+	for (int i = 0; i < 4; i += 2) {
+		vec3 a = read(ivec2(x + i, y)), b = read(ivec2(x + i + 1, y));
+		vec3 c = read(ivec2(x + i, y + 1)), d = read(ivec2(x + i + 1, y + 1));
+		first |= (light(a) | light(b) << 8) << (8 * i);
+		second |= (light(c) | light(d) << 8) << (8 * i);
+		vec3 mean = (a + b + c + d) * 0.25;
+		uint u = uint(dot(mean, vec3(-37.797, -74.203, 112.0)) + 128.5);
+		uint v = uint(dot(mean, vec3(112.0, -93.786, -18.214)) + 128.5);
+		colors |= (u | v << 8) << (8 * i);
+	}
+	int row = stride / 4;
+	data[y * row + group.x] = first;
+	if (y + 1 < size.y) data[(y + 1) * row + group.x] = second;
+	data[(size.y + group.y) * row + group.x] = colors;
+}"""
+
+# The same without compute shaders: each pixel it draws holds four bytes.
+const CANVAS_SHADER := """shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+uniform sampler2D source : filter_nearest, repeat_disable;
+uniform ivec2 size;
+
+vec3 read(ivec2 place) {
+	return texelFetch(source, min(place, size - 1), 0).rgb;
+}
+
+float get_light(vec3 color) {
+	return (dot(color, vec3(65.481, 128.553, 24.966)) + 16.0) / 255.0;
+}
+
+vec2 mean(ivec2 place) {
+	vec3 color = (read(place) + read(place + ivec2(1, 0)) + read(place + ivec2(0, 1)) + read(place + ivec2(1, 1))) * 0.25;
+	return vec2(dot(color, vec3(-37.797, -74.203, 112.0)) + 128.0, dot(color, vec3(112.0, -93.786, -18.214)) + 128.0) / 255.0;
+}
+
+void fragment() {
+	ivec2 place = ivec2(FRAGCOORD.xy);
+	int x = place.x * 4;
+	if (place.y < size.y) {
+		COLOR = vec4(get_light(read(ivec2(x, place.y))), get_light(read(ivec2(x + 1, place.y))), get_light(read(ivec2(x + 2, place.y))), get_light(read(ivec2(x + 3, place.y))));
+	} else {
+		int y = (place.y - size.y) * 2;
+		COLOR = vec4(mean(ivec2(x, y)), mean(ivec2(x + 2, y)));
+	}
+}"""
+
 var _buttons: Dictionary[int, bool] = {}
 var _keys: Dictionary[int, int] = {}
 var _pointer := Vector2.ZERO
-var _last := PackedByteArray()
 var _commands: Array[Array] = []
-var _tasks: Array[int] = []
 var _reading := 0
-var _drawn := 0
+var _size := Vector2i.ZERO
 var _stream := StreamPeerUDS.new()
 var _sender := Thread.new()
 var _ready := Semaphore.new()
@@ -27,8 +95,20 @@ var _mutex := Mutex.new()
 
 # The mutex guards these. Only the newest picture waits.
 var _picture := PackedByteArray()
-var _newest := 0
+var _header := PackedByteArray()
+var _is_new := false
 var _is_closing := false
+
+var _shader := RID()
+var _pipeline := RID()
+var _sampler := RID()
+var _target := RID()
+
+var _viewport := RID()
+var _canvas := RID()
+var _item := RID()
+var _material := RID()
+var _canvas_shader := RID()
 
 var _silence := 0.0
 var _paused := false
@@ -71,7 +151,6 @@ func _initialize() -> void:
 # A long pause is a scene that loads, so a frame counts for little.
 func _process(delta: float) -> bool:
 	_silence += minf(delta, MAX_STEP)
-	_finish_tasks()
 
 	var commands := _commands
 	_commands = []
@@ -123,106 +202,172 @@ func _apply(message: String, data: Array) -> void:
 # The game goes on without a picture when nobody looks.
 func _set_paused(paused: bool) -> void:
 	_paused = paused
-	_last = PackedByteArray()
+	_mutex.lock()
+	_is_new = true
+	_mutex.unlock()
 	RenderingServer.render_loop_enabled = not paused
 
 
 func _on_drawn() -> void:
-	if _paused or _reading + _tasks.size() >= MAX_WORK:
+	if _paused or _reading >= MAX_WORK:
 		return
 
-	_drawn += 1
 	var device := RenderingServer.get_rendering_device()
-	var texture := root.get_texture()
 
-	if device != null:
-		var id := RenderingServer.texture_get_rd_texture(texture.get_rid())
-		var format := device.texture_get_format(id)
-
-		if format.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
-			var size := Vector2i(format.width, format.height)
-
-			if device.texture_get_data_async(id, 0, _on_read.bind(size, _drawn)) == OK:
-				_reading += 1
-				return
-
-	# The compatibility renderer and HDR have no fast way, so the game waits for the picture.
-	var image := texture.get_image()
-
-	if image == null or image.is_empty():
+	if device == null:
+		_read_canvas()
 		return
 
-	image.convert(Image.FORMAT_RGBA8)
-	_encode_later(image.get_data(), image.get_size(), _drawn)
+	var texture := RenderingServer.texture_get_rd_texture(root.get_texture().get_rid())
+	var format := device.texture_get_format(texture)
+	var size := Vector2i(format.width, format.height)
+
+	if _convert(device, texture, size, format.format == RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT) and device.buffer_get_data_async(_target, _on_read.bind(size)) == OK:
+		_reading += 1
 
 
-func _on_read(data: PackedByteArray, size: Vector2i, number: int) -> void:
+func _on_read(data: PackedByteArray, size: Vector2i) -> void:
 	_reading -= 1
-	_encode_later(data, size, number)
+	_show(data, size)
 
 
-# A picture that did not change is not sent again.
-func _encode_later(data: PackedByteArray, size: Vector2i, number: int) -> void:
-	_tasks.append(WorkerThreadPool.add_task(_encode.bind(data, _last, size, number)))
-	_last = data
-
-
-# A task nobody waits for keeps its picture in memory for good.
-func _finish_tasks() -> void:
-	for index: int in range(_tasks.size() - 1, -1, -1):
-		if WorkerThreadPool.is_task_completed(_tasks[index]):
-			WorkerThreadPool.wait_for_task_completion(_tasks[index])
-			_tasks.remove_at(index)
-
-
-# On another thread, where several run at once. A picture that was overtaken by a newer one is left out.
-func _encode(data: PackedByteArray, last: PackedByteArray, size: Vector2i, number: int) -> void:
-	if data == last or data.size() != size.x * size.y * 4:
-		return
-
-	var picture := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, data).save_jpg_to_buffer(QUALITY)
+func _show(data: PackedByteArray, size: Vector2i) -> void:
 	_mutex.lock()
-
-	if number > _newest:
-		_newest = number
-		_picture = picture
-
+	_picture = data
+	_header = PackedInt32Array([MARK, size.x, size.y, _get_stride(size)]).to_byte_array()
 	_mutex.unlock()
 	_ready.post()
 
 
+func _get_stride(size: Vector2i) -> int:
+	return (size.x + 7) & ~7
+
+
+func _get_rows(size: Vector2i) -> int:
+	return size.y + (size.y + 1) / 2
+
+
+func _convert(device: RenderingDevice, texture: RID, size: Vector2i, is_linear: bool) -> bool:
+	if not _shader.is_valid():
+		var source := RDShaderSource.new()
+		source.source_compute = COMPUTE_SHADER
+		_shader = device.shader_create_from_spirv(device.shader_compile_spirv_from_source(source))
+
+		if not _shader.is_valid():
+			return false
+
+		_pipeline = device.compute_pipeline_create(_shader)
+		_sampler = device.sampler_create(RDSamplerState.new())
+
+	var stride := _get_stride(size)
+
+	if _size != size:
+		if _target.is_valid():
+			device.free_rid(_target)
+
+		_target = device.storage_buffer_create(stride * _get_rows(size))
+		_size = size
+
+	var input := RDUniform.new()
+	input.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	input.binding = 0
+	input.add_id(_sampler)
+	input.add_id(texture)
+	var output := RDUniform.new()
+	output.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	output.binding = 1
+	output.add_id(_target)
+	var list := device.compute_list_begin()
+	device.compute_list_bind_compute_pipeline(list, _pipeline)
+	device.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader, 0, [input, output]), 0)
+	device.compute_list_set_push_constant(list, PackedInt32Array([size.x, size.y, stride, int(is_linear)]).to_byte_array(), 16)
+	device.compute_list_dispatch(list, (stride / 4 + 7) / 8, ((size.y + 1) / 2 + 7) / 8, 1)
+	device.compute_list_end()
+	return true
+
+
+# The compatibility renderer has no way to read without waiting, but this is a third of the data.
+func _read_canvas() -> void:
+	var size := root.size
+
+	if _size == size:
+		var image := RenderingServer.texture_2d_get(RenderingServer.viewport_get_texture(_viewport))
+
+		if image != null and not image.is_empty():
+			_show(image.get_data(), size)
+
+		return
+
+	_size = size
+	var area := Vector2i(_get_stride(size) / 4, _get_rows(size))
+
+	if not _viewport.is_valid():
+		_canvas_shader = RenderingServer.shader_create()
+		RenderingServer.shader_set_code(_canvas_shader, CANVAS_SHADER)
+		_material = RenderingServer.material_create()
+		RenderingServer.material_set_shader(_material, _canvas_shader)
+		_canvas = RenderingServer.canvas_create()
+		_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(_item, _canvas)
+		RenderingServer.canvas_item_set_material(_item, _material)
+		_viewport = RenderingServer.viewport_create()
+		RenderingServer.viewport_attach_canvas(_viewport, _canvas)
+		RenderingServer.viewport_set_transparent_background(_viewport, true)
+		RenderingServer.viewport_set_update_mode(_viewport, RenderingServer.VIEWPORT_UPDATE_ALWAYS)
+		RenderingServer.viewport_set_active(_viewport, true)
+
+	RenderingServer.material_set_param(_material, "source", root.get_texture().get_rid())
+	RenderingServer.material_set_param(_material, "size", size)
+	RenderingServer.canvas_item_clear(_item)
+	RenderingServer.canvas_item_add_rect(_item, Rect2(Vector2.ZERO, area), Color.WHITE)
+	RenderingServer.viewport_set_size(_viewport, area.x, area.y)
+
+
 # On a thread of its own, which may wait for Canopy. The debugger connection is too slow for this: it sleeps for 7 ms at a time.
 func _send_pictures() -> void:
+	var last := PackedByteArray()
+
 	while true:
 		_ready.wait()
 		_mutex.lock()
 		var picture := _picture
+		var header := _header
+		var is_new := _is_new
 		var is_closing := _is_closing
 		_picture = PackedByteArray()
+		_is_new = _is_new and picture.is_empty()
 		_mutex.unlock()
 
 		if is_closing:
 			return
 
-		if picture.is_empty():
+		if picture.is_empty() or (picture == last and not is_new):
 			continue
 
-		_stream.put_32(picture.size())
+		last = picture
+		_stream.put_32(header.size() + picture.size())
 
-		if _stream.put_data(picture) != OK:
+		if _stream.put_data(header) != OK or _stream.put_data(picture) != OK:
 			return
 
 
 func _finalize() -> void:
-	for task: int in _tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
-
 	if _sender.is_started():
 		_mutex.lock()
 		_is_closing = true
 		_mutex.unlock()
 		_ready.post()
 		_sender.wait_to_finish()
+
+	var device := RenderingServer.get_rendering_device()
+
+	for id: RID in [_target, _sampler, _pipeline, _shader]:
+		if device != null and id.is_valid():
+			device.free_rid(id)
+
+	for id: RID in [_viewport, _item, _canvas, _material, _canvas_shader]:
+		if id.is_valid():
+			RenderingServer.free_rid(id)
 
 
 func _send_pointer(phase: int, button: int, position: Vector2) -> void:

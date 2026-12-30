@@ -144,6 +144,9 @@ internal static unsafe partial class AppleMedia
     public static partial nuint CVPixelBufferGetBytesPerRow(nint pixels);
 
     [LibraryImport(CoreVideo)]
+    public static partial nuint CVPixelBufferGetBytesPerRowOfPlane(nint pixels, nuint plane);
+
+    [LibraryImport(CoreVideo)]
     public static partial nuint CVPixelBufferGetWidth(nint pixels);
 
     [LibraryImport(CoreVideo)]

@@ -79,11 +79,6 @@ public sealed class SharedGameTests
         {
             PictureReady?.Invoke(picture);
         }
-
-        public void SetWanted(bool jpegs, bool pictures)
-        {
-            Calls.Add($"wanted {jpegs} {pictures}");
-        }
     }
 
     private static byte[]? Take(GameViewer viewer)
@@ -215,42 +210,27 @@ public sealed class SharedGameTests
     }
 
     [Fact]
-    public void Picture_VideoAndJpegViewer_EachGetsItsOwnKind()
+    public void Picture_OfTheGraphicsCard_GoesToWhoeverWatches()
     {
         Assert.SkipUnless(AppleMedia.IsSupported, "Only macOS and iOS have pictures.");
         var stream = new TestPictureStream();
         var game = new SharedGame(stream);
-        using var video = game.Open(takesPictures: true);
-        using var jpeg = game.Open();
-        video.SetPaused(false);
-        Assert.Contains("wanted False True", stream.Calls);
-        jpeg.SetPaused(false);
-        Assert.Contains("wanted True True", stream.Calls);
-
+        using var first = game.Open();
+        using var late = game.Open();
+        first.SetPaused(false);
         var picture = AppleMedia.CreateNumber(1);
-        stream.ShowPicture(picture);
-        stream.Show([1]);
 
-        Assert.True(video.TryTakePicture(out var taken));
+        stream.ShowPicture(picture);
+
+        Assert.True(first.TryTakePicture(out var taken));
         Assert.Equal(picture, taken);
-        Assert.False(video.TryTakePicture(out _));
-        Assert.Null(Take(video));
-        Assert.False(jpeg.TryTakePicture(out _));
-        Assert.Equal([1], Take(jpeg));
+        AppleMedia.CFRelease(taken);
+        Assert.False(first.TryTakePicture(out _));
+        Assert.Null(Take(first));
+        Assert.False(late.TryTakePicture(out _));
+        late.SetPaused(false);
+        Assert.True(late.TryTakePicture(out taken));
         AppleMedia.CFRelease(taken);
         AppleMedia.CFRelease(picture);
-    }
-
-    [Fact]
-    public void Picture_StreamWithoutThem_VideoViewerGetsJpegs()
-    {
-        var stream = new TestStream();
-        var game = new SharedGame(stream);
-        using var video = game.Open(takesPictures: true);
-        video.SetPaused(false);
-
-        stream.Show([1]);
-
-        Assert.Equal([1], Take(video));
     }
 }

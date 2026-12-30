@@ -87,6 +87,8 @@ internal sealed class Browser : IAsyncDisposable
 
             "--disable-features=MacAppCodeSignClone",
             "--no-startup-window",
+            "--enable-unsafe-extension-debugging",
+            "--allowlisted-extension-id=" + HtmlCapture.Id,
         ];
         var input = commands.GetClientHandleAsString();
         var output = messages.GetClientHandleAsString();

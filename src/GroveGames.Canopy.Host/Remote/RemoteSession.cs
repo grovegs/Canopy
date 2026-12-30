@@ -5,7 +5,6 @@ using System.Threading.Channels;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
-using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;
@@ -118,9 +117,9 @@ public sealed class RemoteSession
 
                 foreach (var (id, tab) in _tabs)
                 {
-                    while (tab.TryTakeFrame(ref _frame, out var kind, out var length))
+                    while (tab.TryTakeVideo(ref _frame, out var length))
                     {
-                        RemoteMessage.WriteFrameHeader(header, kind, id);
+                        RemoteMessage.WriteFrameHeader(header, RemoteMessageKind.Video, id);
                         await _connection.SendAsync(header, _frame.AsMemory(0, length), CancellationToken.None).ConfigureAwait(false);
                     }
                 }
@@ -386,7 +385,7 @@ public sealed class RemoteSession
         {
             if (!_tabs.ContainsKey(workspace.Info.Id))
             {
-                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo && VideoCodec.CanEncode ? new VideoSender(TimeProvider.System, _frameReady) : null, _changed, _frameReady));
+                _tabs.TryAdd(workspace.Info.Id, new SharedTab((LocalWorkspace)workspace, _connection.TakesVideo, _changed, _frameReady));
             }
         }
 

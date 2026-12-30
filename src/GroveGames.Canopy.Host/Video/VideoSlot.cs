@@ -1,60 +1,67 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-internal sealed class VideoSlot : IThreadPoolWorkItem
+internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
 {
+    private const int MinSide = 16;
+
     private readonly OpenH264Encoder _encoder;
-    private byte[] _jpeg;
-    private byte[] _pixels;
     private byte[] _picture;
     private byte[] _frame;
-    private int _jpegLength;
     private int _frameLength;
     private int _width;
     private int _height;
     private long _time;
     private VideoSlotState _state;
-    private bool _isPassed;
 
     public VideoSlotState State => _state;
     public int Width => _width;
     public int Height => _height;
-    public bool IsPassed => _isPassed;
 
     public VideoSlot(OpenH264Encoder encoder)
     {
         ArgumentNullException.ThrowIfNull(encoder);
 
         _encoder = encoder;
-        _jpeg = [];
-        _pixels = [];
         _picture = [];
         _frame = [];
     }
 
-    public void Start(ReadOnlySpan<byte> jpeg, long time)
+    // The library takes the light, U and V one after the other. An odd last row or column is left out.
+    public bool TryStart(ReadOnlySpan<byte> frame, long time)
     {
-        if (_jpeg.Length < jpeg.Length)
+        if (!Nv12Picture.TryRead(frame, out var width, out var height, out var stride) || width < MinSide || height < MinSide)
         {
-            _jpeg = new byte[jpeg.Length * 2];
+            return false;
         }
 
-        jpeg.CopyTo(_jpeg);
-        _jpegLength = jpeg.Length;
+        _width = width & ~1;
+        _height = height & ~1;
+        var size = _width * _height;
+
+        if (_picture.Length < size * 3 / 2)
+        {
+            _picture = new byte[size * 3 / 2];
+        }
+
+        var picture = frame[Nv12Picture.HeaderSize..];
+
+        for (var y = 0; y < _height; y++)
+        {
+            picture.Slice(y * stride, _width).CopyTo(_picture.AsSpan(y * _width));
+        }
+
+        fixed (byte* source = picture[(height * stride)..], target = &_picture[size])
+        {
+            for (var y = 0; y < _height / 2; y++)
+            {
+                VideoColors.Split(source + (nint)y * stride, target + y * (_width / 2), target + size / 4 + y * (_width / 2), _width / 2);
+            }
+        }
+
         _time = time;
-        _state = VideoSlotState.Reading;
+        _state = VideoSlotState.Waiting;
         ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
-    }
-
-    public void SetRead(bool isRead)
-    {
-        _isPassed = false;
-        _state = isRead ? VideoSlotState.Read : VideoSlotState.Failed;
-    }
-
-    // A picture that could not be read has its turn without being encoded.
-    public void Pass()
-    {
-        _isPassed = true;
+        return true;
     }
 
     public int Encode(OpenH264Session session, bool isKeyFrame)
@@ -67,7 +74,6 @@ internal sealed class VideoSlot : IThreadPoolWorkItem
     public void SetEncoded(int length)
     {
         _frameLength = length;
-        _isPassed = true;
         _state = length > 0 ? VideoSlotState.Encoded : VideoSlotState.Failed;
     }
 
@@ -85,6 +91,6 @@ internal sealed class VideoSlot : IThreadPoolWorkItem
 
     void IThreadPoolWorkItem.Execute()
     {
-        _encoder.OnRead(this, JpegPicture.TryRead(_jpeg.AsSpan(0, _jpegLength), ref _pixels, ref _picture, out _width, out _height));
+        _encoder.EncodeWaiting();
     }
 }

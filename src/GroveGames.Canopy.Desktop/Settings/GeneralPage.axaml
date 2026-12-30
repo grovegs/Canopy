@@ -23,11 +23,11 @@
         <Border Classes="line">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="4" Margin="0,0,16,0">
-              <TextBlock Text="Smooth video between devices" />
-              <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Canopy downloads what it needs from Cisco when a device connects. Without it the picture of the game needs a much faster network. A change counts from the next connection." />
+              <TextBlock Text="Games on other devices" />
+              <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Canopy downloads what it needs from Cisco when a device connects. Without it, a game that runs on another device cannot be seen here, or the other way round. A change counts from the next connection." />
               <TextBlock x:Name="VideoText" Classes="secondary" TextWrapping="Wrap" />
             </StackPanel>
-            <ToggleSwitch x:Name="VideoSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Smooth video between devices" />
+            <ToggleSwitch x:Name="VideoSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-12,-6" VerticalAlignment="Center" AutomationProperties.Name="Games on other devices" />
           </Grid>
         </Border>
       </StackPanel>

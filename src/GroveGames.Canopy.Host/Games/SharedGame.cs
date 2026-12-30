@@ -5,7 +5,6 @@ namespace GroveGames.Canopy.Host.Games;
 internal sealed class SharedGame
 {
     private readonly IGameStream _stream;
-    private readonly IPictureStream? _pictures;
     private readonly Lock _lock;
     private readonly List<GameViewer> _viewers;
     private GameViewer? _player;
@@ -23,7 +22,6 @@ internal sealed class SharedGame
         ArgumentNullException.ThrowIfNull(stream);
 
         _stream = stream;
-        _pictures = stream as IPictureStream;
         _lock = new Lock();
         _viewers = [];
         _frame = [];
@@ -32,15 +30,15 @@ internal sealed class SharedGame
         stream.RunningChanged += OnRunningChanged;
         stream.FrameReady += OnFrameReady;
 
-        if (_pictures is not null)
+        if (stream is IPictureStream pictures)
         {
-            _pictures.PictureReady += OnPictureReady;
+            pictures.PictureReady += OnPictureReady;
         }
     }
 
-    public GameViewer Open(bool takesFrames = true, bool takesPictures = false)
+    public GameViewer Open(bool takesFrames = true)
     {
-        var viewer = new GameViewer(this, takesFrames, takesPictures && _pictures is not null);
+        var viewer = new GameViewer(this, takesFrames);
 
         lock (_lock)
         {
@@ -78,11 +76,11 @@ internal sealed class SharedGame
 
             Play(viewer);
 
-            if (_picture != 0 && viewer.TakesFrames && viewer.TakesPictures)
+            if (_picture != 0 && viewer.TakesFrames)
             {
                 viewer.ReceivePicture(_picture);
             }
-            else if (_length > 0 && viewer.TakesFrames && !viewer.TakesPictures)
+            else if (_length > 0 && viewer.TakesFrames)
             {
                 viewer.Receive(_frame.AsSpan(0, _length));
             }
@@ -182,7 +180,6 @@ internal sealed class SharedGame
 
     private void UpdatePaused()
     {
-        _pictures?.SetWanted(_viewers.Exists(static viewer => viewer.TakesFrames && !viewer.TakesPictures), _viewers.Exists(static viewer => viewer.TakesFrames && viewer.TakesPictures));
         var isPaused = _viewers.TrueForAll(static viewer => !viewer.TakesFrames);
 
         if (_isPaused != isPaused)
@@ -234,7 +231,7 @@ internal sealed class SharedGame
 
             foreach (var viewer in _viewers)
             {
-                if (viewer.TakesFrames && viewer.TakesPictures)
+                if (viewer.TakesFrames)
                 {
                     viewer.ReceivePicture(picture);
                 }
@@ -255,7 +252,7 @@ internal sealed class SharedGame
 
             foreach (var viewer in _viewers)
             {
-                if (viewer.TakesFrames && !viewer.TakesPictures)
+                if (viewer.TakesFrames)
                 {
                     viewer.Receive(_frame.AsSpan(0, length));
                 }

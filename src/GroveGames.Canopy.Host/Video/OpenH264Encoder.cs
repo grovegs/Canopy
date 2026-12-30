@@ -1,6 +1,6 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-// Two frames are read at once, and encoded in their order.
+// One frame can wait while another is encoded.
 internal sealed class OpenH264Encoder : IVideoEncoder
 {
     private readonly Action _encoded;
@@ -53,18 +53,17 @@ internal sealed class OpenH264Encoder : IVideoEncoder
         _needsKeyFrame = true;
     }
 
-    public bool TrySubmit(ReadOnlySpan<byte> jpeg, long time)
+    public bool TrySubmit(ReadOnlySpan<byte> frame, long time)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         lock (_lock)
         {
-            if (jpeg.IsEmpty || _slots[_submit].State != VideoSlotState.Free)
+            if (_slots[_submit].State != VideoSlotState.Free || !_slots[_submit].TryStart(frame, time))
             {
                 return false;
             }
 
-            _slots[_submit].Start(jpeg, time);
             _submit = Next(_submit);
             return true;
         }
@@ -118,13 +117,8 @@ internal sealed class OpenH264Encoder : IVideoEncoder
         }
     }
 
-    internal void OnRead(VideoSlot slot, bool isRead)
+    internal void EncodeWaiting()
     {
-        lock (_lock)
-        {
-            slot.SetRead(isRead);
-        }
-
         lock (_encodeLock)
         {
             while (TryStart(out var next))
@@ -151,14 +145,7 @@ internal sealed class OpenH264Encoder : IVideoEncoder
 
         lock (_lock)
         {
-            while (slot.State == VideoSlotState.Failed && !slot.IsPassed)
-            {
-                slot.Pass();
-                _encode = Next(_encode);
-                slot = _slots[_encode];
-            }
-
-            return !_disposed && slot.State == VideoSlotState.Read;
+            return !_disposed && slot.State == VideoSlotState.Waiting;
         }
     }
 

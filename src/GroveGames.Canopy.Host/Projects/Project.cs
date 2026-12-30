@@ -23,6 +23,7 @@ public sealed partial class Project
     public string ConsoleLogPath => Path.Combine(_dataDirectory, "console.log");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
     public string BrowserPath => Path.Combine(_dataDirectory, "browser");
+    public string CapturePath => Path.Combine(_dataDirectory, "capture");
     public string GodotPath => Path.Combine(_dataDirectory, "godot");
     public string FilesPath => Path.Combine(_dataDirectory, "files");
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");

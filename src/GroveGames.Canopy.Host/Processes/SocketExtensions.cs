@@ -1,6 +1,6 @@
 ﻿using System.Net.Sockets;
 
-namespace GroveGames.Canopy.Host.Engines.Godot;
+namespace GroveGames.Canopy.Host.Processes;
 
 internal static class SocketExtensions
 {
