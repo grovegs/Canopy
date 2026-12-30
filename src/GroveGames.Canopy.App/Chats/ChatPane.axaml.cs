@@ -23,6 +23,8 @@ public sealed partial class ChatPane : UserControl
     private const double MaxInputShare = 0.4;
     private const double EndDistance = 120;
     private const double LostHeight = 40;
+    private const double OpenRowSpacing = 4;
+    private const double ClosedInputInset = -4;
     private const double TouchLostHeight = 52;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
@@ -35,6 +37,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ChatMenu _menu;
     private readonly AgentOptionsButton _options;
     private readonly ModeButton _mode;
+    private readonly ProjectLabel _project;
     private readonly bool _isTouch;
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
@@ -59,7 +62,7 @@ public sealed partial class ChatPane : UserControl
     public event Action? GameRequested;
     public event Action? BackRequested;
 
-    public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null)
+    public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
@@ -71,9 +74,8 @@ public sealed partial class ChatPane : UserControl
         _draftFiles = [];
         _isUsable = true;
         InitializeComponent();
+        Input.Margin = new Thickness(ClosedInputInset, 0, 0, 0);
 
-        Header.Text = workspace.Info.Name;
-        ShowEngine(workspace.Info);
         Input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Tunnel);
         Input.PastingFromClipboard += OnPasting;
         Input.PropertyChanged += OnInputChanged;
@@ -84,9 +86,12 @@ public sealed partial class ChatPane : UserControl
         _suggestions = new SuggestionList(workspace, Input);
         SuggestionsHost.Child = _suggestions;
         _options = new AgentOptionsButton(workspace);
-        OptionsHost.Child = _options;
-        _mode = new ModeButton(workspace);
-        ModeHost.Child = _mode;
+        _mode = new ModeButton(workspace, hasIcon: !isTouch);
+        UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
+        (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
+        (isTouch ? ModeHost : BelowModeHost).Child = _mode;
+        _project = new ProjectLabel(workspace.Info);
+        (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
@@ -96,7 +101,7 @@ public sealed partial class ChatPane : UserControl
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
-        MenuHost.Child = _menu;
+        (isTouch ? CornerMenuHost : MenuHost).Child = _menu;
         Scroller.ScrollChanged += OnScrollChanged;
         EndButton.Click += (_, _) => Scroller.ScrollToEnd();
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
@@ -106,6 +111,12 @@ public sealed partial class ChatPane : UserControl
         if (isTouch)
         {
             UseTouch();
+        }
+        else
+        {
+            _options.Classes.Add("quiet");
+            _mode.Classes.Add("quiet");
+            ((Flyout)_options.Flyout!).Placement = ((Flyout)_mode.Flyout!).Placement = PlacementMode.TopEdgeAlignedRight;
         }
 
         workspace.StateChanged += ShowState;
@@ -127,7 +138,7 @@ public sealed partial class ChatPane : UserControl
         _lostStatus = lostStatus;
         _isUsable = isUsable;
         ShowSending();
-        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
+        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = _mode.IsEnabled = _options.IsEnabled = isUsable;
         _isAnswered &= !isBack;
         _isStopping &= !isBack;
         PermissionButtons.IsEnabled = isUsable && !_isAnswered;
@@ -151,37 +162,25 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
+        ProjectHost.IsVisible = !Input.IsFocused && !Activity.IsVisible && !SendingText.IsVisible;
         GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
         GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
         GameDot.Classes.Set("attention", state.IsAsking);
         GameDot.Classes.Set("working", !state.IsAsking);
     }
 
-    private void ShowEngine(WorkspaceInfo info)
-    {
-        if (info.EngineIcon.Length == 0)
-        {
-            return;
-        }
-
-        EngineIcon.IsVisible = true;
-        EngineIcon.Data = Geometry.Parse(info.EngineIcon);
-        ToolTip.SetTip(EngineIcon, info.EngineName);
-        AutomationProperties.SetName(EngineIcon, info.EngineName);
-    }
-
     private void UseTouch()
     {
+        BelowRow.IsVisible = false;
         LeaveButton.IsVisible = true;
         LeaveButton.Click += (_, _) => BackRequested?.Invoke();
         GameButton.Click += (_, _) => GameRequested?.Invoke();
         HeaderRow.Margin = new Thickness(12, 8);
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
+        Corner.Classes.Add("capsule");
+        _menu.OpenToTheLeft();
         MessageBox.CornerRadius = new CornerRadius(28);
-        Input.PlaceholderText = "Describe a change";
-        _menu.Classes.Remove("quiet");
-        _menu.Classes.Add("round");
 
         _options.Padding = _mode.Padding = new Thickness(12, 0);
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
@@ -207,15 +206,18 @@ public sealed partial class ChatPane : UserControl
         ShowGame();
 
         var isOpen = hasText || Input.IsFocused || _options.Flyout!.IsOpen || _mode.Flyout!.IsOpen;
+        Input.Margin = new Thickness(isOpen ? 0 : ClosedInputInset, 0, 0, 0);
         Grid.SetRow(Input, isOpen ? 0 : 1);
         Grid.SetColumn(Input, isOpen ? 0 : 1);
         Grid.SetColumnSpan(Input, isOpen ? 4 : 1);
         OptionsPanel.IsVisible = isOpen;
+        InputGrid.RowSpacing = isOpen ? OpenRowSpacing : 0;
     }
 
     private void ShowState()
     {
         var state = _workspace.State;
+        _project.ShowBranch(state.Branch);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);
@@ -223,12 +225,7 @@ public sealed partial class ChatPane : UserControl
         StopButton.IsVisible = state.IsWorking;
         ShowMessageBox();
 
-        if (_isTouch)
-        {
-            Header.Text = state.Title;
-            HeaderDetails.Text = _workspace.Info.Name;
-            HeaderDetails.IsVisible = state.Title != _workspace.Info.Name;
-        }
+        Header.Text = ChatView.IsVisible && _workspace.Messages.Count == 0 && state.Title == _workspace.Info.Name ? "New chat" : state.Title;
 
         if (!state.IsWorking)
         {
@@ -268,6 +265,7 @@ public sealed partial class ChatPane : UserControl
         ConnectionWaiting.IsVisible = _lost is not null && !isOffline;
         RetryButton.IsVisible = isOffline;
         GameHost.IsVisible = _lost is null;
+        ProjectHost.IsVisible = _isTouch && !Input.IsFocused && !Activity.IsVisible && !isSending;
         ActivityRow.MinHeight = _lost is null ? 0 : _isTouch ? TouchLostHeight : LostHeight;
     }
 

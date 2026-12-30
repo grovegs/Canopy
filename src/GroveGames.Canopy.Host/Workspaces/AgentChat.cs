@@ -54,6 +54,7 @@ internal sealed class AgentChat : IAsyncDisposable
     public ChatLog Log => _log;
     public ImmutableArray<WaitingMessage> Queue => [.. _pending.Select(static pending => pending.Message)];
     public ImmutableArray<AgentOption> Options => _features.Options;
+    public ImmutableArray<AgentMeter> Usage => _agent?.Usage.Meters ?? [];
 
     public IReadOnlyList<ChatMessage> Messages
     {

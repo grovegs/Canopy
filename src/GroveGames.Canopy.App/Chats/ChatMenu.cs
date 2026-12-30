@@ -23,11 +23,11 @@ internal sealed class ChatMenu : Button
     {
         _items = [];
         _rows = new StackPanel { Spacing = 2, Width = MenuWidth };
-        _flyout = new Flyout { Content = _rows, Placement = PlacementMode.BottomEdgeAlignedRight };
+        _flyout = new Flyout { Content = _rows, Placement = PlacementMode.BottomEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
-        Content = CreateDrawing(Dots, 2.6);
-        Classes.Add("quiet");
+        Content = CreateDrawing(Dots, 3.2);
+        Classes.Add("round");
         AutomationProperties.SetName(this, "More");
         ToolTip.SetTip(this, "More");
     }
@@ -47,6 +47,11 @@ internal sealed class ChatMenu : Button
         _rows.Children.Clear();
         _rows.Children.Add(CreateRow(Back, title, string.Empty, false, ShowItems));
         _rows.Children.Add(page);
+    }
+
+    public void OpenToTheLeft()
+    {
+        _flyout.Placement = PlacementMode.BottomEdgeAlignedRight;
     }
 
     public void Close()

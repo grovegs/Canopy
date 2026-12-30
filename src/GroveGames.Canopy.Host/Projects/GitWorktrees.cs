@@ -8,6 +8,8 @@ public sealed class GitWorktrees
 {
     internal const string FolderName = "worktrees";
     private const string BranchPrefix = "canopy/";
+    private const string GitFolder = ".git";
+    private const string HeadFile = "HEAD";
 
     private readonly string _root;
 
@@ -83,31 +85,54 @@ public sealed class GitWorktrees
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        const string LinkMark = "gitdir: ";
         const string BranchMark = "ref: refs/heads/";
 
         try
         {
-            for (var folder = directory; folder is not null; folder = Path.GetDirectoryName(folder))
+            if (FindGitFolder(directory) is { } git)
             {
-                var git = Path.Combine(folder, ".git");
-
-                if (File.Exists(git) && File.ReadAllText(git) is var link && link.StartsWith(LinkMark, StringComparison.Ordinal))
-                {
-                    git = Path.Combine(folder, link[LinkMark.Length..].Trim());
-                }
-
-                var head = Path.Combine(git, "HEAD");
-
-                if (File.Exists(head))
-                {
-                    var text = File.ReadAllText(head);
-                    return text.StartsWith(BranchMark, StringComparison.Ordinal) ? text[BranchMark.Length..].Trim() : null;
-                }
+                var text = File.ReadAllText(Path.Combine(git, HeadFile));
+                return text.StartsWith(BranchMark, StringComparison.Ordinal) ? text[BranchMark.Length..].Trim() : null;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+        }
+
+        return null;
+    }
+
+    public static bool IsWorktree(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        try
+        {
+            return FindGitFolder(directory) is { } git && Path.GetFileName(git) != GitFolder && Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(git))) == FolderName;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string? FindGitFolder(string directory)
+    {
+        const string LinkMark = "gitdir: ";
+
+        for (var folder = directory; folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            var git = Path.Combine(folder, GitFolder);
+
+            if (File.Exists(git) && File.ReadAllText(git) is var link && link.StartsWith(LinkMark, StringComparison.Ordinal))
+            {
+                git = Path.Combine(folder, link[LinkMark.Length..].Trim());
+            }
+
+            if (File.Exists(Path.Combine(git, HeadFile)))
+            {
+                return git;
+            }
         }
 
         return null;

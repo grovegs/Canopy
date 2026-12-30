@@ -25,6 +25,7 @@ public sealed class WorkspaceState
     private readonly WaitingMessage? _waiting;
     private readonly ImmutableArray<AgentOption> _options;
     private readonly ImmutableArray<WaitingMessage> _queue;
+    private readonly ImmutableArray<AgentMeter> _usage;
 
     public string Title => _title;
     public string Branch => _branch;
@@ -50,12 +51,13 @@ public sealed class WorkspaceState
 
     public ImmutableArray<AgentOption> Options => _options;
     public ImmutableArray<WaitingMessage> Queue => _queue;
+    public ImmutableArray<AgentMeter> Usage => _usage;
 
     [JsonIgnore]
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options, ImmutableArray<WaitingMessage> queue = default)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options, ImmutableArray<WaitingMessage> queue = default, ImmutableArray<AgentMeter> usage = default)
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
@@ -75,12 +77,13 @@ public sealed class WorkspaceState
         _queue = !queue.IsDefault ? queue : waiting is null ? [] : [waiting];
         _waiting = waiting ?? WaitingMessage.Join(queue);
         _options = options.IsDefault ? [] : options;
+        _usage = usage.IsDefault ? [] : usage;
     }
 
     public WorkspaceState HideGame(WorkspaceNotice notice)
     {
         ArgumentNullException.ThrowIfNull(notice);
 
-        return new WorkspaceState(_title, _branch, _isStarted, _isWorking, _isAsking, false, _hasSaved, _canChooseAgent, _activity, _agentName, _agentIcon, _size, _agent, notice, _permission, _waiting, _options, _queue);
+        return new WorkspaceState(_title, _branch, _isStarted, _isWorking, _isAsking, false, _hasSaved, _canChooseAgent, _activity, _agentName, _agentIcon, _size, _agent, notice, _permission, _waiting, _options, _queue, _usage);
     }
 }

@@ -12,7 +12,7 @@
               <Ellipse x:Name="WaitingDot" Grid.Column="2" Classes="attention" Width="10" Height="10" VerticalAlignment="Center" />
             </Grid>
           </Button>
-          <Button x:Name="SettingsButton" Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center" Classes="round" AutomationProperties.Name="Settings">
+          <Button x:Name="SettingsButton" Grid.Column="1" Margin="8,0,12,0" VerticalAlignment="Center" Classes="round" AutomationProperties.Name="Settings">
             <Path Classes="icon" Data="M2,4.5 H8 M12,4.5 H14 M2,11.5 H4 M8,11.5 H14 M10,2.5 A2,2 0 1 1 10,6.5 A2,2 0 1 1 10,2.5 M6,9.5 A2,2 0 1 1 6,13.5 A2,2 0 1 1 6,9.5" Width="16" Height="16" StrokeThickness="1.6" StrokeLineCap="Round" />
           </Button>
         </Grid>

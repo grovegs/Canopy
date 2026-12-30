@@ -6,6 +6,8 @@
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
+    <Thickness x:Key="ButtonPadding">8,6</Thickness>
+    <Thickness x:Key="ToolTipBorderThemePadding">8,6</Thickness>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#101412" />
     <SolidColorBrush x:Key="RaisedBrush" Color="#1A231D" />
     <SolidColorBrush x:Key="CodeBrush" Color="#0A0D0B" />
@@ -55,16 +57,23 @@
     <Setter Property="Height" Value="1" />
     <Setter Property="Background" Value="{StaticResource ButtonBackgroundPointerOver}" />
   </Style>
+  <Style Selector="Border.capsule">
+    <Setter Property="Background" Value="{StaticResource ButtonBackground}" />
+    <Setter Property="CornerRadius" Value="20" />
+  </Style>
   <Style Selector="Border.tab">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="12,4,4,4" />
+    <Setter Property="Padding" Value="10,4,4,4" />
     <Style Selector="^:pointerover">
       <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
     </Style>
     <Style Selector="^.selected">
       <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
     </Style>
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="Padding" Value="11,6" />
   </Style>
   <Style Selector="Border.tab Path">
     <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
@@ -166,6 +175,9 @@
   <Style Selector="Path.icon">
     <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
   </Style>
+  <Style Selector="Path.icon.secondary">
+    <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
   <Style Selector="Button.menu:disabled">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
@@ -176,6 +188,10 @@
     <Setter Property="CornerRadius" Value="16" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.capsule Button.round">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="5" />
   </Style>
   <Style Selector="Button.round Path">
     <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
@@ -197,6 +213,35 @@
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="16" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.pill.quiet">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Ellipse.usage">
+    <Setter Property="Stroke" Value="{StaticResource ButtonBackgroundPointerOver}" />
+    <Setter Property="StrokeThickness" Value="2.5" />
+  </Style>
+  <Style Selector="Arc.usage">
+    <Setter Property="Stroke" Value="{StaticResource WorkingBrush}" />
+    <Setter Property="StrokeThickness" Value="2.5" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+  </Style>
+  <Style Selector="Arc.usage.low">
+    <Setter Property="Stroke" Value="{StaticResource NoticeBrush}" />
+  </Style>
+  <Style Selector="Border.usage">
+    <Setter Property="Height" Value="4" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{StaticResource ButtonBackgroundPointerOver}" />
+  </Style>
+  <Style Selector="Border.usage.left">
+    <Setter Property="Background" Value="{StaticResource WorkingBrush}" />
+  </Style>
+  <Style Selector="Border.usage.left.low">
+    <Setter Property="Background" Value="{StaticResource NoticeBrush}" />
   </Style>
   <Style Selector="Button.pill.selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource SelectedBrush}" />

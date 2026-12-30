@@ -10,6 +10,7 @@ internal sealed class ClaudeStreamParser
     private readonly Dictionary<string, JsonElement> _permissions;
     private readonly Dictionary<string, TaskCompletionSource<bool>> _takeBacks;
     private readonly Lock _lock;
+    private readonly AgentUsage _usage;
     private string? _mode;
     private bool _hasMode;
     private bool _isStreaming;
@@ -17,10 +18,12 @@ internal sealed class ClaudeStreamParser
 
     public bool TakesMessages => _takesMessages;
 
-    public ClaudeStreamParser(string mode = "")
+    public ClaudeStreamParser(AgentUsage usage, string mode = "")
     {
+        ArgumentNullException.ThrowIfNull(usage);
         ArgumentNullException.ThrowIfNull(mode);
 
+        _usage = usage;
         _mode = mode.Length > 0 ? mode : null;
         _permissions = [];
         _takeBacks = [];
@@ -174,6 +177,16 @@ internal sealed class ClaudeStreamParser
     {
         if (!root.TryGetProperty("response"u8, out var envelope) || AgentJson.GetString(envelope, "request_id"u8) is not { } id)
         {
+            return;
+        }
+
+        if (id == ClaudeUsage.RequestId)
+        {
+            if (ClaudeUsage.TryRead(AgentJson.Get(envelope, "response"u8), out var meters))
+            {
+                _usage.Set(meters);
+            }
+
             return;
         }
 

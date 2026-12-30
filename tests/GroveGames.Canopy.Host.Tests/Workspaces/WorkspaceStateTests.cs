@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -27,6 +28,19 @@ public sealed class WorkspaceStateTests
         Assert.Equal([1, 3], queue.Select(static message => message.Id));
         Assert.Equal(["second", "third"], queue.Select(static message => message.Text));
         Assert.Equal(["/a.png"], queue[0].Files);
+    }
+
+    [Fact]
+    public void Usage_SentToAnotherDevice_Arrives()
+    {
+        var meter = new AgentMeter("5 hours", "Opus", 38.5, new DateTimeOffset(2026, 12, 30, 19, 0, 0, TimeSpan.Zero));
+        var state = new WorkspaceState("Game", string.Empty, true, true, false, false, false, false, string.Empty, string.Empty, string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), null, null, [], [], [meter]);
+
+        var read = Read(JsonSerializer.Serialize(new RemoteState(1, state), RemoteJsonContext.Default.RemoteState));
+
+        Assert.Equal(meter, Assert.Single(read.Usage));
+        Assert.Equal(meter, Assert.Single(state.HideGame(new WorkspaceNotice("Hidden", string.Empty, [])).Usage));
+        Assert.Empty(Read("""{"state":{"title":"Game"}}""").Usage);
     }
 
     [Fact]

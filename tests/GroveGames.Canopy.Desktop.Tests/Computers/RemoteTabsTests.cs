@@ -85,6 +85,7 @@ public sealed class RemoteTabsTests
 
     private sealed class TestAgent : IAgent
     {
+        private readonly AgentUsage _usage;
         private TestSession _session;
 
         public string Id => "test";
@@ -93,10 +94,12 @@ public sealed class RemoteTabsTests
         public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
         public bool LocksChats => true;
+        public AgentUsage Usage => _usage;
         public TestSession Session => _session;
 
         public TestAgent()
         {
+            _usage = new AgentUsage();
             _session = new TestSession();
         }
 
@@ -438,9 +441,9 @@ public sealed class RemoteTabsTests
 
     private static bool HasSize(Window window, string size)
     {
-        var isChosen = FindMenuItem(window, "Game size").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size);
+        var hasSize = FindMenuItem(window, "Game size").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size);
         window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown()).Close();
-        return isChosen;
+        return hasSize;
     }
 
     private static GameSizeMenu OpenSizes(Window window)

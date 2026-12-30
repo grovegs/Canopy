@@ -18,6 +18,7 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
     private readonly ExampleGame _game;
     private readonly WorkspaceInfo _info;
     private readonly List<ChatMessage> _messages;
+    private readonly ImmutableArray<AgentMeter> _usage;
     private CancellationTokenSource _turn;
     private WorkspaceState _state;
     private ExampleChange _asked;
@@ -43,6 +44,8 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
         _messages = [new ChatMessage(ChatMessageKind.Agent, Welcome)];
         _turn = new CancellationTokenSource();
         _title = Name;
+        var now = timeProvider.GetUtcNow();
+        _usage = [new AgentMeter("5 hours", string.Empty, 38, now.AddHours(3)), new AgentMeter("Week", string.Empty, 19, now.AddDays(4))];
         _state = CreateState(string.Empty, null);
     }
 
@@ -262,6 +265,6 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
 
     private WorkspaceState CreateState(string activity, WorkspacePermission? permission)
     {
-        return new WorkspaceState(_title, string.Empty, isStarted: true, activity.Length > 0, isAsking: false, isGameRunning: true, hasSaved: false, canChooseAgent: false, activity, "Example", string.Empty, _size, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, []);
+        return new WorkspaceState(_title, string.Empty, isStarted: true, activity.Length > 0, isAsking: false, isGameRunning: true, hasSaved: false, canChooseAgent: false, activity, "Example", string.Empty, _size, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], default, _usage);
     }
 }

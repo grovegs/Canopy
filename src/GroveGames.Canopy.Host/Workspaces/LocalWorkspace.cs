@@ -38,6 +38,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private bool _isStarted;
     private bool _isResizing;
     private bool _isRunningCommand;
+    private readonly ImmutableArray<IAgent> _agents;
     private bool _disposed;
 
     public Project Project => _project;
@@ -64,7 +65,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.Permission,
         null,
         _chat.Options,
-        _chat.Queue);
+        _chat.Queue,
+        _chat.Usage);
 
     public event Action? StateChanged;
     public event Action<int>? MessagesChanged;
@@ -83,7 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
+        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, GitWorktrees.IsWorktree(project.Directory));
         _actions = new WorkspaceActions();
         _files = new ProjectFiles(project.Directory, timeProvider);
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
@@ -116,6 +118,12 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.MessagesChanged += first => MessagesChanged?.Invoke(first);
         _chat.Ready += StartEngine;
         _chat.TurnEnded += OnTurnEnded;
+        _agents = agents;
+
+        foreach (var agent in agents)
+        {
+            agent.Usage.Changed += OnUsageChanged;
+        }
     }
 
     public GameViewer? OpenGame()
@@ -296,6 +304,12 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
 
         _disposed = true;
+
+        foreach (var agent in _agents)
+        {
+            agent.Usage.Changed -= OnUsageChanged;
+        }
+
         await _viewTimer.DisposeAsync();
         await StopWatchingAsync();
         _link?.Dispose();
@@ -615,6 +629,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
             StartEngine();
         }
+    }
+
+    private void OnUsageChanged()
+    {
+        _context.Post(static workspace => ((LocalWorkspace)workspace!).Change(), this);
     }
 
     private void Change()

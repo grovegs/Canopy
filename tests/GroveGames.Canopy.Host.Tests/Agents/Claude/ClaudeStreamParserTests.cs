@@ -22,7 +22,7 @@ public sealed class ClaudeStreamParserTests
     private static List<AgentEvent> ParseLine(string line)
     {
         var events = new List<AgentEvent>();
-        new ClaudeStreamParser().Parse(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(line)), events);
+        new ClaudeStreamParser(new AgentUsage()).Parse(new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(line)), events);
         return events;
     }
 
@@ -34,7 +34,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_AllowedWrite_ProducesTheConversationOnce()
     {
-        var events = ParseRecording(new ClaudeStreamParser(), "allowed-write.jsonl");
+        var events = ParseRecording(new ClaudeStreamParser(new AgentUsage()), "allowed-write.jsonl");
 
         Assert.Equal("I will change the file.Done. The **jump** is higher now.\n\n```csharp\nvar jump = 12;\n```\n", JoinText(events));
         Assert.Equal(2, events.Count(e => e.Kind == AgentEventKind.MessageCompleted));
@@ -46,7 +46,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_PermissionRequest_ShowsEverythingTheUserApproves()
     {
-        var parser = new ClaudeStreamParser();
+        var parser = new ClaudeStreamParser(new AgentUsage());
 
         var permission = Assert.Single(ParseRecording(parser, "denied-write.jsonl"), e => e.Kind == AgentEventKind.PermissionRequested);
 
@@ -60,7 +60,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_Interrupted_EndsTheTurnWithoutAnError()
     {
-        var events = ParseRecording(new ClaudeStreamParser(), "interrupted.jsonl");
+        var events = ParseRecording(new ClaudeStreamParser(new AgentUsage()), "interrupted.jsonl");
 
         Assert.Equal(AgentEventKind.TurnCompleted, events[^1].Kind);
         Assert.False(events[^1].IsError);
@@ -70,7 +70,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_SignedOut_AsksForSignInInsteadOfShowingTheText()
     {
-        var events = ParseRecording(new ClaudeStreamParser(), "signed-out.jsonl");
+        var events = ParseRecording(new ClaudeStreamParser(new AgentUsage()), "signed-out.jsonl");
 
         Assert.Contains(events, e => e.Kind == AgentEventKind.SignInRequired);
         Assert.Empty(JoinText(events));
@@ -79,7 +79,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_Start_TellsTheSessionId()
     {
-        var events = ParseRecording(new ClaudeStreamParser(), "allowed-write.jsonl");
+        var events = ParseRecording(new ClaudeStreamParser(new AgentUsage()), "allowed-write.jsonl");
 
         Assert.NotEmpty(Assert.Single(events, e => e.Kind == AgentEventKind.SessionStarted).Id);
     }
@@ -87,7 +87,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_UnknownSession_IsLostInsteadOfAnError()
     {
-        var events = ParseRecording(new ClaudeStreamParser(), "unknown-session.jsonl");
+        var events = ParseRecording(new ClaudeStreamParser(new AgentUsage()), "unknown-session.jsonl");
 
         Assert.Equal(AgentEventKind.SessionLost, Assert.Single(events).Kind);
     }
@@ -121,7 +121,7 @@ public sealed class ClaudeStreamParserTests
     [InlineData("", "default", 0, 0)]
     public void Parse_FirstMode_TellsWhenItIsNotTheChosenOne(string chosen, string reported, int changes, int notices)
     {
-        var parser = new ClaudeStreamParser(chosen);
+        var parser = new ClaudeStreamParser(new AgentUsage(), chosen);
         var events = new List<AgentEvent>();
         var line = Encoding.UTF8.GetBytes($$"""{"type":"system","subtype":"init","permissionMode":"{{reported}}","session_id":"s"}""");
 
@@ -135,7 +135,7 @@ public sealed class ClaudeStreamParserTests
     [Fact]
     public void Parse_PlanAgreed_TellsThatTheModeChanged()
     {
-        var parser = new ClaudeStreamParser();
+        var parser = new ClaudeStreamParser(new AgentUsage());
         var events = new List<AgentEvent>();
 
         foreach (var line in new[]

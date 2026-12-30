@@ -11,7 +11,7 @@ public sealed class ClaudeSessionTests
 
     private static ClaudeSession Start(string script)
     {
-        return new ClaudeSession(new ProcessStartInfo(s_shell, ["-c", script]));
+        return new ClaudeSession(new ProcessStartInfo(s_shell, ["-c", script]), new AgentUsage());
     }
 
     private static async Task<AgentEvent> ReadUntilAsync(ClaudeSession session, AgentEventKind kind)
@@ -59,6 +59,25 @@ public sealed class ClaudeSessionTests
         Assert.Equal("m1", (await ReadUntilAsync(session, AgentEventKind.MessageTaken)).Id);
         Assert.False(await session.TakeBackAsync("m1", TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
         Assert.True(await session.TakeBackAsync("m2", TestContext.Current.CancellationToken).WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SendAsync_AnswerIsComplete_AsksWhatIsLeft()
+    {
+        const string Script = """
+            read prompt; echo '{"type":"result","is_error":false}'
+            read asked; case "$asked" in *'"get_usage"'*) echo '{"type":"control_response","response":{"subtype":"success","request_id":"usage","response":{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":38,"resets_at":null}}}}}';; esac
+            cat
+            """;
+        var usage = new AgentUsage();
+        var changed = new TaskCompletionSource();
+        usage.Changed += changed.SetResult;
+        await using var session = new ClaudeSession(new ProcessStartInfo(s_shell, ["-c", Script]), usage);
+
+        await session.SendAsync("hi", [], TestContext.Current.CancellationToken);
+        await changed.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new AgentMeter("5 hours", string.Empty, 38, null), Assert.Single(usage.Meters));
     }
 
     [Fact]

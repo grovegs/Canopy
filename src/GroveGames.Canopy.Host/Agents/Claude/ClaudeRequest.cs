@@ -36,6 +36,11 @@ internal static class ClaudeRequest
         output.Write("\n"u8);
     }
 
+    public static void WriteUsage(IBufferWriter<byte> output)
+    {
+        output.Write(Encoding.UTF8.GetBytes(ClaudeUsage.Request));
+    }
+
     public static void WriteInterrupt(IBufferWriter<byte> output, int id)
     {
         using (var json = new Utf8JsonWriter(output))

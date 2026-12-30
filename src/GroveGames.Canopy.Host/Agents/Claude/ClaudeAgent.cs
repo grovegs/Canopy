@@ -19,8 +19,10 @@ public sealed class ClaudeAgent : IAgent
     private readonly string? _configuredCommand;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, ClaudeOffer> _offers;
+    private readonly AgentUsage _usage;
     private string? _command;
     private string? _path;
+    private int _isAskingUsage;
 
     public string Id => "claude";
     public string Name => "Claude";
@@ -28,6 +30,7 @@ public sealed class ClaudeAgent : IAgent
     public string InstallCommand => OperatingSystem.IsWindows() ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash";
     public ImmutableArray<AgentSignInMethod> SignInMethods => _signInMethods;
     public bool LocksChats => false;
+    public AgentUsage Usage => _usage;
 
     public ClaudeAgent(string? command, TimeProvider timeProvider)
     {
@@ -36,6 +39,7 @@ public sealed class ClaudeAgent : IAgent
         _configuredCommand = command;
         _timeProvider = timeProvider;
         _offers = new ConcurrentDictionary<string, ClaudeOffer>();
+        _usage = new AgentUsage();
         _signInMethods =
         [
             new AgentSignInMethod(SubscriptionMethod, "Sign in with Claude"),
@@ -65,7 +69,14 @@ public sealed class ClaudeAgent : IAgent
         try
         {
             var result = await CommandRunner.RunAsync(CreateStartInfo(["auth", "status"]), cancellationToken).ConfigureAwait(false);
-            return ReadStatus(result.Output);
+            var status = ReadStatus(result.Output);
+
+            if (status == AgentStatus.Ready)
+            {
+                _ = LoadUsageAsync(directory, cancellationToken);
+            }
+
+            return status;
         }
         catch (Win32Exception)
         {
@@ -87,12 +98,9 @@ public sealed class ClaudeAgent : IAgent
 
         if (!_offers.TryGetValue(directory, out var offer))
         {
-            var startInfo = CreateStartInfo(["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"]);
-            startInfo.WorkingDirectory = directory;
-
             try
             {
-                var result = await CommandRunner.RunAsync(startInfo, ClaudeRequest.Initialize, cancellationToken).ConfigureAwait(false);
+                var result = await CommandRunner.RunAsync(CreateQuestionInfo(directory), ClaudeRequest.Initialize, cancellationToken).ConfigureAwait(false);
                 offer = ClaudeOptions.Read(result.Output);
             }
             catch (Exception exception) when (exception is Win32Exception or IOException)
@@ -157,7 +165,7 @@ public sealed class ClaudeAgent : IAgent
         ClaudeOptions.AddArguments(arguments, options.Settings);
         var startInfo = CreateStartInfo([.. arguments]);
         startInfo.WorkingDirectory = options.WorkingDirectory;
-        return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo, ClaudeOptions.FindMode(options.Settings)));
+        return Task.FromResult<IAgentSession>(new ClaudeSession(startInfo, _usage, ClaudeOptions.FindMode(options.Settings)));
     }
 
     private Task<HoldingProgram?> FindProgramAsync(string sessionId, CancellationToken cancellationToken)
@@ -183,6 +191,38 @@ public sealed class ClaudeAgent : IAgent
         {
             return AgentStatus.NotInstalled;
         }
+    }
+
+    private async Task LoadUsageAsync(string directory, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _isAskingUsage, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await CommandRunner.RunAsync(CreateQuestionInfo(directory), ClaudeUsage.Request, cancellationToken).ConfigureAwait(false);
+
+            if (ClaudeUsage.TryRead(result.Output, out var meters))
+            {
+                _usage.Set(meters);
+            }
+        }
+        catch (Exception exception) when (exception is Win32Exception or IOException or OperationCanceledException)
+        {
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isAskingUsage, 0);
+        }
+    }
+
+    private ProcessStartInfo CreateQuestionInfo(string directory)
+    {
+        var startInfo = CreateStartInfo(["-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"]);
+        startInfo.WorkingDirectory = directory;
+        return startInfo;
     }
 
     private ProcessStartInfo CreateStartInfo(string[] arguments)

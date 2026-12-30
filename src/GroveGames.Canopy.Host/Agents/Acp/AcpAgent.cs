@@ -8,10 +8,13 @@ namespace GroveGames.Canopy.Host.Agents.Acp;
 
 public sealed class AcpAgent : IAgent
 {
+    private static readonly TimeSpan s_usageTimeout = TimeSpan.FromSeconds(15);
+
     private readonly AcpAgentInfo _info;
     private readonly string? _configuredCommand;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, AcpOffer> _offers;
+    private readonly AgentUsage _usage;
     private string? _command;
     private string? _path;
 
@@ -21,6 +24,7 @@ public sealed class AcpAgent : IAgent
     public string InstallCommand => _info.InstallCommand;
     public ImmutableArray<AgentSignInMethod> SignInMethods => [_info.SignInMethod];
     public bool LocksChats => _info.LockError.Length > 0;
+    public AgentUsage Usage => _usage;
 
     public AcpAgent(AcpAgentInfo info, string? command, TimeProvider timeProvider)
     {
@@ -31,6 +35,7 @@ public sealed class AcpAgent : IAgent
         _configuredCommand = command;
         _timeProvider = timeProvider;
         _offers = new ConcurrentDictionary<string, AcpOffer>();
+        _usage = new AgentUsage();
     }
 
     public async Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
@@ -96,7 +101,7 @@ public sealed class AcpAgent : IAgent
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory, options.Settings)), _info, options));
+        return Task.FromResult<IAgentSession>(new AcpSession(new AcpConnection(CreateStartInfo(options.WorkingDirectory, options.Settings)), _info, options, _usage));
     }
 
     public string GetChatVersion(string sessionId)
@@ -138,22 +143,59 @@ public sealed class AcpAgent : IAgent
     {
         ImmutableArray<AgentSetting> settings = model.Length > 0 ? [new AgentSetting(AcpOptions.ModelId, model)] : [];
 
+        AcpSession session;
+
         try
         {
-            await using var session = new AcpSession(new AcpConnection(CreateStartInfo(directory, [])), _info, new AgentSessionOptions(directory, string.Empty, null, settings));
-            var offer = await session.GetOfferAsync(_timeProvider, cancellationToken).ConfigureAwait(false);
-
-            if (offer is not null)
-            {
-                _offers[GetKey(directory, model)] = offer;
-                return AgentStatus.Ready;
-            }
-
-            return session.NeedsSignIn ? AgentStatus.SignedOut : AgentStatus.NotInstalled;
+            session = new AcpSession(new AcpConnection(CreateStartInfo(directory, [])), _info, new AgentSessionOptions(directory, string.Empty, null, settings), _usage);
         }
         catch (Win32Exception)
         {
             return AgentStatus.NotInstalled;
+        }
+
+        var isLeftOpen = false;
+
+        try
+        {
+            var offer = await session.GetOfferAsync(_timeProvider, cancellationToken).ConfigureAwait(false);
+
+            if (offer is null)
+            {
+                return session.NeedsSignIn ? AgentStatus.SignedOut : AgentStatus.NotInstalled;
+            }
+
+            _offers[GetKey(directory, model)] = offer;
+            isLeftOpen = session.TellsUsage;
+            return AgentStatus.Ready;
+        }
+        finally
+        {
+            if (isLeftOpen)
+            {
+                _ = LoadUsageAsync(session, cancellationToken);
+            }
+            else
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task LoadUsageAsync(AcpSession session, CancellationToken cancellationToken)
+    {
+        await using (session)
+        {
+            using var timeout = new CancellationTokenSource(s_usageTimeout, _timeProvider);
+            using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+            try
+            {
+                await session.LoadUsageAsync(source.Token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or IOException)
+            {
+            }
         }
     }
 

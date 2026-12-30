@@ -106,12 +106,20 @@ public sealed class MobileViewTests
 
     private sealed class TestAgent : IAgent
     {
+        private readonly AgentUsage _usage;
+
         public string Id => "test";
         public string Name => "Test";
         public string Icon => "M1,8 H15";
         public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
         public bool LocksChats => true;
+        public AgentUsage Usage => _usage;
+
+        public TestAgent()
+        {
+            _usage = new AgentUsage();
+        }
 
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
         {
@@ -437,6 +445,24 @@ public sealed class MobileViewTests
             Assert.True(window.GetLogicalDescendants().OfType<ModeButton>().Single().GetLogicalDescendants().OfType<TextBlock>().Single().IsShown());
             Assert.Equal(working, GetShownName(window));
         }, width, 790);
+    }
+
+    [Fact]
+    public Task MessageBox_Closed_HasTheSameSpaceAboveAndBelow()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => FindInput(window) is not null);
+            window.UpdateLayout();
+            var box = window.GetLogicalDescendants().OfType<Border>().Single(static border => border.Name == "MessageBox" && border.IsShown());
+            var send = Find(window, "Send")!;
+
+            var above = send.TranslatePoint(default, box)!.Value.Y;
+            var below = box.Bounds.Height - above - send.Bounds.Height;
+
+            Assert.Equal(above, below, 0.5);
+        });
     }
 
     [Fact]
