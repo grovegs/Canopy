@@ -103,7 +103,7 @@ public sealed partial class ChatPane : UserControl
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
         (isTouch ? CornerMenuHost : MenuHost).Child = _menu;
         Scroller.ScrollChanged += OnScrollChanged;
-        EndButton.Click += (_, _) => Scroller.ScrollToEnd();
+        EndButton.Click += (_, _) => Scroller.GlideToEnd();
         AllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.Allow);
         AlwaysAllowButton.Click += (_, _) => Answer(AgentPermissionAnswer.AlwaysAllow);
         DenyButton.Click += (_, _) => Answer(AgentPermissionAnswer.Deny);

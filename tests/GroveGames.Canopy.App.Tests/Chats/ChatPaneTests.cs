@@ -1267,9 +1267,8 @@ public sealed class ChatPaneTests
             window.UpdateLayout();
             Assert.True(end.IsVisible);
             Click(window, "Go to the end");
-            window.UpdateLayout();
 
-            Assert.False(end.IsVisible);
+            await WaitForAsync(() => !end.IsVisible && scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height);
             Assert.Equal(scroll.Extent.Height - scroll.Viewport.Height, scroll.Offset.Y, 1.0);
         });
     }
