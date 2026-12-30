@@ -90,7 +90,7 @@ public sealed partial class ChatPane : UserControl
         UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
-        _project = new ProjectLabel(workspace.Info);
+        _project = new ProjectLabel(workspace.Info, isTouch);
         (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();

@@ -1636,6 +1636,27 @@ public sealed class ChatPaneTests
         });
     }
 
+    [Fact]
+    public Task Repository_OnAPhone_ShowsItsBranchOnlyWhenTapped()
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", "Engine", string.Empty), isTouch: true);
+            label.Show("Fireflies", "feature/dust");
+            var window = new Window { Width = 400, Height = 300, Content = label };
+            window.Show();
+            Assert.DoesNotContain(VisibleText(window), static text => text.Contains("dust"));
+
+            var button = label.GetLogicalDescendants().OfType<Button>().Single();
+            Assert.Contains("feature/dust", AutomationProperties.GetName(button));
+            button.Flyout!.ShowAt(button);
+
+            Assert.Equal(["Fireflies", "Engine", "feature/dust"], ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
     [Theory]
     [InlineData(600, "feature/a-very-long-name-of-a-branch")]
     [InlineData(190, "a-very-long-name-of-a-branch")]
