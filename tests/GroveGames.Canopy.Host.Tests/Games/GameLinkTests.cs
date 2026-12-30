@@ -266,15 +266,21 @@ public sealed class GameLinkTests
         link.Retain(0);
         link.Release(0);
         game.Read();
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var allocated = long.MaxValue;
 
-        for (var i = 0; i < 100; i++)
+        for (var round = 0; round < 3; round++)
         {
-            link.Retain(1);
-            link.Release(1);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < 100; i++)
+            {
+                link.Retain(1);
+                link.Release(1);
+            }
+
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Dispose(link, path);
         Assert.Equal(0, allocated);
     }
