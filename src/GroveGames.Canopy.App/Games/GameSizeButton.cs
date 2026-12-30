@@ -27,7 +27,7 @@ internal sealed class GameSizeButton : Button
         var icon = Icons.Create(Icons.Size);
         icon.Width = icon.Height = IconSize;
         Content = icon;
-        Classes.AddRange(["round", "quiet"]);
+        Classes.Add("round");
         workspace.StateChanged += ShowSize;
         ShowSize();
     }
