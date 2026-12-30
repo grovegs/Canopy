@@ -39,6 +39,29 @@ public static unsafe class Nv12Picture
         return width is > 0 and <= MaxSide && height is > 0 and <= MaxSide && stride >= width && stride <= MaxSide * 2 && stride % 2 == 0 && frame.Length == GetLength(height, stride);
     }
 
+    public static int FromBgra(ReadOnlySpan<byte> source, int width, int height, ref byte[] target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(source.Length, width * height * RawPicture.PixelSize);
+
+        var stride = (width + 1) / 2 * 2;
+        var length = GetLength(height, stride);
+
+        if (target.Length < length)
+        {
+            target = new byte[length];
+        }
+
+        WriteHeader(target, width, height, stride);
+
+        fixed (byte* pixels = source, light = &target[HeaderSize])
+        {
+            VideoColors.FromBgra(pixels, width * RawPicture.PixelSize, light, stride, light + (nint)height * stride, stride, width, height);
+        }
+
+        return length;
+    }
+
     public static bool TryShow(ReadOnlySpan<byte> frame, nint target, int targetStride)
     {
         if (!TryRead(frame, out var width, out var height, out var stride))

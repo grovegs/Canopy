@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Buffers.Binary;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using GroveGames.Canopy.Host.Engines.Html;
@@ -11,13 +12,18 @@ public sealed class HtmlPicturesTests : IDisposable
 {
     private readonly FrameBuffer _frames;
     private readonly HtmlPictures _pictures;
-    private readonly Uri _address;
+    private readonly string _secret;
+    private readonly int _port;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public HtmlPicturesTests()
     {
         _frames = new FrameBuffer();
         _pictures = new HtmlPictures(_frames, static _ => { });
-        _address = new Uri(_pictures.Address);
+        var parts = _pictures.Address.Split('/');
+        _port = int.Parse(parts[0]);
+        _secret = parts[1];
         _pictures.Start();
     }
 
@@ -26,88 +32,109 @@ public sealed class HtmlPicturesTests : IDisposable
         _pictures.Dispose();
     }
 
-    private Socket Connect()
+    private Socket Connect(string secret)
     {
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveTimeout = 5000 };
-        socket.Connect(new IPEndPoint(IPAddress.Loopback, _address.Port));
+        socket.Connect(new IPEndPoint(IPAddress.Loopback, _port));
+        socket.Send(Encoding.ASCII.GetBytes(secret));
         return socket;
     }
 
-    private static string Send(Socket socket, string path, byte[] body)
+    private static void Send(Socket socket, int width, int height, ReadOnlySpan<byte> pixels)
     {
-        var buffer = new byte[256];
+        var header = new byte[8];
+        BinaryPrimitives.WriteInt32LittleEndian(header, width);
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), height);
+        socket.Send(header);
+        socket.Send(pixels);
+    }
 
+    private static string Read(Socket socket, int length)
+    {
+        var buffer = new byte[length];
+        var count = 0;
+
+        while (count < length && socket.Receive(buffer, count, length - count, SocketFlags.None) is > 0 and var read)
+        {
+            count += read;
+        }
+
+        return Encoding.ASCII.GetString(buffer, 0, count);
+    }
+
+    private static bool IsClosed(Socket socket)
+    {
         try
         {
-            socket.Send(Encoding.ASCII.GetBytes($"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"));
-            socket.Send(body);
-            return Encoding.ASCII.GetString(buffer, 0, socket.Receive(buffer));
+            return socket.Receive(new byte[1]) == 0;
         }
-        catch (SocketException)
+        catch (SocketException exception)
         {
-            return string.Empty;
+            return exception.SocketErrorCode != SocketError.TimedOut;
         }
     }
 
     [Theory]
-    [InlineData("I420", 35, 5)]
-    [InlineData("NV12", 35, 5)]
-    [InlineData("I420", 64, 32)]
-    [InlineData("NV12", 64, 32)]
-    public void Picture_OfEveryFormat_KeepsItsPlaces(string format, int width, int height)
+    [InlineData(35, 5)]
+    [InlineData(64, 32)]
+    public async Task Picture_OfTheBrowser_ArrivesAndAsksForTheNext(int width, int height)
     {
-        using var socket = Connect();
-        var columns = (width + 1) / 2;
-        var rows = (height + 1) / 2;
-        var body = new byte[HtmlPicture.GetLength(width, height)];
+        using var socket = Connect(_secret);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        var pixels = new byte[width * height * 4];
+        Array.Fill(pixels, (byte)255);
 
-        for (var i = 0; i < width * height; i++)
+        for (var i = 0; i < 3; i++)
         {
-            body[i] = (byte)(i % 200);
-        }
-
-        for (var i = 0; i < columns * rows; i++)
-        {
-            var start = width * height;
-            body[format == "I420" ? start + i : start + i * 2] = (byte)(i % 100);
-            body[format == "I420" ? start + columns * rows + i : start + i * 2 + 1] = (byte)(100 + i % 100);
-        }
-
-        for (var time = 0; time < 3; time++)
-        {
-            Assert.StartsWith("HTTP/1.1 204", Send(socket, $"{_address.AbsolutePath}/{width}/{height}/{format}/smpte170m", body));
+            Send(socket, width, height, pixels);
+            Assert.Equal("next\n", Read(socket, 5));
         }
 
         byte[] frame = [];
         Assert.True(SpinWait.SpinUntil(() => _frames.HasFrame, TimeSpan.FromSeconds(5)));
         Assert.True(_frames.TryTake(ref frame, out var length));
-        Assert.True(Nv12Picture.TryRead(frame.AsSpan(0, length), out var newWidth, out var newHeight, out var stride));
+        Assert.True(Nv12Picture.TryRead(frame.AsSpan(0, length), out var newWidth, out var newHeight, out _));
         Assert.Equal((width, height), (newWidth, newHeight));
-        var picture = frame.AsSpan(Nv12Picture.HeaderSize);
+        Assert.Equal(235, frame[Nv12Picture.HeaderSize]);
+    }
 
-        for (var i = 0; i < width * height; i++)
-        {
-            Assert.Equal(i % 200, picture[i / width * stride + i % width]);
-        }
+    [Fact]
+    public async Task Commands_ToTheBrowser_AreLines()
+    {
+        using var socket = Connect(_secret);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
 
-        for (var i = 0; i < columns * rows; i++)
-        {
-            Assert.Equal((i % 100, 100 + i % 100), (picture[(height + i / columns) * stride + i % columns * 2], picture[(height + i / columns) * stride + i % columns * 2 + 1]));
-        }
+        _pictures.SetView(450, 300, 1.5);
+        _pictures.SetPaused(true);
+        _pictures.SetPaused(false);
+
+        const string Expected = "view 450 300 1.5\npause\nresume\n";
+        Assert.Equal(Expected, Read(socket, Expected.Length));
+    }
+
+    [Fact]
+    public async Task Connection_WithoutTheSecretOrASecondOne_IsClosed()
+    {
+        using var stranger = Connect(new string('0', _secret.Length));
+        Assert.True(IsClosed(stranger));
+        Assert.False(_pictures.Connected.IsCompleted);
+
+        using var browser = Connect(_secret);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        using var second = Connect(_secret);
+        Assert.True(IsClosed(second));
     }
 
     [Theory]
-    [InlineData("/")]
-    [InlineData("/0000000000000000000000000000000000000000000000000000000000000000/2/2/I420/bt709")]
-    [InlineData("{secret}/0/2/I420/bt709")]
-    [InlineData("{secret}/99999/99999/I420/bt709")]
-    [InlineData("{secret}/2/2/RGBA/rgb")]
-    public void Request_WithoutTheSecretOrASize_IsTurnedAway(string path)
+    [InlineData(0, 10)]
+    [InlineData(10, -1)]
+    [InlineData(100000, 100000)]
+    public void Picture_OfAnImpossibleSize_ClosesTheConnection(int width, int height)
     {
-        using var socket = Connect();
+        using var socket = Connect(_secret);
 
-        Assert.Equal(string.Empty, Send(socket, path.Replace("{secret}", _address.AbsolutePath), new byte[6]));
+        Send(socket, width, height, []);
 
-        Assert.False(_frames.HasFrame);
+        Assert.True(IsClosed(socket));
     }
 }

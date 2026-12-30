@@ -22,13 +22,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         </script>
         """;
 
-    private sealed class TestTimeProvider : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            return System.CreateTimer(callback, state, dueTime == TimeSpan.FromSeconds(10) || dueTime == TimeSpan.FromSeconds(5) ? TimeSpan.FromMilliseconds(200) : dueTime, period);
-        }
-    }
+    private static readonly BrowserProgram s_program = new(Path.Combine(Path.GetTempPath(), "canopy-test-browsers"), new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, TimeProvider.System);
 
     private readonly string _directory;
     private readonly string _data;
@@ -46,7 +40,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Directory.CreateDirectory(_directory);
         File.WriteAllText(Path.Combine(_directory, "index.html"), Page);
         File.WriteAllText(Path.Combine(_directory, "game.js"), "console.log('version 1')");
-        _engine = new HtmlEngine(_data, TimeProvider.System);
+        _engine = new HtmlEngine(_data, TimeProvider.System, s_program);
         _stream = _engine.GetStream(_directory)!;
         _frame = [];
     }
@@ -64,7 +58,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
 
     private async Task OpenAsync()
     {
-        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
+        await s_program.AddAsync(BrowserRelease.FindForThisComputer()!.Value, Token);
         _stream.SetView(300, 200, 2);
         var result = await _engine.OpenAsync(_directory, string.Empty, Token);
         Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
@@ -303,27 +297,47 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Open_BrowserThatDoesNotAnswer_IsStartedAgain()
+    public async Task Open_GameThatAnotherBrowserSaved_BringsWhatItSaved()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("The test browser is a shell script.");
-            return;
-        }
+        await OpenAsync();
+        await WaitForLogAsync("saved null");
+        await _engine.CloseAsync(_directory, string.Empty, Token);
+        var project = new Project(_directory, _data);
+        Directory.CreateDirectory(Path.GetDirectoryName(project.OldPagePath)!);
+        Directory.Move(project.PagePath, project.OldPagePath);
 
-        Assert.SkipUnless(Browser.Find() is not null, "There is no browser.");
-        var script = Path.Combine(_data, "browser.sh");
-        Directory.CreateDirectory(_data);
-        await File.WriteAllTextAsync(script, $"#!/bin/sh\necho start >> \"$0.log\"\n[ $(wc -l < \"$0.log\") -eq 1 ] && exec sleep 60\nexec \"{Browser.Find()}\" \"$@\"\n", Token);
-        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var engine = new HtmlEngine(_data, new TestTimeProvider(), script);
-        var stream = engine.GetStream(_directory)!;
+        await OpenAsync();
+
+        await WaitForLogAsync("saved 2");
+        Assert.True(Directory.Exists(Path.Combine(project.OldPagePath, "Local Storage")));
+    }
+
+    [Fact]
+    public async Task Open_WithoutABrowser_AsksToAddIt()
+    {
+        var engine = new HtmlEngine(_data, TimeProvider.System);
 
         var result = await engine.OpenAsync(_directory, string.Empty, Token);
 
-        Assert.True(result.Status == EngineStatus.Open, $"{result.Details} {ReadLog()}");
-        await WaitForAsync(() => stream.IsRunning);
-        Assert.Equal(2, (await File.ReadAllLinesAsync(script + ".log", Token)).Length);
-        await engine.CloseAsync(_directory, string.Empty, CancellationToken.None);
+        Assert.Equal(EngineStatus.Question, result.Status);
+        Assert.Equal(["Add the browser"], result.Choices.Select(static choice => choice.Label));
+        Assert.False(Directory.Exists(Path.Combine(_data, "browsers")));
+    }
+
+    [Fact]
+    public async Task Open_WithAnOlderBrowser_AsksToUpdateItOrUsesIt()
+    {
+        var added = await s_program.AddAsync(BrowserRelease.FindForThisComputer()!.Value, Token);
+        var folder = Path.Combine(Path.GetTempPath(), "canopy-test-browsers", BrowserRelease.Version);
+        var older = Path.Combine(_data, "browsers", "1.0.0");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(older, Path.GetRelativePath(folder, added)))!);
+        await File.WriteAllTextAsync(Path.Combine(older, Path.GetRelativePath(folder, added)), "nothing", Token);
+        var engine = new HtmlEngine(_data, TimeProvider.System);
+
+        var result = await engine.OpenAsync(_directory, string.Empty, Token);
+
+        Assert.Equal(["Update the browser", "Not now"], result.Choices.Select(static choice => choice.Label));
+        var kept = await engine.OpenAsync(_directory, result.Choices[1].Value, Token);
+        Assert.Equal(EngineStatus.Failed, kept.Status);
     }
 }

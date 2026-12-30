@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO.Pipes;
 using GroveGames.Canopy.Host.Projects;
 
@@ -9,23 +8,10 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 internal sealed class Browser : IAsyncDisposable
 {
     private const string Launcher = "exec 3</dev/fd/\"$1\" 4>/dev/fd/\"$2\"; shift 2; exec \"$@\" >/dev/null 2>&1";
+    private const string PicturesVariable = "CANOPY_PICTURES";
+    private static readonly string[] s_linuxArguments = ["--ozone-platform=headless"];
+    private static readonly string[] s_otherVariables = ["ELECTRON_RUN_AS_NODE", "NODE_OPTIONS"];
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(5);
-    private static readonly string[] s_macBrowsers =
-    [
-        "Google Chrome.app/Contents/MacOS/Google Chrome",
-        "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-        "Brave Browser.app/Contents/MacOS/Brave Browser",
-        "Chromium.app/Contents/MacOS/Chromium",
-    ];
-
-    private static readonly string[] s_linuxBrowsers = ["google-chrome", "microsoft-edge", "brave-browser", "chromium"];
-    private static readonly string[] s_windowsBrowsers =
-    [
-        @"Google\Chrome\Application\chrome.exe",
-        @"Microsoft\Edge\Application\msedge.exe",
-        @"BraveSoftware\Brave-Browser\Application\brave.exe",
-        @"Chromium\Application\chrome.exe",
-    ];
 
     private readonly Process _process;
     private readonly AnonymousPipeServerStream _commands;
@@ -45,50 +31,18 @@ internal sealed class Browser : IAsyncDisposable
         _channel.Start();
     }
 
-    public static string? Find()
-    {
-        var (folders, browsers) = OperatingSystem.IsWindows() ? (GetWindowsFolders(), s_windowsBrowsers)
-            : OperatingSystem.IsMacOS() ? (["/Applications", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")], s_macBrowsers)
-            : (["/usr/bin", "/usr/local/bin"], s_linuxBrowsers);
-
-        foreach (var browser in browsers)
-        {
-            foreach (var folder in folders)
-            {
-                var path = Path.Combine(folder, browser);
-
-                if (File.Exists(path))
-                {
-                    return path;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    public static Browser Start(string path, string profile, double scale, BrowserChannel.MessageHandler handler, TimeProvider timeProvider)
+    public static Browser Start(string path, string profile, string runner, string pictures, BrowserChannel.MessageHandler handler, TimeProvider timeProvider)
     {
         PrivateFiles.CreateDirectory(profile);
         var commands = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         var messages = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string[] arguments = [
-            "--headless=new",
             "--remote-debugging-pipe",
             $"--user-data-dir={profile}",
-            string.Create(CultureInfo.InvariantCulture, $"--force-device-scale-factor={scale}"),
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-sync",
-            "--hide-scrollbars",
-            "--autoplay-policy=no-user-gesture-required",
-
             "--use-mock-keychain",
-
-            "--disable-features=MacAppCodeSignClone",
-            "--no-startup-window",
-            "--enable-unsafe-extension-debugging",
-            "--allowlisted-extension-id=" + HtmlCapture.Id,
+            "--autoplay-policy=no-user-gesture-required",
+            .. OperatingSystem.IsLinux() ? s_linuxArguments : [],
+            runner,
         ];
         var input = commands.GetClientHandleAsString();
         var output = messages.GetClientHandleAsString();
@@ -96,6 +50,12 @@ internal sealed class Browser : IAsyncDisposable
             ? new ProcessStartInfo(path, [$"--remote-debugging-io-pipes={input},{output}", .. arguments])
             : new ProcessStartInfo("/bin/sh", ["-c", Launcher, "canopy", input, output, path, .. arguments]);
         startInfo.UseShellExecute = false;
+        startInfo.Environment[PicturesVariable] = pictures;
+
+        foreach (var name in s_otherVariables)
+        {
+            startInfo.Environment.Remove(name);
+        }
 
         try
         {
@@ -110,16 +70,6 @@ internal sealed class Browser : IAsyncDisposable
             messages.Dispose();
             throw new IOException(exception.Message, exception);
         }
-    }
-
-    private static string[] GetWindowsFolders()
-    {
-        return
-        [
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        ];
     }
 
     public async ValueTask DisposeAsync()

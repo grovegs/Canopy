@@ -1,20 +1,23 @@
-﻿using System.Buffers.Text;
+﻿using System.Buffers.Binary;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Processes;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-// The browser can only send large data over HTTP. Only this computer reaches the address, and only the capture page knows its secret.
 internal sealed class HtmlPictures : IDisposable
 {
+    private const int MaxSide = 8192;
     private const int MaxConnections = 4;
-    private const int MaxHead = 8 * 1024;
+    private const int HeaderSize = 8;
     private const int SecretSize = 32;
-    private static readonly byte[] s_answer = "HTTP/1.1 204 No Content\r\n\r\n"u8.ToArray();
+    private const int BufferSize = 4 * 1024 * 1024;
+    private static readonly byte[] s_next = "next\n"u8.ToArray();
 
     private readonly Socket _listener;
     private readonly byte[] _secret;
@@ -23,9 +26,12 @@ internal sealed class HtmlPictures : IDisposable
     private readonly Action<GameSize> _received;
     private readonly Lock _lock;
     private readonly List<Socket> _connections;
+    private readonly TaskCompletionSource _connected;
+    private Socket? _browser;
     private bool _disposed;
 
     public string Address => _address;
+    public Task Connected => _connected.Task;
 
     public HtmlPictures(FrameBuffer frames, Action<GameSize> received)
     {
@@ -36,17 +42,28 @@ internal sealed class HtmlPictures : IDisposable
         _received = received;
         _lock = new Lock();
         _connections = [];
+        _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(SecretSize));
         _secret = Encoding.ASCII.GetBytes(secret);
         _listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         _listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         _listener.Listen(MaxConnections);
-        _address = $"http://{_listener.LocalEndPoint}/{secret}";
+        _address = string.Create(CultureInfo.InvariantCulture, $"{((IPEndPoint)_listener.LocalEndPoint!).Port}/{secret}");
     }
 
     public void Start()
     {
         new Thread(Accept) { IsBackground = true, Name = "Browser connections" }.Start();
+    }
+
+    public void SetView(int width, int height, double scale)
+    {
+        Send(string.Create(CultureInfo.InvariantCulture, $"view {width} {height} {scale}\n"));
+    }
+
+    public void SetPaused(bool isPaused)
+    {
+        Send(isPaused ? "pause\n" : "resume\n");
     }
 
     public void Dispose()
@@ -91,7 +108,7 @@ internal sealed class HtmlPictures : IDisposable
     {
         lock (_lock)
         {
-            if (_disposed || _connections.Count == MaxConnections)
+            if (_disposed || _browser is not null || _connections.Count == MaxConnections)
             {
                 return false;
             }
@@ -101,21 +118,32 @@ internal sealed class HtmlPictures : IDisposable
         }
     }
 
+    private bool TryChoose(Socket connection)
+    {
+        lock (_lock)
+        {
+            if (_browser is not null)
+            {
+                return false;
+            }
+
+            _browser = connection;
+            return true;
+        }
+    }
+
     private void Read(Socket connection)
     {
-        var head = new byte[MaxHead];
-        byte[] body = [];
-        byte[] picture = [];
-
         try
         {
             connection.NoDelay = true;
+            connection.ReceiveBufferSize = BufferSize;
+            Span<byte> secret = stackalloc byte[SecretSize * 2];
 
-            while (TryReceive(connection, head, ref body, ref picture, out var length, out var size))
+            if (connection.TryReceiveAll(secret) && CryptographicOperations.FixedTimeEquals(secret, _secret) && TryChoose(connection))
             {
-                connection.Send(s_answer);
-                _frames.Trade(ref picture, length);
-                _received(size);
+                _connected.TrySetResult();
+                ReadPictures(connection);
             }
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
@@ -130,97 +158,56 @@ internal sealed class HtmlPictures : IDisposable
         }
     }
 
-    private bool TryReceive(Socket connection, Span<byte> head, ref byte[] body, ref byte[] picture, out int pictureLength, out GameSize pictureSize)
+    private void ReadPictures(Socket connection)
     {
-        pictureLength = 0;
-        pictureSize = default;
-        var length = 0;
-        int end;
+        Span<byte> header = stackalloc byte[HeaderSize];
+        byte[] pixels = [];
+        byte[] picture = [];
 
-        while ((end = head[..length].IndexOf("\r\n\r\n"u8)) < 0)
+        while (connection.TryReceiveAll(header))
         {
-            var count = length < head.Length ? connection.Receive(head[length..]) : 0;
+            var width = BinaryPrimitives.ReadInt32LittleEndian(header);
+            var height = BinaryPrimitives.ReadInt32LittleEndian(header[4..]);
 
-            if (count == 0)
+            if (width is <= 0 or > MaxSide || height is <= 0 or > MaxSide)
             {
-                return false;
+                return;
             }
 
-            length += count;
+            var size = width * height * RawPicture.PixelSize;
+
+            if (pixels.Length < size)
+            {
+                pixels = new byte[size];
+            }
+
+            if (!connection.TryReceiveAll(pixels.AsSpan(0, size)))
+            {
+                return;
+            }
+
+            lock (_lock)
+            {
+                connection.Send(s_next);
+            }
+
+            var length = Nv12Picture.FromBgra(pixels.AsSpan(0, size), width, height, ref picture);
+            _frames.Trade(ref picture, length);
+            _received(new GameSize(width, height));
         }
-
-        if (!TryReadHead(head[..end], out var width, out var height, out var isPlanar, out var isBt709))
-        {
-            return false;
-        }
-
-        var size = HtmlPicture.GetLength(width, height);
-        var start = head[(end + 4)..length];
-
-        if (start.Length > size)
-        {
-            return false;
-        }
-
-        if (body.Length < size)
-        {
-            body = new byte[size];
-        }
-
-        start.CopyTo(body);
-
-        if (!connection.TryReceiveAll(body.AsSpan(start.Length, size - start.Length)))
-        {
-            return false;
-        }
-
-        pictureSize = new GameSize(width, height);
-        pictureLength = HtmlPicture.Convert(body.AsSpan(0, size), width, height, isPlanar, isBt709, ref picture);
-        return true;
     }
 
-    private bool TryReadHead(ReadOnlySpan<byte> head, out int width, out int height, out bool isPlanar, out bool isBt709)
+    private void Send(string command)
     {
-        width = 0;
-        height = 0;
-        isPlanar = false;
-        isBt709 = false;
-        var start = "POST /"u8;
-
-        if (!head.StartsWith(start) || head.Length < start.Length + _secret.Length || !CryptographicOperations.FixedTimeEquals(head.Slice(start.Length, _secret.Length), _secret))
+        lock (_lock)
         {
-            return false;
+            try
+            {
+                _browser?.Send(Encoding.ASCII.GetBytes(command));
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+            {
+            }
         }
-
-        var rest = head[(start.Length + _secret.Length)..];
-
-        if (!TryReadNumber(ref rest, out width) || !TryReadNumber(ref rest, out height))
-        {
-            return false;
-        }
-
-        isPlanar = rest.StartsWith("/I420/"u8);
-
-        if (!isPlanar && !rest.StartsWith("/NV12/"u8))
-        {
-            return false;
-        }
-
-        var matrix = rest["/I420/"u8.Length..];
-        isBt709 = !matrix.StartsWith("smpte170m"u8) && !matrix.StartsWith("bt470bg"u8);
-        return true;
-    }
-
-    private static bool TryReadNumber(ref ReadOnlySpan<byte> text, out int number)
-    {
-        number = 0;
-
-        if (!text.StartsWith("/"u8) || !Utf8Parser.TryParse(text[1..], out number, out var length) || number is <= 0 or > HtmlPicture.MaxSide)
-        {
-            return false;
-        }
-
-        text = text[(length + 1)..];
-        return true;
     }
 }

@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Text.Json;
+﻿using System.Text.Json;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 
@@ -11,16 +10,14 @@ internal sealed class HtmlPage : IGameStream
     private const string Allow = "accept";
     private const double ScrollStep = 50;
     private const double MaxScale = 2;
-    private const int MaxWakes = 60;
-    private static readonly TimeSpan s_firstTimeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_secondTimeout = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan s_wakeDelay = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan s_pollDelay = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly string _root;
     private readonly string _profile;
-    private readonly string _capture;
-    private readonly string? _program;
+    private readonly string _oldProfile;
+    private readonly string _runner;
     private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
     private readonly FrameBuffer _frames;
@@ -33,11 +30,7 @@ internal sealed class HtmlPage : IGameStream
     private TaskCompletionSource _change;
     private EngineResult _state;
     private bool _isStateTaken;
-    private HtmlPictures? _pictures;
-    private string _captureSession;
-    private GameSize _wanted;
-    private int _captures;
-    private volatile bool _hasPicture;
+    private volatile HtmlPictures? _pictures;
     private volatile bool _isRunning;
     private volatile bool _isPaused;
     private int _pressedButtons;
@@ -55,16 +48,16 @@ internal sealed class HtmlPage : IGameStream
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
-    public HtmlPage(string page, Project project, TimeProvider timeProvider, string? program)
+    public HtmlPage(string page, Project project, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(page);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _root = Path.GetDirectoryName(Path.GetFullPath(page))!;
-        _profile = project.BrowserPath;
-        _capture = project.CapturePath;
-        _program = program;
+        _profile = project.PagePath;
+        _oldProfile = project.OldPagePath;
+        _runner = project.RunnerPath;
         _log = new GameLog(project.EngineLogPath);
         _timeProvider = timeProvider;
         _frames = new FrameBuffer();
@@ -72,7 +65,6 @@ internal sealed class HtmlPage : IGameStream
         _pressedKeys = [];
         _change = CreateChange();
         _state = EngineResult.Closed();
-        _captureSession = string.Empty;
         _view = new GameSize(800, 600);
         _viewScale = 2;
         _width = _view.Width;
@@ -80,21 +72,55 @@ internal sealed class HtmlPage : IGameStream
         _scale = _viewScale;
     }
 
-    public async Task<EngineResult> OpenAsync(CancellationToken cancellationToken)
+    public async Task<EngineResult> OpenAsync(string program, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrEmpty(program);
+
         if (_browser is not null)
         {
             return EngineResult.Open();
         }
 
-        if ((_program ?? Browser.Find()) is not { } path)
+        _log.Restart();
+        _frames.Clear();
+        PrivateFiles.CreateDirectory(_runner);
+        await BrowserRunner.WriteAsync(_runner, cancellationToken).ConfigureAwait(false);
+        HtmlSaves.Bring(_oldProfile, _profile);
+        var pictures = new HtmlPictures(_frames, OnPicture);
+        Browser? browser = null;
+
+        try
         {
-            return EngineResult.Failed("An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again.");
+            pictures.Start();
+            browser = Browser.Start(program, _profile, _runner, pictures.Address, OnMessage, _timeProvider);
+            using var timeout = new CancellationTokenSource(s_timeout, _timeProvider);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+            await StartAsync(browser.Channel, pictures, linked.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _channel = null;
+            _pictures = null;
+
+            if (browser is not null)
+            {
+                await browser.DisposeAsync().ConfigureAwait(false);
+            }
+
+            pictures.Dispose();
+
+            if (cancellationToken.IsCancellationRequested || exception is not (OperationCanceledException or IOException))
+            {
+                throw;
+            }
+
+            return EngineResult.Failed(exception is IOException ? exception.Message : "The browser did not answer.");
         }
 
-        return await OpenAsync(path, s_firstTimeout, cancellationToken).ConfigureAwait(false)
-            ?? await OpenAsync(path, s_secondTimeout, cancellationToken).ConfigureAwait(false)
-            ?? EngineResult.Failed("The browser did not answer.");
+        _browser = browser;
+        Watch();
+        _ = WaitForEndAsync(browser);
+        return EngineResult.Open();
     }
 
     public async Task<EngineResult> WaitAsync(EngineStatus known, CancellationToken cancellationToken)
@@ -169,12 +195,7 @@ internal sealed class HtmlPage : IGameStream
 
         _isPaused = isPaused;
 
-        if (_channel is not { } channel)
-        {
-            return;
-        }
-
-        _ = CaptureAsync(channel, CancellationToken.None);
+        _pictures?.SetPaused(isPaused);
     }
 
     public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
@@ -293,64 +314,22 @@ internal sealed class HtmlPage : IGameStream
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private async Task<EngineResult?> OpenAsync(string path, TimeSpan patience, CancellationToken cancellationToken)
+    private async Task StartAsync(BrowserChannel channel, HtmlPictures pictures, CancellationToken cancellationToken)
     {
-        var browser = Browser.Start(path, _profile, MaxScale, OnMessage, _timeProvider);
+        await Task.WhenAny(pictures.Connected, channel.Closed).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        try
+        if (!pictures.Connected.IsCompleted)
         {
-            using var timeout = new CancellationTokenSource(patience, _timeProvider);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
-            await StartAsync(browser.Channel, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            await AbandonAsync(browser).ConfigureAwait(false);
-            return null;
-        }
-        catch (IOException)
-        {
-            await AbandonAsync(browser).ConfigureAwait(false);
-            return EngineResult.Failed("The browser does not share the picture of the page. Update it, then try again.");
-        }
-        catch
-        {
-            await AbandonAsync(browser).ConfigureAwait(false);
-            throw;
+            throw new IOException("The browser did not start.");
         }
 
-        _browser = browser;
-        Watch();
-        _ = WaitForEndAsync(browser);
-        return EngineResult.Open();
-    }
-
-    private async Task AbandonAsync(Browser browser)
-    {
-        _channel = null;
-        await browser.DisposeAsync().ConfigureAwait(false);
-        _pictures?.Dispose();
-        _pictures = null;
-    }
-
-    private async Task StartAsync(BrowserChannel channel, CancellationToken cancellationToken)
-    {
-        _log.Restart();
-        _frames.Clear();
-        await HtmlCapture.WriteAsync(_capture, cancellationToken).ConfigureAwait(false);
-        var extension = await channel.AskAsync("Extensions.loadUnpacked", _capture, static (writer, path) => writer.WriteString("path"u8, path), cancellationToken).ConfigureAwait(false);
-
-        if (extension.ValueKind != JsonValueKind.Object)
+        lock (_lock)
         {
-            throw new IOException("The browser does not take the capture page.");
+            _pictures = pictures;
+            SendView(pictures);
         }
 
-        var game = await OpenTabAsync(channel, isBackground: false, cancellationToken).ConfigureAwait(false);
-        _captureSession = await OpenTabAsync(channel, isBackground: true, cancellationToken).ConfigureAwait(false);
-        channel.SetSession(game);
-        _pictures = new HtmlPictures(_frames, OnPicture);
-        _pictures.Start();
-        await channel.AskAsync(_captureSession, "Page.navigate", $"{HtmlCapture.Page}#{_pictures.Address}", static (writer, url) => writer.WriteString("url"u8, url), cancellationToken).ConfigureAwait(false);
+        channel.SetSession(await AttachAsync(channel, cancellationToken).ConfigureAwait(false));
         SetState(EngineResult.Open());
         channel.Send("Page.enable");
         channel.Send("Runtime.enable");
@@ -363,79 +342,45 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteEndObject();
             writer.WriteEndArray();
         });
-
-        SendView(channel);
-
         await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 
-        if (!await CaptureAsync(channel, cancellationToken).ConfigureAwait(false))
+        if (_isPaused)
         {
-            throw new IOException("The browser does not share the picture of the page.");
+            pictures.SetPaused(true);
         }
 
         await channel.AskAsync("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"), cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<string> OpenTabAsync(BrowserChannel channel, bool isBackground, CancellationToken cancellationToken)
+    private async Task<string> AttachAsync(BrowserChannel channel, CancellationToken cancellationToken)
     {
-        var created = await channel.AskAsync(string.Empty, "Target.createTarget", isBackground, static (writer, isBackground) =>
+        while (true)
         {
-            writer.WriteString("url"u8, "about:blank"u8);
-            writer.WriteBoolean("background"u8, isBackground);
-        }, cancellationToken).ConfigureAwait(false);
-        var attached = await channel.AskAsync(string.Empty, "Target.attachToTarget", created.GetProperty("targetId"u8).GetString()!, static (writer, target) =>
-        {
-            writer.WriteString("targetId"u8, target);
-            writer.WriteBoolean("flatten"u8, true);
-        }, cancellationToken).ConfigureAwait(false);
-        return attached.GetProperty("sessionId"u8).GetString()!;
-    }
+            var answer = await channel.AskAsync(string.Empty, "Target.getTargets", 0, static (_, _) => { }, cancellationToken).ConfigureAwait(false);
 
-    private async Task<bool> CaptureAsync(BrowserChannel channel, CancellationToken cancellationToken)
-    {
-        var (width, height) = _isPaused ? (0, 0) : ((int)Math.Ceiling(_width * _scale), (int)Math.Ceiling(_height * _scale));
-
-        _wanted = new GameSize(width & ~1, height & ~1);
-        _hasPicture = false;
-        var capture = Interlocked.Increment(ref _captures);
-
-        if (width > 0)
-        {
-            _ = WakeAsync(channel, capture);
-        }
-
-        try
-        {
-            var answer = await channel.AskAsync(_captureSession, "Runtime.evaluate", (Width: width, Height: height), static (writer, size) =>
+            foreach (var target in answer.GetProperty("targetInfos"u8).EnumerateArray())
             {
-                writer.WriteString("expression"u8, string.Create(CultureInfo.InvariantCulture, $"(document.readyState === 'complete' ? Promise.resolve() : new Promise(done => addEventListener('load', done))).then(() => show({size.Width}, {size.Height}))"));
-                writer.WriteBoolean("awaitPromise"u8, true);
-            }, cancellationToken).ConfigureAwait(false);
+                if (!target.GetProperty("type"u8).ValueEquals("page"u8))
+                {
+                    continue;
+                }
 
-            if (answer.ValueKind == JsonValueKind.Object && !answer.TryGetProperty("exceptionDetails"u8, out _))
-            {
-                return true;
+                var attached = await channel.AskAsync(string.Empty, "Target.attachToTarget", target.GetProperty("targetId"u8).GetString()!, static (writer, target) =>
+                {
+                    writer.WriteString("targetId"u8, target);
+                    writer.WriteBoolean("flatten"u8, true);
+                }, cancellationToken).ConfigureAwait(false);
+                return attached.GetProperty("sessionId"u8).GetString()!;
             }
 
-            _log.Write("picture", answer.ToString());
+            await Task.Delay(s_pollDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException) when (!cancellationToken.CanBeCanceled)
-        {
-        }
-
-        return false;
     }
 
-    private void SendView(BrowserChannel channel)
+    private void SendView(HtmlPictures pictures)
     {
-        channel.Send("Emulation.setDeviceMetricsOverride", (Width: _width, Height: _height, Scale: _scale), static (writer, view) =>
-        {
-            writer.WriteNumber("width"u8, view.Width);
-            writer.WriteNumber("height"u8, view.Height);
-            writer.WriteNumber("deviceScaleFactor"u8, view.Scale);
-            writer.WriteBoolean("mobile"u8, false);
-        });
+        pictures.SetView((int)Math.Round(_width * _scale), (int)Math.Round(_height * _scale), _scale);
     }
 
     private void UpdateView()
@@ -458,14 +403,9 @@ internal sealed class HtmlPage : IGameStream
         _height = size.Height;
         _scale = scale;
 
-        if (_channel is { } channel)
+        if (_pictures is { } pictures)
         {
-            SendView(channel);
-
-            if (!_isPaused)
-            {
-                _ = CaptureAsync(channel, CancellationToken.None);
-            }
+            SendView(pictures);
         }
     }
 
@@ -528,37 +468,8 @@ internal sealed class HtmlPage : IGameStream
         }
     }
 
-    private async Task WakeAsync(BrowserChannel channel, int capture)
-    {
-        for (var i = 0; i < MaxWakes; i++)
-        {
-            await Task.Delay(s_wakeDelay, _timeProvider).ConfigureAwait(false);
-
-            if (_hasPicture || capture != Volatile.Read(ref _captures) || _channel != channel)
-            {
-                break;
-            }
-
-            channel.Send("Emulation.setDefaultBackgroundColorOverride", 255 - i % 2, static (writer, light) =>
-            {
-                writer.WriteStartObject("color"u8);
-                writer.WriteNumber("r"u8, light);
-                writer.WriteNumber("g"u8, light);
-                writer.WriteNumber("b"u8, light);
-                writer.WriteEndObject();
-            });
-        }
-
-        channel.Send("Emulation.setDefaultBackgroundColorOverride");
-    }
-
     private void OnPicture(GameSize size)
     {
-        if (size == _wanted)
-        {
-            _hasPicture = true;
-        }
-
         if (_isPaused)
         {
             _frames.Clear();
@@ -691,6 +602,7 @@ internal sealed class HtmlPage : IGameStream
         _log.Dispose();
 
         _pictures?.Dispose();
+        _pictures = null;
         _frames.Clear();
         _pressedKeys.Clear();
         _pressedButtons = 0;

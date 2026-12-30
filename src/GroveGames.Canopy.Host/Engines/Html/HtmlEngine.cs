@@ -9,13 +9,15 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 public sealed class HtmlEngine : IEngine
 {
     private const string Restart = "restart";
+    private const string AddBrowserAnswer = "add-browser";
+    private const string KeepBrowserAnswer = "keep-browser";
     private const string WrapperNote = "- The page is wrapped in a Unity project for the stores. The game is only the page, and Canopy keeps Unity closed. Use Unity only when the person asks for something in the app around the page.";
     private static readonly string[] s_icons = ["icon.png", "favicon.png", "apple-touch-icon.png", "icon-512.png", "icon-192.png"];
     private static readonly ImmutableArray<EngineCommand> s_commands = [new(Restart, "Start the game again"), new("errors", "Show what is wrong with the game")];
 
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
-    private readonly string? _program;
+    private readonly BrowserProgram _program;
     private readonly ConcurrentDictionary<string, HtmlPage> _pages;
 
     public string Name => "HTML game";
@@ -23,14 +25,15 @@ public sealed class HtmlEngine : IEngine
     public string Icon => "M1,3 L15,3 L15,13 L1,13 Z M1,6 L15,6 M6,8 L4,9.5 L6,11 M10,8 L12,9.5 L10,11";
 
     public HtmlEngine(string dataDirectory, TimeProvider timeProvider)
-        : this(dataDirectory, timeProvider, null)
+        : this(dataDirectory, timeProvider, new BrowserProgram(Path.Combine(dataDirectory, "browsers"), new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, timeProvider))
     {
     }
 
-    internal HtmlEngine(string dataDirectory, TimeProvider timeProvider, string? program)
+    internal HtmlEngine(string dataDirectory, TimeProvider timeProvider, BrowserProgram program)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(program);
 
         _dataDirectory = dataDirectory;
         _timeProvider = timeProvider;
@@ -80,9 +83,40 @@ public sealed class HtmlEngine : IEngine
         return Task.CompletedTask;
     }
 
-    public Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
+    public async Task<EngineResult> OpenAsync(string directory, string answer, CancellationToken cancellationToken)
     {
-        return GetPage(directory).OpenAsync(cancellationToken);
+        var page = GetPage(directory);
+        var program = _program.Find();
+        var older = program is null ? _program.FindOlder() : null;
+
+        if (older is not null && answer == KeepBrowserAnswer)
+        {
+            program = older;
+        }
+
+        if (program is null)
+        {
+            if (BrowserRelease.FindForThisComputer() is not { } release)
+            {
+                return EngineResult.Failed("There is no browser for the processor of this computer.");
+            }
+
+            if (answer != AddBrowserAnswer)
+            {
+                return AskToAddBrowser(release, older is not null);
+            }
+
+            try
+            {
+                program = await _program.AddAsync(release, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                return EngineResult.Failed($"Canopy could not add its browser. Check the connection, then try again.\n\n{exception.Message}");
+            }
+        }
+
+        return await page.OpenAsync(program, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<string> RunAsync(string directory, string command, CancellationToken cancellationToken)
@@ -114,11 +148,24 @@ public sealed class HtmlEngine : IEngine
         return EngineResult.Closed();
     }
 
+    private static EngineResult AskToAddBrowser(BrowserRelease release, bool isUpdate)
+    {
+        return isUpdate
+            ? EngineResult.Question(
+                "There is a newer browser for HTML games.",
+                $"It has the latest security fixes. Canopy downloads Electron {BrowserRelease.Version} from its makers, about {release.Megabytes} MB, and removes the old one.",
+                [new EngineChoice(EngineChoiceKind.Answer, "Update the browser", AddBrowserAnswer), new EngineChoice(EngineChoiceKind.Answer, "Not now", KeepBrowserAnswer)])
+            : EngineResult.Question(
+                "HTML games need Canopy's own browser.",
+                $"It runs the game out of sight and leaves the browser you use alone. Canopy downloads Electron {BrowserRelease.Version} from its makers, about {release.Megabytes} MB, once for all your games.",
+                [new EngineChoice(EngineChoiceKind.Answer, "Add the browser", AddBrowserAnswer)]);
+    }
+
     private HtmlPage GetPage(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         var project = new Project(directory, _dataDirectory);
-        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider, _program));
+        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider));
     }
 }
