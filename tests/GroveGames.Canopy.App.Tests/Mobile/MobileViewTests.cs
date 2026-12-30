@@ -220,6 +220,7 @@ public sealed class MobileViewTests
     }
 
     private readonly TestTimeProvider _time;
+    private int _sessions;
 
     public MobileViewTests()
     {
@@ -235,7 +236,7 @@ public sealed class MobileViewTests
             var data = Directory.CreateDirectory(Path.Combine(root, "phone")).FullName;
             var context = SynchronizationContext.Current!;
             await using (var workspaces = new LocalWorkspaces(hasAgent ? [new TestAgent()] : [], [new TestEngine()], static _ => null, Path.Combine(root, "mac"), TimeProvider.System))
-            await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), null, TimeProvider.System))
+            await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => ServeAsync(connection, workspaces, context), null, TimeProvider.System))
             await using (var computers = new RemoteComputers(data, "Phone", null, _time))
             {
                 workspaces.Restore(game);
@@ -252,6 +253,12 @@ public sealed class MobileViewTests
 
             Directory.Delete(root, recursive: true);
         });
+    }
+
+    private Task ServeAsync(RemoteConnection connection, LocalWorkspaces workspaces, SynchronizationContext context)
+    {
+        Interlocked.Increment(ref _sessions);
+        return RemoteSession.RunAsync(connection, workspaces, context);
     }
 
     private static Button FindSettings(Window window)
@@ -831,14 +838,14 @@ public sealed class MobileViewTests
         {
             var bar = window.GetLogicalDescendants().OfType<ConnectionBar>().Single(static bar => bar.GetLogicalAncestors().OfType<HomePage>().Any());
             var changes = 0;
+            var sessions = _sessions;
             bar.LostChanged += () => changes++;
             var view = (MobileView)window.Content!;
             view.Leave();
             _time.Skip(TimeSpan.FromMinutes(1));
 
             view.Return();
-            await WaitForAsync(() => !Find(window, "Open a game")!.IsEnabled);
-            await WaitForAsync(() => Find(window, "Open a game")!.IsEnabled);
+            await WaitForAsync(() => Volatile.Read(ref _sessions) > sessions && Find(window, "Open a game")!.IsEnabled);
 
             Assert.Equal(0, changes);
         });
