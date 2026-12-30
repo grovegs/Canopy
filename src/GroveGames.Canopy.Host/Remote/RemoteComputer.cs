@@ -6,6 +6,7 @@ public sealed class RemoteComputer : IAsyncDisposable
 {
     private static readonly TimeSpan s_firstDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan s_maxDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
 
     private readonly RemoteClient _client;
     private readonly RemotePeersFile _file;
@@ -17,6 +18,7 @@ public sealed class RemoteComputer : IAsyncDisposable
     private volatile RemoteConnection? _connection;
     private volatile TaskCompletionSource _retry;
     private Task _task;
+    private long _connectingSince;
     private bool _disposed;
 
     public string Fingerprint => _peer.Fingerprint;
@@ -43,6 +45,7 @@ public sealed class RemoteComputer : IAsyncDisposable
         _status = RemoteComputerStatus.Connecting;
         _retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _task = Task.CompletedTask;
+        _connectingSince = timeProvider.GetTimestamp();
     }
 
     public async ValueTask DisposeAsync()
@@ -60,12 +63,14 @@ public sealed class RemoteComputer : IAsyncDisposable
 
     public void Reconnect()
     {
-        _retry.TrySetResult();
+        TryAgain();
         _ = _connection?.DisposeAsync().AsTask();
     }
 
     public void TryAgain()
     {
+        Volatile.Write(ref _connectingSince, _timeProvider.GetTimestamp());
+
         if (Interlocked.CompareExchange(ref _status, RemoteComputerStatus.Connecting, RemoteComputerStatus.Offline) == RemoteComputerStatus.Offline)
         {
             Changed?.Invoke();
@@ -89,6 +94,8 @@ public sealed class RemoteComputer : IAsyncDisposable
             {
                 if (connection is null)
                 {
+                    var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _retry = retry;
                     var result = await _client.ConnectAsync(_peer, cancellationToken).ConfigureAwait(false);
 
                     if (result.Status == RemoteConnectStatus.NotPaired)
@@ -99,9 +106,19 @@ public sealed class RemoteComputer : IAsyncDisposable
 
                     if (result.Connection is null)
                     {
-                        SetStatus(RemoteComputerStatus.Offline);
-                        await WaitAsync(delay, cancellationToken).ConfigureAwait(false);
-                        delay = delay * 2 < s_maxDelay ? delay * 2 : s_maxDelay;
+                        if (!retry.Task.IsCompleted && _timeProvider.GetElapsedTime(Volatile.Read(ref _connectingSince)) >= s_patience)
+                        {
+                            SetStatus(RemoteComputerStatus.Offline);
+                        }
+
+                        await WaitAsync(retry.Task, delay, cancellationToken).ConfigureAwait(false);
+
+                        if (retry.Task.IsCompleted)
+                        {
+                            SetStatus(RemoteComputerStatus.Connecting);
+                        }
+
+                        delay = _status == RemoteComputerStatus.Connecting ? s_firstDelay : delay * 2 < s_maxDelay ? delay * 2 : s_maxDelay;
                         continue;
                     }
 
@@ -116,6 +133,7 @@ public sealed class RemoteComputer : IAsyncDisposable
                 _connection = null;
                 cancellationToken.ThrowIfCancellationRequested();
                 connection = null;
+                Volatile.Write(ref _connectingSince, _timeProvider.GetTimestamp());
                 SetStatus(RemoteComputerStatus.Connecting);
             }
         }
@@ -124,12 +142,10 @@ public sealed class RemoteComputer : IAsyncDisposable
         }
     }
 
-    private async Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken)
+    private async Task WaitAsync(Task retry, TimeSpan delay, CancellationToken cancellationToken)
     {
-        var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _retry = retry;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        await Task.WhenAny(Task.Delay(delay, _timeProvider, stop.Token), retry.Task).ConfigureAwait(false);
+        await Task.WhenAny(Task.Delay(delay, _timeProvider, stop.Token), retry).ConfigureAwait(false);
         await stop.CancelAsync().ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
     }

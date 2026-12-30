@@ -13,6 +13,8 @@ public abstract class MobileApplication : Application
     private readonly string _dataDirectory;
     private MobileView? _view;
 
+    public event Action? Drawn;
+
     protected MobileApplication(string deviceName)
     {
         ArgumentException.ThrowIfNullOrEmpty(deviceName);
@@ -34,6 +36,7 @@ public abstract class MobileApplication : Application
         var computers = new RemoteComputers(_dataDirectory, _deviceName, null, TimeProvider.System);
         computers.Start();
         var view = new MobileView(computers, _dataDirectory, TimeProvider.System);
+        view.Drawn += () => Drawn?.Invoke();
         _view = view;
 
         if (ApplicationLifetime is IActivityApplicationLifetime activity)

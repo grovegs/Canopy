@@ -25,6 +25,7 @@ public sealed partial class WorkspaceView : UserControl
     private WorkspaceNotice? _notice;
 
     public IWorkspace Workspace => _workspace;
+    public bool IsClosing => ClosingPanel.IsVisible;
 
     public event Action? RenameRequested;
     public event Action? CloseRequested;
@@ -74,6 +75,12 @@ public sealed partial class WorkspaceView : UserControl
     {
         IsVisible = false;
         _game?.SetPaused(true);
+    }
+
+    public void SetClosing(bool isClosing)
+    {
+        ClosingText.Text = $"Closing {_workspace.State.Title}…";
+        ClosingPanel.IsVisible = isClosing;
     }
 
     private void AddToMenu()

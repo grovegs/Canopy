@@ -154,7 +154,21 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         var results = await Task.WhenAll(workspaces.Select(workspace => workspace.CloseEngineAsync(workspace == answered ? answer : string.Empty)));
         _isWaitingToClose = false;
         var waiting = Array.IndexOf(results, false);
-        return waiting < 0 ? null : workspaces[waiting];
+
+        if (waiting < 0)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < results.Length; i++)
+        {
+            if (results[i])
+            {
+                workspaces[i].ShowClosed();
+            }
+        }
+
+        return workspaces[waiting];
     }
 
     public async ValueTask DisposeAsync()

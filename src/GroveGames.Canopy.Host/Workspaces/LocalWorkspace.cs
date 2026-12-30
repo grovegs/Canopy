@@ -272,8 +272,15 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
                 ShowStatus($"{_engine.Name} did not close.", result.Details, _actions.Add("Try again", true, () => CloseRequested?.Invoke(this, string.Empty)));
                 return false;
             default:
-                ShowStatus($"{_engine.Name} is closed.", string.Empty, _actions.Add($"Open {_engine.Name}", true, StartEngine));
                 return true;
+        }
+    }
+
+    public void ShowClosed()
+    {
+        if (_engine is not null && _isStarted)
+        {
+            ShowStatus($"{_engine.Name} is closed.", string.Empty, _actions.Add($"Open {_engine.Name}", true, StartEngine));
         }
     }
 

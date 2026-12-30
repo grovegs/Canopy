@@ -8,7 +8,14 @@
       <integer>2</integer>
     </array>
     <key>UILaunchScreen</key>
-    <dict/>
+    <dict>
+      <key>UIColorName</key>
+      <string>LaunchBackground</string>
+      <key>UIImageName</key>
+      <string>LaunchEyes</string>
+      <key>UIImageRespectsSafeAreaInsets</key>
+      <false/>
+    </dict>
     <key>UIUserInterfaceStyle</key>
     <string>Dark</string>
     <key>UISupportedInterfaceOrientations</key>

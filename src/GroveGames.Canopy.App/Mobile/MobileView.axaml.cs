@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Computers;
@@ -21,6 +22,7 @@ public sealed partial class MobileView : UserControl
     private const double MinHeightForBoth = 480;
     private const double EdgeWidth = 28;
     private const double SwipeLength = 80;
+    private const int FirstFrames = 2;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
 
     private readonly RemoteComputers _computers;
@@ -33,6 +35,7 @@ public sealed partial class MobileView : UserControl
     private readonly string _shownPath;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
+    private readonly LaunchView _launch;
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
     private string _shownId;
     private RemoteComputer? _computer;
@@ -42,7 +45,7 @@ public sealed partial class MobileView : UserControl
     private WorkspacesPane? _examplePane;
     private Action? _confirmed;
     private TopLevel? _top;
-    private long _leftAt;
+    private DateTimeOffset _leftAt;
     private Point? _swipeStart;
     private bool _isGameShown;
     private bool _isConnecting;
@@ -53,6 +56,8 @@ public sealed partial class MobileView : UserControl
     private RemoteComputer? Shown => _computers.All.FirstOrDefault(computer => computer.Fingerprint == _shownId) ?? _computers.All.FirstOrDefault();
     private bool IsOnGame => _isGameShown && _workspace is not null && !HasRoomForBoth;
     private bool HasRoomForBoth => Bounds.Width >= MinWidthForBoth && Bounds.Height >= MinHeightForBoth;
+
+    public event Action? Drawn;
 
     public MobileView(RemoteComputers computers, string dataDirectory, TimeProvider timeProvider)
     {
@@ -72,8 +77,10 @@ public sealed partial class MobileView : UserControl
         _connectPage = new ConnectPage(computers) { IsVisible = false };
         _connectPage.UseThumbReach();
         _computerPage = new ComputerPage { IsVisible = false };
+        _launch = new LaunchView(timeProvider);
         _panes = [];
         InitializeComponent();
+        Layers.Children.Add(_launch);
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage, _settings]);
         ComputersHost.Child = _sheet;
@@ -112,23 +119,33 @@ public sealed partial class MobileView : UserControl
     {
         ArgumentNullException.ThrowIfNull(link);
 
+        _launch.End();
         ShowConnect(link);
     }
 
     public void Leave()
     {
         _isAway = true;
-        _leftAt = _timeProvider.GetTimestamp();
+        _leftAt = _timeProvider.GetUtcNow();
         Refresh();
     }
 
     public void Return()
     {
-        if (_isAway && _timeProvider.GetElapsedTime(_leftAt) >= s_longAway)
+        if (_isAway)
         {
+            var isLong = _timeProvider.GetUtcNow() - _leftAt >= s_longAway;
+
             foreach (var computer in _computers.All)
             {
-                computer.Reconnect();
+                if (isLong)
+                {
+                    computer.Reconnect();
+                }
+                else
+                {
+                    computer.TryAgain();
+                }
             }
         }
 
@@ -182,6 +199,7 @@ public sealed partial class MobileView : UserControl
         }
 
         _top.BackRequested += OnBackRequested;
+        _top.RequestAnimationFrame(OnFirstFrame);
 
         if (_top.InsetsManager is { } insets)
         {
@@ -224,6 +242,17 @@ public sealed partial class MobileView : UserControl
         }
 
         _top = null;
+    }
+
+    private async void OnFirstFrame(TimeSpan time)
+    {
+        for (var i = 0; i < FirstFrames && ElementComposition.GetElementVisual(this) is { } visual; i++)
+        {
+            await visual.Compositor.RequestCompositionBatchCommitAsync().Rendered;
+        }
+
+        _launch.Start();
+        Drawn?.Invoke();
     }
 
     private void Open(RemoteComputer computer, IWorkspace? workspace)
@@ -358,12 +387,14 @@ public sealed partial class MobileView : UserControl
 
         ShowHome();
         ShowBar();
+        _launch.SetReady(Shown is not { } shown || shown.Workspaces.IsLoaded || shown.Status is RemoteComputerStatus.Offline or RemoteComputerStatus.Removed);
     }
 
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
-        Bar.IsVisible = _isInSettings || isOnGame || (_computer is not null && (_workspace is null || !_computer.Workspaces.IsLoaded));
+        var isClosing = _computer is { } computer && _workspace is not null && _panes.TryGetValue(computer, out var pane) && pane.IsClosing;
+        Bar.IsVisible = _isInSettings || isOnGame || isClosing || (_computer is not null && (_workspace is null || !_computer.Workspaces.IsLoaded));
 
         if (!Bar.IsVisible)
         {
@@ -371,7 +402,7 @@ public sealed partial class MobileView : UserControl
         }
 
         var needsAnswer = isOnGame && _workspace!.State.Permission is not null;
-        BarTitle.Text = _isInSettings ? "Settings" : isOnGame ? _workspace!.State.Title : _computer!.Name;
+        BarTitle.Text = _isInSettings ? "Settings" : isOnGame || isClosing ? _workspace!.State.Title : _computer!.Name;
         BarDetails.Text = needsAnswer ? "The agent needs an answer" : isOnGame ? _workspace!.Info.Name : string.Empty;
         BarDetails.IsVisible = BarDetails.Text.Length > 0 && BarDetails.Text != BarTitle.Text;
         BarDetails.Classes.Set("attention", needsAnswer);

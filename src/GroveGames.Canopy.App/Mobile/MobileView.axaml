@@ -59,7 +59,7 @@
       <Setter Property="CornerRadius" Value="24" />
     </Style>
   </UserControl.Styles>
-  <Panel>
+  <Panel x:Name="Layers">
     <Grid x:Name="Screen" RowDefinitions="Auto,*">
       <Grid x:Name="Bar" ColumnDefinitions="Auto,*" Margin="12,8" IsVisible="False">
         <Button x:Name="BackButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back">

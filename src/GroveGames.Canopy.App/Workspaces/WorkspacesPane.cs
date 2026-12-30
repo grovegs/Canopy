@@ -20,6 +20,7 @@ internal sealed class WorkspacesPane : Panel
 
     public Control Strip => _strip;
     public IWorkspace? Selected => _selected?.View.Workspace;
+    public bool IsClosing => _selected is { View.IsClosing: true };
 
     public event Action? SelectionChanged;
     public event Action? StateChanged;
@@ -150,7 +151,7 @@ internal sealed class WorkspacesPane : Panel
         }
         else if (_selected is not null && !_tabs.Contains(_selected))
         {
-            Select(_tabs.Count > 0 ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
+            Select(_tabs.Count > 0 && !_layout.IsTouch ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
         }
         else if (_selected is null && _start.IsShowingProjects)
         {
@@ -233,8 +234,15 @@ internal sealed class WorkspacesPane : Panel
 
     private async void Close(IWorkspace workspace)
     {
-        if (!await _workspaces.CloseAsync(workspace))
+        var view = Find(workspace.Info.Id)?.View;
+        view?.SetClosing(true);
+        StateChanged?.Invoke();
+        var isClosed = await _workspaces.CloseAsync(workspace);
+
+        if (!isClosed)
         {
+            view?.SetClosing(false);
+            StateChanged?.Invoke();
             Select(workspace);
         }
     }
