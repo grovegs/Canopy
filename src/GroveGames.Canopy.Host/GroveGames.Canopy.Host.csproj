@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Engines/Godot/runner.gd" LogicalName="GroveGames.Canopy.Host.Engines.Godot.runner.gd" />
     <EmbeddedResource Include="Engines/Html/Runner/package.json" LogicalName="GroveGames.Canopy.Host.Engines.Html.Runner.package.json" />
     <EmbeddedResource Include="Engines/Html/Runner/main.js" LogicalName="GroveGames.Canopy.Host.Engines.Html.Runner.main.js" />
+    <EmbeddedResource Include="Engines/Html/Runner/page.js" LogicalName="GroveGames.Canopy.Host.Engines.Html.Runner.page.js" />
     <EmbeddedResource Include="Engines/Html/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Html.instructions.md" />
     <EmbeddedResource Include="Engines/Unity/hide.js" LogicalName="GroveGames.Canopy.Host.Engines.Unity.hide.js" />
     <EmbeddedResource Include="Engines/Unity/instructions.md" LogicalName="GroveGames.Canopy.Host.Engines.Unity.instructions.md" />

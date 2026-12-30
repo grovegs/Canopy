@@ -148,6 +148,63 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PointerLock_OfThePage_KeepsThePlaceAndTellsTheMovement()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="margin:0;height:100vh;background:#e8a060"><script src="game.js"></script><canvas width="10" height="10"></canvas>
+            <script>
+            const canvas = document.querySelector("canvas");
+            document.onpointerlockchange = () => console.log("lock", document.pointerLockElement === canvas);
+            onmousedown = () => document.pointerLockElement ? document.exitPointerLock() : canvas.requestPointerLock();
+            onmousemove = e => console.log("move", e.movementX, e.movementY, e.clientX, e.target.tagName);
+            </script>
+            """, Token);
+        await OpenAsync();
+        await WaitForFrameAsync(new GameSize(600, 400));
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("lock true");
+        _stream.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0.6, 0.55);
+        await WaitForLogAsync("move 30 10 150 CANVAS");
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.6, 0.55);
+        await WaitForLogAsync("lock false");
+        _stream.SendPointer(GamePointerPhase.Moved, GamePointerButton.Left, 0.5, 0.55);
+        await WaitForLogAsync("move -30 0 150 BODY");
+    }
+
+    [Fact]
+    public async Task FullScreen_OfThePage_KeepsTheSize()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="background:#e8a060"><script src="game.js"></script>
+            <script>onmousedown = () => document.body.requestFullscreen().then(() => console.log("full", innerWidth, innerHeight), e => console.log("no", e));</script>
+            """, Token);
+        await OpenAsync();
+        await WaitForFrameAsync(new GameSize(600, 400));
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+
+        await WaitForLogAsync("full 300 200");
+    }
+
+    [Fact]
+    public async Task ChangedFile_PageThatAsksBeforeItLeaves_Reloads()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="background:#e8a060"><script src="game.js"></script>
+            <script>onbeforeunload = e => { e.preventDefault(); e.returnValue = "stay"; }; onmousedown = () => console.log("pressed");</script>
+            """, Token);
+        await OpenAsync();
+        await WaitForFrameAsync(new GameSize(600, 400));
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pressed");
+
+        await File.WriteAllTextAsync(Path.Combine(_directory, "game.js"), "console.log('version 2')", Token);
+
+        await WaitForLogAsync("version 2");
+    }
+
+    [Fact]
     public async Task Resize_BeforeAndWhileThePageRuns_IsTheSizeOfThePage()
     {
         await _engine.ResizeAsync(_directory, new GameSize(390, 844), Token);

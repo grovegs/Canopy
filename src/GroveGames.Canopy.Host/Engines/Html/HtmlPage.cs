@@ -346,6 +346,8 @@ internal sealed class HtmlPage : IGameStream
             writer.WriteEndObject();
             writer.WriteEndArray();
         });
+        channel.Send("Page.setInterceptFileChooserDialog", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true));
+        channel.Send("Page.addScriptToEvaluateOnNewDocument", BrowserRunner.ReadPageScript(), static (writer, script) => writer.WriteString("source"u8, script));
         await channel.AskAsync("Emulation.setFocusEmulationEnabled", 0, static (writer, _) => writer.WriteBoolean("enabled"u8, true), cancellationToken).ConfigureAwait(false);
         _channel = channel;
 

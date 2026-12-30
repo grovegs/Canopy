@@ -12,6 +12,7 @@ const allowed = new Set([
 const [port, secret] = process.env.CANOPY_PICTURES.split("/");
 delete process.env.CANOPY_PICTURES;
 let page = null;
+let dialog = null;
 let zoom = 1;
 let newest = null;
 let isWanted = true;
@@ -62,6 +63,7 @@ function open(width, height) {
             offscreen: { deviceScaleFactor: 1 },
             zoomFactor: zoom,
             backgroundThrottling: false,
+            disableHtmlFullscreenWindowResize: true,
             sandbox: true,
         },
     });
@@ -69,6 +71,11 @@ function open(width, height) {
     const contents = window.webContents;
     contents.setFrameRate(60);
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    contents.removeAllListeners("-run-dialog");
+    contents.on("-run-dialog", (_dialog, answer) => {
+        dialog = answer;
+    });
+    contents.on("will-prevent-unload", (event) => event.preventDefault());
     contents.on("did-navigate", () => contents.setZoomFactor(zoom));
     contents.on("paint", (_event, _area, image) => {
         if (image.isEmpty()) {
