@@ -1,5 +1,4 @@
-﻿using System.Collections.Immutable;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -14,8 +13,6 @@ internal sealed class ProjectLabel : Decorator
     private const double PartSpacing = 14;
     private const double MaxNameWidth = 160;
     private const double MaxMenuWidth = 300;
-
-    private static readonly ImmutableArray<double> s_branchWidths = [double.PositiveInfinity, 160, 130, 100, 72];
 
     private readonly WorkspaceInfo _info;
     private readonly FirstFitPanel _choices;
@@ -67,13 +64,7 @@ internal sealed class ProjectLabel : Decorator
 
         if (branch.Length > 0 && _button is null)
         {
-            var shortName = GetShortName(branch);
-            _choices.Children.Add(CreateChoice(name, CreateBranch(_info.IsWorktree ? $"Worktree {shortName}" : branch, double.PositiveInfinity)));
-
-            foreach (var width in s_branchWidths)
-            {
-                _choices.Children.Add(CreateChoice(name, CreateBranch(shortName, width)));
-            }
+            _choices.Children.Add(CreateChoice(name, CreateBranch(branch, double.PositiveInfinity)));
         }
 
         _choices.Children.Add(CreateChoice(name, null));
@@ -115,11 +106,6 @@ internal sealed class ProjectLabel : Decorator
             note.TextWrapping = TextWrapping.Wrap;
             _menu.Children.Add(note);
         }
-    }
-
-    private static string GetShortName(string branch)
-    {
-        return branch[(branch.LastIndexOf('/') + 1)..];
     }
 
     private StackPanel CreateChoice(string name, Control? branch)

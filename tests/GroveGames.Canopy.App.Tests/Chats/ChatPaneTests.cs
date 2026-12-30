@@ -1606,11 +1606,11 @@ public sealed class ChatPaneTests
     {
         return RunSlowAsync((window, workspace) =>
         {
-            Assert.DoesNotContain(VisibleText(window), static text => text.StartsWith("Worktree", StringComparison.Ordinal));
+            Assert.DoesNotContain(VisibleText(window), static text => text.StartsWith("canopy/", StringComparison.Ordinal));
 
             workspace.ShowBranch("canopy/Game-2");
 
-            Assert.Contains("Worktree Game-2", VisibleText(window));
+            Assert.Contains("canopy/Game-2", VisibleText(window));
             Assert.Contains("New chat", VisibleText(window));
             return Task.CompletedTask;
         });
@@ -1636,8 +1636,30 @@ public sealed class ChatPaneTests
         });
     }
 
+    [Theory]
+    [InlineData(400, false, true)]
+    [InlineData(190, false, false)]
+    [InlineData(400, true, false)]
+    public Task Branch_OnAPhoneOrWithoutRoomForItsFullName_IsLeftOut(double width, bool isTouch, bool isShown)
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty), isTouch);
+            label.Show("Fireflies", "feature/softer-landing");
+            var window = new Window { Width = width, Height = 100, Content = label };
+            window.Show();
+            window.UpdateLayout();
+
+            var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
+            string?[] expected = isShown ? ["Fireflies", "feature/softer-landing"] : ["Fireflies"];
+            Assert.Equal(expected, shown.GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
     [Fact]
-    public Task Repository_OnAPhone_ShowsItsBranchOnlyWhenTapped()
+    public Task Repository_TappedOnAPhone_TellsTheBranch()
     {
         return HeadlessApplication.RunAsync(() =>
         {
@@ -1645,35 +1667,12 @@ public sealed class ChatPaneTests
             label.Show("Fireflies", "feature/dust");
             var window = new Window { Width = 400, Height = 300, Content = label };
             window.Show();
-            Assert.DoesNotContain(VisibleText(window), static text => text.Contains("dust"));
-
             var button = label.GetLogicalDescendants().OfType<Button>().Single();
             Assert.Contains("feature/dust", AutomationProperties.GetName(button));
+
             button.Flyout!.ShowAt(button);
 
             Assert.Equal(["Fireflies", "Engine", "feature/dust"], ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
-            window.Close();
-            return Task.CompletedTask;
-        });
-    }
-
-    [Theory]
-    [InlineData(600, "feature/a-very-long-name-of-a-branch")]
-    [InlineData(190, "a-very-long-name-of-a-branch")]
-    public Task Branch_LittleRoom_IsCutShortButKeepsItsName(double width, string expected)
-    {
-        return HeadlessApplication.RunAsync(() =>
-        {
-            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty));
-            label.Show("Fireflies", "feature/a-very-long-name-of-a-branch");
-            var window = new Window { Width = width, Height = 100, Content = label };
-            window.Show();
-            window.UpdateLayout();
-
-            var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
-            var branch = shown.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Text!.EndsWith("branch", StringComparison.Ordinal));
-            Assert.Equal(expected, branch.Text);
-            Assert.True(branch.Bounds.Width > 30);
             window.Close();
             return Task.CompletedTask;
         });
