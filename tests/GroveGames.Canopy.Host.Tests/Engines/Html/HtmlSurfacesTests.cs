@@ -93,6 +93,16 @@ public sealed partial class HtmlSurfacesTests : IAsyncLifetime
             await Task.Delay(100, Token);
             await WaitForGameAsync(new GameSize(size.Width * 2, size.Height * 2));
         }
+
+        for (var step = 1; step <= 40; step++)
+        {
+            _stream.SetView(300 + (step * 30), 200 + (step * 25), 2);
+            await Task.Delay(16, Token);
+        }
+
+        await WaitForGameAsync(new GameSize(2048, 1638));
+        await Task.Delay(300, Token);
+        await WaitForGameAsync(new GameSize(2048, 1638));
     }
 
     [Fact]

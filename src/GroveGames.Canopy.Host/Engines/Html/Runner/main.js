@@ -10,12 +10,25 @@ const allowed = new Set([
     "keyboardLock",
     "pointerLock",
 ]);
-const frame = `data:text/html,${encodeURIComponent('<body style="margin:0;background:#000"><webview src="about:blank" style="position:fixed;width:100%;height:100%"></webview>')}`;
+const frame = (width, height) =>
+    `data:text/html,${encodeURIComponent(`<body style="margin:0;background:#000;overflow:hidden"><webview src="about:blank" style="position:fixed;width:${width}px;height:${height}px"></webview>`)}`;
 const patience = 2000;
+const room = 2048;
 const whenDrawn = `new Promise((drawn) => {
     const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
     document.readyState === "complete" ? draw() : addEventListener("load", draw);
 })`;
+const whenFitted = ({ width, height }) => `(async () => {
+    const next = () => new Promise((done) => {
+        requestAnimationFrame(done);
+        setTimeout(done, 100);
+    });
+    const { style } = document.querySelector("webview");
+    style.width = "${width}px";
+    style.height = "${height}px";
+    await next();
+    await next();
+})()`;
 const [port, secret] = process.env.CANOPY_PICTURES.split("/");
 delete process.env.CANOPY_PICTURES;
 const surfaces = process.env.CANOPY_SURFACES?.split("\n");
@@ -28,6 +41,11 @@ let dialog = null;
 let zoom = 1;
 let newest = null;
 let isWanted = true;
+let isPaused = false;
+let isResizing = false;
+let view = null;
+let shown = null;
+let whenPainted = null;
 
 app.setActivationPolicy?.("prohibited");
 Menu.setApplicationMenu(null);
@@ -58,7 +76,37 @@ function send() {
     newest = null;
 }
 
-function open(width, height) {
+async function resize() {
+    if (isResizing) {
+        return;
+    }
+
+    isResizing = true;
+    const contents = window.webContents;
+
+    while (shown !== view) {
+        const next = view;
+        contents.stopPainting();
+        game?.setZoomFactor(zoom);
+        await contents.executeJavaScript(whenFitted(next));
+        shown = next;
+
+        if (isPaused) {
+            continue;
+        }
+
+        const painted = new Promise((done) => {
+            whenPainted = done;
+        });
+        contents.startPainting();
+        contents.invalidate();
+        await Promise.race([painted, delay(100)]);
+    }
+
+    isResizing = false;
+}
+
+function open() {
     const own = session.defaultSession;
     own.setPermissionCheckHandler((_, permission) => allowed.has(permission));
     own.setPermissionRequestHandler((_, permission, answer) =>
@@ -66,9 +114,10 @@ function open(width, height) {
     );
     own.on("will-download", (event) => event.preventDefault());
 
+    shown = view;
     window = new BrowserWindow({
-        width,
-        height,
+        width: room,
+        height: room,
         show: false,
         useContentSize: true,
         enableLargerThanScreen: true,
@@ -83,7 +132,7 @@ function open(width, height) {
             webviewTag: true,
         },
     });
-    window.setContentSize(width, height);
+    window.setContentSize(room, room);
     const contents = window.webContents;
     contents.setFrameRate(60);
     contents.on("will-attach-webview", (_event, preferences) => {
@@ -107,13 +156,15 @@ function open(width, height) {
         ? require("./surfaces").connect(...surfaces, contents)
         : null;
     contents.on("paint", (event, _area, image) => {
+        whenPainted?.();
+
         if (!isDrawn) {
             event.texture?.release();
             return;
         }
 
         if (event.texture) {
-            share(event.texture);
+            share(event.texture, shown);
             return;
         }
 
@@ -122,11 +173,11 @@ function open(width, height) {
             return;
         }
 
-        newest = image;
+        newest = image.crop({ x: 0, y: 0, ...shown });
         send();
     });
     contents.on("destroyed", () => app.exit());
-    window.loadURL(frame);
+    window.loadURL(frame(shown.width, shown.height));
 }
 
 function start(contents) {
@@ -170,25 +221,38 @@ function start(contents) {
 
 const commands = {
     view(width, height, scale) {
-        zoom = scale;
+        const fit = Math.min(1, room / width, room / height);
+        zoom = scale * fit;
+        view =
+            fit === 1
+                ? { width, height }
+                : {
+                      width: Math.floor((width * fit) / 2) * 2,
+                      height: Math.floor((height * fit) / 2) * 2,
+                  };
 
         if (!window) {
-            open(width, height);
+            open();
             return;
         }
 
-        game?.setZoomFactor(zoom);
-        window.setContentSize(width, height);
-        window.webContents.invalidate();
+        resize();
     },
     reload() {
         game?.reloadIgnoringCache();
     },
     pause() {
+        isPaused = true;
         newest = null;
         window.webContents.stopPainting();
     },
     resume() {
+        isPaused = false;
+
+        if (isResizing) {
+            return;
+        }
+
         window.webContents.startPainting();
         window.webContents.invalidate();
     },
