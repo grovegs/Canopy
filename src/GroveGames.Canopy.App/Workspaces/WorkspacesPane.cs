@@ -17,13 +17,14 @@ internal sealed class WorkspacesPane : Panel
     private WorkspaceTab? _selected;
     private ulong? _awaited;
     private bool _isShown;
+    private bool _isConnected;
 
     public Control Strip => _strip;
     public IWorkspace? Selected => _selected?.View.Workspace;
-    public bool IsClosing => _selected is { View.IsClosing: true };
 
     public event Action? SelectionChanged;
     public event Action? StateChanged;
+    public event Action? CloseStarted;
 
     public event Action<string, string, string, Action>? ConfirmRequested;
     public event Action<IWorkspace>? RenameRequested;
@@ -40,6 +41,7 @@ internal sealed class WorkspacesPane : Panel
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
+        _isConnected = true;
         IsVisible = false;
         Children.Add(_start);
         _start.ProjectChosen += Open;
@@ -59,6 +61,22 @@ internal sealed class WorkspacesPane : Panel
         _isShown = isShown;
         IsVisible = isShown;
         Select(_selected);
+    }
+
+    public void SetConnected(bool isConnected)
+    {
+        if (_isConnected == isConnected)
+        {
+            return;
+        }
+
+        _isConnected = isConnected;
+        _start.IsEnabled = isConnected;
+
+        foreach (var tab in _tabs)
+        {
+            tab.View.SetConnected(isConnected);
+        }
     }
 
     public void Select(IWorkspace? workspace)
@@ -166,6 +184,7 @@ internal sealed class WorkspacesPane : Panel
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
         workspace.StateChanged += () => StateChanged?.Invoke();
+        tab.View.SetConnected(_isConnected);
         _tabs.Add(tab);
         _strip.Children.Add(tab);
         Children.Add(tab.View);
@@ -236,13 +255,22 @@ internal sealed class WorkspacesPane : Panel
     {
         var view = Find(workspace.Info.Id)?.View;
         view?.SetClosing(true);
-        StateChanged?.Invoke();
-        var isClosed = await _workspaces.CloseAsync(workspace);
+        var closing = _workspaces.CloseAsync(workspace);
 
-        if (!isClosed)
+        if (_layout.IsTouch)
         {
-            view?.SetClosing(false);
-            StateChanged?.Invoke();
+            CloseStarted?.Invoke();
+        }
+
+        if (await closing)
+        {
+            return;
+        }
+
+        view?.SetClosing(false);
+
+        if (!_layout.IsTouch)
+        {
             Select(workspace);
         }
     }

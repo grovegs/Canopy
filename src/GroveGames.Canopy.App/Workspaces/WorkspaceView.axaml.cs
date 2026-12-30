@@ -15,6 +15,8 @@ public sealed partial class WorkspaceView : UserControl
     private const string SizeIcon = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
     private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
 
+    private static readonly WorkspaceNotice s_lost = new("The game comes back with the connection.", string.Empty, []);
+
     private readonly IWorkspace _workspace;
     private readonly IWorkspaces _workspaces;
     private readonly ChatPane _chat;
@@ -23,9 +25,10 @@ public sealed partial class WorkspaceView : UserControl
     private readonly PaneLayout _layout;
     private readonly IGameView? _game;
     private WorkspaceNotice? _notice;
+    private bool _isConnected;
+    private bool _isClosing;
 
     public IWorkspace Workspace => _workspace;
-    public bool IsClosing => ClosingPanel.IsVisible;
 
     public event Action? RenameRequested;
     public event Action? CloseRequested;
@@ -38,6 +41,7 @@ public sealed partial class WorkspaceView : UserControl
 
         _workspace = workspace;
         _layout = layout;
+        _isConnected = true;
         InitializeComponent();
         var chat = new ChatPane(workspace, layout.IsTouch, allowed => layout.AllowSending(workspace, allowed));
         chat.GameRequested += layout.RequestGame;
@@ -79,8 +83,15 @@ public sealed partial class WorkspaceView : UserControl
 
     public void SetClosing(bool isClosing)
     {
-        ClosingText.Text = $"Closing {_workspace.State.Title}…";
-        ClosingPanel.IsVisible = isClosing;
+        _isClosing = isClosing;
+        _chat.SetUsable(_isConnected && !_isClosing);
+    }
+
+    public void SetConnected(bool isConnected)
+    {
+        _isConnected = isConnected;
+        _chat.SetUsable(_isConnected && !_isClosing);
+        ShowState();
     }
 
     private void AddToMenu()
@@ -162,7 +173,7 @@ public sealed partial class WorkspaceView : UserControl
     private void ShowState()
     {
         ShowPanel();
-        var notice = _workspace.State.Engine;
+        var notice = _isConnected ? _workspace.State.Engine : s_lost;
 
         if (notice == _notice)
         {
@@ -170,6 +181,7 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         _notice = notice;
+        StatusWaiting.IsVisible = notice.IsWorking;
         StatusText.Text = notice.Text;
         StatusDetails.Text = notice.Details;
         StatusDetails.IsVisible = notice.Details.Length > 0;
@@ -186,6 +198,6 @@ public sealed partial class WorkspaceView : UserControl
 
     private void ShowPanel()
     {
-        StatusPanel.IsVisible = _workspace.State.IsAsking || _game is not { IsRunning: true };
+        StatusPanel.IsVisible = !_isConnected || _workspace.State.IsAsking || !(_game is { IsRunning: true } || (_game is StreamGameView { ShownFrames: > 0 } && _workspace.State.IsGameRunning));
     }
 }

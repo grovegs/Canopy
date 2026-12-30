@@ -1,6 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:app="using:GroveGames.Canopy.App"
              x:Class="GroveGames.Canopy.App.Mobile.HomePage">
   <Grid MaxWidth="560" Margin="8,8,8,12">
     <ScrollViewer>
@@ -17,14 +16,8 @@
             <Path Classes="icon" Data="M2,4.5 H8 M12,4.5 H14 M2,11.5 H4 M8,11.5 H14 M10,2.5 A2,2 0 1 1 10,6.5 A2,2 0 1 1 10,2.5 M6,9.5 A2,2 0 1 1 6,13.5 A2,2 0 1 1 6,9.5" Width="16" Height="16" StrokeThickness="1.6" StrokeLineCap="Round" />
           </Button>
         </Grid>
-        <TextBlock x:Name="StatusText" Classes="secondary" Margin="12,0,12,8" />
-        <StackPanel x:Name="ProblemPanel" Margin="12,4,12,8" Spacing="16" IsVisible="False">
-          <TextBlock x:Name="ProblemTitle" FontWeight="Medium" TextWrapping="Wrap" />
-          <TextBlock x:Name="ProblemText" TextWrapping="Wrap" LineHeight="24" />
-          <Button x:Name="RetryButton" Classes="wide accent" Content="Try again" />
-        </StackPanel>
+        <Decorator x:Name="ConnectionHost" />
         <Decorator x:Name="FilterHost" Margin="12,8,12,0" />
-        <app:BlinkingIcon x:Name="WaitingIcon" Width="64" Margin="0,120,0,0" HorizontalAlignment="Center" IsVisible="False" />
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>

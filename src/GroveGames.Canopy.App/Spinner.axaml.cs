@@ -2,9 +2,9 @@
 
 namespace GroveGames.Canopy.App;
 
-public sealed partial class BlinkingIcon : UserControl
+public sealed partial class Spinner : UserControl
 {
-    public BlinkingIcon()
+    public Spinner()
     {
         InitializeComponent();
     }

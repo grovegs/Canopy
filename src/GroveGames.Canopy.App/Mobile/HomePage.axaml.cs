@@ -12,23 +12,25 @@ namespace GroveGames.Canopy.App.Mobile;
 
 public sealed partial class HomePage : UserControl
 {
-    private const double WaitingOpacity = 0.5;
-
     private readonly GameFilter _filter;
+    private readonly ConnectionBar _connection;
     private RemoteComputer? _shown;
 
     public event Action<RemoteComputer, IWorkspace?>? Chosen;
     public event Action? ComputersRequested;
     public event Action? SettingsChosen;
 
-    public HomePage()
+    public HomePage(TimeProvider timeProvider)
     {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
         InitializeComponent();
+        _connection = new ConnectionBar(timeProvider, hasDetails: true);
+        ConnectionHost.Child = _connection;
         _filter = new GameFilter();
         _filter.Changed += ShowTabs;
         FilterHost.Child = _filter;
         SettingsButton.Click += (_, _) => SettingsChosen?.Invoke();
-        RetryButton.Click += (_, _) => _shown?.TryAgain();
         ComputerButton.Click += (_, _) => ComputersRequested?.Invoke();
     }
 
@@ -43,53 +45,49 @@ public sealed partial class HomePage : UserControl
             _filter.Clear();
         }
 
+        _connection.Show(shown);
+
         if (shown is null)
         {
             _filter.IsVisible = false;
-            StatusText.IsVisible = false;
-            ProblemPanel.IsVisible = false;
-            WaitingIcon.IsVisible = false;
             return;
         }
 
         ComputerText.Text = shown.Name;
         WaitingDot.IsVisible = computers.Any(computer => computer != shown && ComputerSummary.NeedsAnswer(computer));
-        StatusText.Text = ComputerSummary.Describe(shown);
-        StatusText.IsVisible = shown.Status != RemoteComputerStatus.Connected || !shown.Workspaces.IsLoaded;
-        ProblemText.Text = ComputerSummary.Explain(shown);
-        ProblemPanel.IsVisible = ProblemText.Text.Length > 0;
-        RetryButton.IsVisible = shown.Status == RemoteComputerStatus.Offline;
-        ProblemTitle.Text = $"This computer {StatusText.Text}";
-        StatusText.IsVisible &= !ProblemPanel.IsVisible;
-
-        Tabs.IsHitTestVisible = shown.Workspaces.IsLoaded;
-        Tabs.Opacity = shown.Workspaces.IsLoaded ? 1 : WaitingOpacity;
-        WaitingIcon.IsVisible = !shown.Workspaces.IsLoaded && !ProblemPanel.IsVisible && shown.Workspaces.All.Count == 0;
-        _filter.Show(shown.Workspaces.IsLoaded ? [.. shown.Workspaces.All.Select(static workspace => workspace.Info.EngineName)] : []);
+        _filter.Show([.. shown.Workspaces.All.Select(static workspace => workspace.Info.EngineName)]);
         ShowTabs();
     }
 
-    private static string Describe(IWorkspace workspace)
+    private static string Describe(IWorkspace workspace, bool isLoaded, bool isClosing)
     {
         var state = workspace.State;
-        var status = state.NeedsAnswer ? "Needs an answer" : !state.IsWorking ? string.Empty : state.Activity.Length > 0 ? state.Activity : "Working…";
+        var status = isClosing ? "Closing…" : !isLoaded ? string.Empty : state.NeedsAnswer ? "Needs an answer" : !state.IsWorking ? string.Empty : state.Activity.Length > 0 ? state.Activity : "Working…";
         var name = state.Title == workspace.Info.Name ? workspace.Info.EngineName : workspace.Info.Name;
         return name.Length == 0 || status.Length == 0 ? name + status : $"{name}  ·  {status}";
     }
 
-    private static Button CreateTab(IWorkspace workspace, Action action)
+    private static Button CreateTab(IWorkspace workspace, bool isLoaded, bool isClosing, Action action)
     {
         var state = workspace.State;
-        var dot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(12, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = state.NeedsAnswer || state.IsWorking };
-        dot.Classes.Add(state.NeedsAnswer ? "attention" : "working");
-        return ListRow.Create(workspace.Info.EngineIcon, ListRow.CreateText(state.Title, Describe(workspace), state.NeedsAnswer), dot, action);
+        var needsAnswer = isLoaded && !isClosing && state.NeedsAnswer;
+        var row = ListRow.Create(workspace.Info.EngineIcon, ListRow.CreateText(state.Title, Describe(workspace, isLoaded, isClosing), needsAnswer), isClosing ? new Spinner { Margin = new Thickness(12, 0, 2, 0) } : CreateDot(needsAnswer, isLoaded && state.IsWorking), action);
+        row.IsEnabled = !isClosing;
+        return row;
+    }
+
+    private static Ellipse CreateDot(bool needsAnswer, bool isWorking)
+    {
+        var dot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(12, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = needsAnswer || isWorking };
+        dot.Classes.Add(needsAnswer ? "attention" : "working");
+        return dot;
     }
 
     private void ShowTabs()
     {
         Tabs.Children.Clear();
 
-        if (_shown is not { } shown || ProblemPanel.IsVisible || WaitingIcon.IsVisible)
+        if (_shown is not { Workspaces.IsKnown: true } shown)
         {
             return;
         }
@@ -101,7 +99,7 @@ public sealed partial class HomePage : UserControl
                 continue;
             }
 
-            Tabs.Children.Add(CreateTab(workspace, () => Chosen?.Invoke(shown, workspace)));
+            Tabs.Children.Add(CreateTab(workspace, shown.Workspaces.IsLoaded, shown.Workspaces.IsClosing(workspace), () => Chosen?.Invoke(shown, workspace)));
         }
 
         if (Tabs.Children.Count == 0 && shown.Workspaces.All.Count > 0)
@@ -113,6 +111,8 @@ public sealed partial class HomePage : UserControl
 
         var open = new TextBlock { Text = "Open a game", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
         open.Classes.Add("secondary");
-        Tabs.Children.Add(ListRow.Create(ListRow.AddIcon, open, null, () => Chosen?.Invoke(shown, null)));
+        var add = ListRow.Create(ListRow.AddIcon, open, null, () => Chosen?.Invoke(shown, null));
+        add.IsEnabled = shown.Workspaces.IsLoaded;
+        Tabs.Children.Add(add);
     }
 }

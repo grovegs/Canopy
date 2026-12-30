@@ -260,7 +260,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
 
         await StopWatchingAsync();
-        ShowStatus($"Closing {_engine.Name}…");
+        ShowProgress($"Closing {_engine.Name}…");
         var result = await _engine.CloseAsync(_project.Directory, answer, CancellationToken.None);
 
         switch (result.Status)
@@ -426,7 +426,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private async Task RunEngineAsync(IEngine engine, string answer, CancellationTokenSource source)
     {
         var quickExits = 0;
-        ShowStatus($"Opening {engine.Name}… The first time can take several minutes, and macOS may ask to allow access to the folder.");
+        ShowProgress($"Opening {engine.Name}… The first time can take several minutes, and macOS may ask to allow access to the folder.");
 
         try
         {
@@ -454,7 +454,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
                     break;
                 }
 
-                ShowStatus($"{engine.Name} stopped unexpectedly. Opening it again…");
+                ShowProgress($"{engine.Name} stopped unexpectedly. Opening it again…");
             }
         }
         catch (OperationCanceledException)
@@ -523,7 +523,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
     private async void AnswerEngine(IEngine engine, string answer)
     {
-        ShowStatus($"Answering {engine.Name}…");
+        ShowProgress($"Answering {engine.Name}…");
 
         try
         {
@@ -573,8 +573,13 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         if (await _chat.AskAsync(message, [], canWait: false))
         {
             _isAgentAsked = true;
-            ShowStatus("Waiting for the agent. The engine opens when it is done.");
+            ShowProgress("Waiting for the agent. The engine opens when it is done.");
         }
+    }
+
+    private void ShowProgress(string text)
+    {
+        ShowNotice(false, text, string.Empty, [], isWorking: true);
     }
 
     private void ShowStatus(string text, string details = "", params ReadOnlySpan<WorkspaceAction> actions)
@@ -582,10 +587,10 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         ShowNotice(false, text, details, actions);
     }
 
-    private void ShowNotice(bool isAsking, string text, string details, ReadOnlySpan<WorkspaceAction> actions)
+    private void ShowNotice(bool isAsking, string text, string details, ReadOnlySpan<WorkspaceAction> actions, bool isWorking = false)
     {
         _actions.Remove(_notice);
-        _notice = new WorkspaceNotice(text, details, [.. actions]);
+        _notice = new WorkspaceNotice(text, details, [.. actions], isWorking);
         _isAsking = isAsking;
         Change();
     }

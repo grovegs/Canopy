@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:GroveGames.Canopy.App"
              xmlns:chats="using:GroveGames.Canopy.App.Chats"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
@@ -18,6 +19,7 @@
     </Grid>
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <app:Spinner x:Name="StartWaiting" HorizontalAlignment="Center" IsVisible="False" />
       <TextBlock x:Name="StartTitle" FontSize="20" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
       <chats:ChatText x:Name="StartText" Foreground="{StaticResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
       <StackPanel x:Name="StartActions" Spacing="8" Margin="0,8,0,0" />

@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private readonly SettingsPage _settingsPage;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
+    private readonly ConnectionBar _connection;
     private RemoteComputer? _computer;
     private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
@@ -71,8 +72,11 @@ public sealed partial class MainWindow : Window
         _settingsPage = new SettingsPage(_access, _updater, _video);
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
+        _connection = new ConnectionBar(timeProvider);
         InitializeComponent();
         Pages.Children.AddRange([_here, _connectPage, _computerPage]);
+        ConnectionHost.Child = _connection;
+        _connection.LostChanged += ShowConnection;
         MenuHost.Child = _menu;
         SettingsHost.Child = _settingsPage;
         _workspaces.QuitAnswered += Quit;
@@ -405,12 +409,16 @@ public sealed partial class MainWindow : Window
 
     private void ShowComputerTabs()
     {
+        var isKnown = _computer is { Workspaces.IsKnown: true, Status: not RemoteComputerStatus.Removed };
+
         foreach (var (computer, pane) in _panes)
         {
-            pane.Show(computer == _computer && computer.Workspaces.IsLoaded);
+            pane.Show(computer == _computer && isKnown);
         }
 
-        var isReady = _computer is null ? _page is null : _computer.Workspaces.IsLoaded;
+        _connection.Show(isKnown ? _computer : null);
+        ShowConnection();
+        var isReady = _computer is null ? _page is null : isKnown;
         _computerPage.IsVisible = _computer is not null && !isReady;
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
@@ -422,6 +430,14 @@ public sealed partial class MainWindow : Window
         }
 
         Title = _computer is not null ? $"{_computer.Name} — {ProductName.Value}" : _here.Selected is { } workspace ? $"{workspace.Info.Name} — {ProductName.Value}" : ProductName.Value;
+    }
+
+    private void ShowConnection()
+    {
+        foreach (var (computer, pane) in _panes)
+        {
+            pane.SetConnected(computer != _computer || !_connection.IsLost);
+        }
     }
 
     private void UpdatePanes()

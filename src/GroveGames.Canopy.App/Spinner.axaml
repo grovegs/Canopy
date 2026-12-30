@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.App.Spinner"
+             Width="18"
+             Height="18"
+             IsHitTestVisible="False">
+  <UserControl.Styles>
+    <Style Selector="Viewbox#Ring">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </UserControl.Styles>
+  <Viewbox x:Name="Ring">
+    <Canvas Width="18" Height="18">
+      <Path Data="M9,2 A7,7 0 1 1 2,9" Stroke="{StaticResource SecondaryTextBrush}" StrokeThickness="2" StrokeLineCap="Round" />
+    </Canvas>
+  </Viewbox>
+</UserControl>

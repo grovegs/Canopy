@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.App.Chats;
+using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Mobile;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
@@ -25,6 +26,7 @@ public sealed class MobileViewTests
 {
     private const string LongTask = "a long task";
     private const string Unsaved = "Unsaved";
+    private const string Reconnecting = "Reconnecting to Studio Mac…";
 
     private sealed class TestTimeProvider : TimeProvider
     {
@@ -289,6 +291,16 @@ public sealed class MobileViewTests
     private static void Click(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static bool ShowsText(Window window, string part)
+    {
+        return window.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.IsShown() && text.Text?.Contains(part, StringComparison.Ordinal) == true);
+    }
+
+    private static TextBox? FindInput(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<TextBox>().SingleOrDefault(static box => box.Name == "Input" && box.IsShown());
     }
 
     private static bool ShowsChat(Window window)
@@ -671,11 +683,11 @@ public sealed class MobileViewTests
 
             Click(FindMenuItem(menu, "Close tab"));
             Click(window, "Close");
-            Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), static text => text.Text == "Closing Game…" && text.IsShown());
-            Assert.NotNull(Find(window, "Back"));
-            await WaitForAsync(() => Find(window, "Open a game") is not null);
+            Assert.NotNull(Find(window, "Open a game"));
+            Assert.False(FindTab(window)!.IsEnabled);
+            Assert.True(ShowsText(window, "Closing…"));
+            await WaitForAsync(() => FindTab(window) is null);
 
-            Assert.Null(FindTab(window));
             Assert.Contains("Closing Engine…", texts);
             Assert.DoesNotContain("Engine is closed.", texts);
             Assert.False(Assert.Single(workspaces.All).State.IsStarted);
@@ -702,34 +714,142 @@ public sealed class MobileViewTests
     }
 
     [Fact]
-    public Task Return_ToATabThatCouldNotBeReached_ConnectsInsteadOfOfferingToRemove()
+    public Task Tab_WhoseEngineAsksBeforeClosing_NeedsAnAnswerInTheList()
     {
-        return RunAsync(async (window, view, access, _) =>
+        return RunAsync(async (window, _, _, workspaces) =>
         {
-            Click(FindTab(window)!);
-            await WaitForAsync(() => ShowsChat(window));
-            await access.TurnOffAsync();
-            await WaitForAsync(() => Find(window, "Remove this computer") is not null);
-            view.Leave();
-            _time.Skip(TimeSpan.FromMinutes(30));
+            await workspaces.OpenAsync(Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(((LocalWorkspace)workspaces.All[0]).Project.Directory)!, Unsaved)).FullName);
+            await WaitForAsync(() => Find(window, Unsaved) is not null);
+            Click(window, Unsaved);
+            await WaitForAsync(() => workspaces.All[1].State.IsStarted && FindInput(window) is not null);
 
-            view.Return();
+            Click(FindMenuItem(window.GetLogicalDescendants().OfType<ChatMenu>().Single(static menu => menu.IsShown()), "Close tab"));
+            Click(window, "Close");
 
-            Assert.Null(Find(window, "Remove this computer"));
-            Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), static text => text.Text == "Connecting…" && text.IsShown());
-            await access.TurnOnAsync(TestContext.Current.CancellationToken);
-            await WaitForAsync(() => ShowsChat(window));
+            await WaitForAsync(() => ShowsText(window, "Needs an answer"));
+            Assert.True(Find(window, Unsaved)!.IsEnabled);
+            Assert.False(ShowsText(window, "Closing…"));
         });
     }
 
     [Fact]
-    public Task Launch_AfterTheComputerAnswered_IsGone()
+    public Task Chat_ConnectionLost_StaysReadableAndSendsOnlyWhenItIsBack()
+    {
+        return RunAsync(async (window, view, access, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => FindInput(window) is not null);
+            FindInput(window)!.Text = "Make it faster";
+            Assert.True(Find(window, "Send")!.IsEnabled);
+            await access.TurnOffAsync();
+
+            await WaitForAsync(() => !Find(window, "Send")!.IsEnabled);
+            Assert.True(ShowsChat(window));
+            Assert.Equal("Make it faster", FindInput(window)!.Text);
+            await WaitForAsync(() => ShowsText(window, "Studio Mac cannot be reached"));
+            Assert.True(ShowsChat(window));
+            Assert.NotNull(Find(window, "Try again"));
+            Assert.Null(Find(window, "Remove this computer"));
+
+            view.Leave();
+            _time.Skip(TimeSpan.FromMinutes(30));
+            view.Return();
+            Assert.True(ShowsText(window, Reconnecting));
+            Assert.Null(Find(window, "Try again"));
+
+            await access.TurnOnAsync(TestContext.Current.CancellationToken);
+            await WaitForAsync(() => Find(window, "Send")!.IsEnabled);
+            Assert.False(ShowsText(window, Reconnecting));
+            Assert.Equal("Make it faster", FindInput(window)!.Text);
+        });
+    }
+
+    [Fact]
+    public Task List_ConnectionLost_OpensTheChatsItKnows()
+    {
+        return RunAsync(async (window, _, access, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => FindInput(window) is not null);
+            Click(window, "Back to the list");
+            await access.TurnOffAsync();
+            await WaitForAsync(() => ShowsText(window, "Studio Mac cannot be reached"));
+            Assert.False(Find(window, "Open a game")!.IsEnabled);
+
+            Click(FindTab(window)!);
+
+            Assert.True(ShowsChat(window));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TryAgain_Touched_ShowsThatItTries(bool isInChat)
+    {
+        return RunAsync(async (window, _, access, _) =>
+        {
+            if (isInChat)
+            {
+                Click(FindTab(window)!);
+                await WaitForAsync(() => FindInput(window) is not null);
+            }
+
+            await access.TurnOffAsync();
+            await WaitForAsync(() => Find(window, "Try again") is not null);
+            window.UpdateLayout();
+            var button = Find(window, "Try again")!;
+            Assert.True(button.Bounds.Height >= 44);
+            var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+
+            Assert.True(ShowsText(window, Reconnecting));
+        });
+    }
+
+    [Fact]
+    public Task Connection_BackWithinASecond_ShowsNothing()
     {
         return RunAsync(async (window, _, _, _) =>
         {
-            await WaitForAsync(() => !window.GetLogicalDescendants().OfType<LaunchView>().Any());
+            var bar = window.GetLogicalDescendants().OfType<ConnectionBar>().Single(static bar => bar.GetLogicalAncestors().OfType<HomePage>().Any());
+            var changes = 0;
+            bar.LostChanged += () => changes++;
+            var view = (MobileView)window.Content!;
+            view.Leave();
+            _time.Skip(TimeSpan.FromMinutes(1));
 
-            Assert.NotNull(FindTab(window));
+            view.Return();
+            await WaitForAsync(() => !Find(window, "Open a game")!.IsEnabled);
+            await WaitForAsync(() => Find(window, "Open a game")!.IsEnabled);
+
+            Assert.Equal(0, changes);
+        });
+    }
+
+    [Fact]
+    public Task Drawn_AfterTheFirstFrame_IsRaised()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
+
+            await using (var computers = new RemoteComputers(data, "Phone", null, _time))
+            {
+                var isDrawn = false;
+                var view = new MobileView(computers, data, _time);
+                view.Drawn += () => isDrawn = true;
+                var window = new Window { Width = 400, Height = 800, Content = view };
+                window.Show();
+                Assert.False(isDrawn);
+
+                await WaitForAsync(() => isDrawn);
+                window.Close();
+            }
+
+            Directory.Delete(data, recursive: true);
         });
     }
 
@@ -782,7 +902,7 @@ public sealed class MobileViewTests
             await access.TurnOnAsync(TestContext.Current.CancellationToken);
             Click(window, "Try again");
 
-            await WaitForAsync(() => FindTab(window) is not null);
+            await WaitForAsync(() => Find(window, "Open a game")!.IsEnabled);
             Assert.Null(Find(window, "Try again"));
         });
     }

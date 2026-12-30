@@ -1,0 +1,25 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:GroveGames.Canopy.App"
+             x:Class="GroveGames.Canopy.App.Computers.ConnectionBar"
+             AutomationProperties.LiveSetting="Polite"
+             IsVisible="False">
+  <UserControl.Styles>
+    <Style Selector="Border.floating">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="CornerRadius" Value="26" />
+      <Setter Property="Padding" Value="16,4,4,4" />
+      <Setter Property="BoxShadow" Value="0 4 16 0 #60000000" />
+    </Style>
+  </UserControl.Styles>
+  <Border x:Name="Frame" Padding="12,6">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="36">
+        <app:Spinner x:Name="Waiting" Margin="0,0,10,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="StatusText" Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button x:Name="RetryButton" Classes="accent" Grid.Column="2" Content="Try again" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock x:Name="DetailsText" Classes="secondary" TextWrapping="Wrap" />
+    </StackPanel>
+  </Border>
+</UserControl>

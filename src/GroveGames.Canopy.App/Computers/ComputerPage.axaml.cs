@@ -25,8 +25,8 @@ public sealed partial class ComputerPage : UserControl
         var problem = ComputerSummary.Explain(computer);
         var isOffline = computer.Status == RemoteComputerStatus.Offline;
         StatusText.Text = problem.Length == 0 ? "Connecting…" : isOffline ? $"This computer cannot be reached. {problem}" : problem;
-        WaitingIcon.IsVisible = problem.Length == 0;
+        Waiting.IsVisible = problem.Length == 0;
         RetryButton.IsVisible = isOffline;
-        RemoveButton.IsVisible = problem.Length > 0;
+        RemoveButton.IsVisible = computer.Status == RemoteComputerStatus.Removed;
     }
 }

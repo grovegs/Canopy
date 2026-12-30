@@ -40,6 +40,7 @@ public sealed partial class ChatPane : UserControl
     private Control[] _draftFiles;
     private int _firstNew;
     private bool _isSending;
+    private bool _isUsable;
     private bool _isPastingText;
     private bool _isGameElsewhere;
 
@@ -58,6 +59,7 @@ public sealed partial class ChatPane : UserControl
         _firstNew = NothingNew;
         _draft = string.Empty;
         _draftFiles = [];
+        _isUsable = true;
         InitializeComponent();
 
         Header.Text = workspace.Info.Name;
@@ -105,6 +107,19 @@ public sealed partial class ChatPane : UserControl
     {
         base.OnSizeChanged(e);
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
+    }
+
+    internal void SetUsable(bool isUsable)
+    {
+        if (_isUsable == isUsable)
+        {
+            return;
+        }
+
+        _isUsable = isUsable;
+        SendButton.IsEnabled = StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
+        PermissionButtons.IsEnabled = WaitingPanel.IsEnabled = StartActions.IsEnabled = HistoryList.IsEnabled = _menu.IsEnabled = isUsable;
+        ShowState();
     }
 
     internal void ShowGameButton(bool isShown)
@@ -186,7 +201,7 @@ public sealed partial class ChatPane : UserControl
         ShowNotice(state.Agent);
         ShowPermission(state.Permission);
         Activity.Text = state.Activity;
-        Activity.IsVisible = state.IsWorking;
+        Activity.IsVisible = state.IsWorking && _isUsable;
         StopButton.IsVisible = state.IsWorking;
         ShowMessageBox();
 
@@ -259,6 +274,7 @@ public sealed partial class ChatPane : UserControl
         }
 
         _notice = notice;
+        StartWaiting.IsVisible = notice.IsWorking;
         StartTitle.Text = notice.Text;
         StartText.Text = notice.Details;
         StartActions.Children.Clear();
