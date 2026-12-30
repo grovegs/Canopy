@@ -15,6 +15,7 @@ internal sealed class AcpSession : IAgentSession
     private readonly AcpConnection _connection;
     private readonly AcpAgentInfo _info;
     private readonly AgentSessionOptions _start;
+    private readonly AgentUsage _usage;
     private readonly Channel<AgentEvent> _events;
     private readonly Dictionary<string, AcpPermission> _permissions;
     private readonly Dictionary<string, string> _changes;
@@ -32,6 +33,7 @@ internal sealed class AcpSession : IAgentSession
     private bool _hasOptions;
     private bool _hasText;
     private bool _canSteer;
+    private bool _tellsUsage;
     private volatile bool _hasLeftOver;
     private volatile bool _isOwnTurn;
     private volatile bool _isSetUp;
@@ -42,15 +44,18 @@ internal sealed class AcpSession : IAgentSession
 
     public ChannelReader<AgentEvent> Events => _events.Reader;
     public bool NeedsSignIn => _needsSignIn;
+    public bool TellsUsage => _tellsUsage;
 
-    public AcpSession(AcpConnection connection, AcpAgentInfo info, AgentSessionOptions options)
+    public AcpSession(AcpConnection connection, AcpAgentInfo info, AgentSessionOptions options, AgentUsage usage)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(usage);
 
         _connection = connection;
         _info = info;
         _start = options;
+        _usage = usage;
         _events = Channel.CreateBounded<AgentEvent>(new BoundedChannelOptions(EventCapacity) { SingleReader = true });
         _permissions = [];
         _changes = [];
@@ -85,6 +90,18 @@ internal sealed class AcpSession : IAgentSession
         }
 
         return new AcpOffer(_options, _commands);
+    }
+
+    public async Task LoadUsageAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed == 1, this);
+
+        var answer = await _connection.RequestAsync("quota/status", static _ => { }, cancellationToken).ConfigureAwait(false);
+
+        if (!answer.IsError)
+        {
+            _usage.Set(AcpUsage.Read(answer.Result));
+        }
     }
 
     public async Task SendAsync(string text, ImmutableArray<string> files, CancellationToken cancellationToken)
@@ -247,7 +264,9 @@ internal sealed class AcpSession : IAgentSession
             }
 
             _canSteer = AgentJson.Get(AgentJson.Get(AgentJson.Get(greeting.Result, "_meta"u8), "steering"u8), "supported"u8).ValueKind == JsonValueKind.True;
-            var answer = await OpenAsync(AgentJson.Get(greeting.Result, "agentCapabilities"u8), cancellationToken).ConfigureAwait(false);
+            var capabilities = AgentJson.Get(greeting.Result, "agentCapabilities"u8);
+            _tellsUsage = AgentJson.Has(capabilities, "quota"u8);
+            var answer = await OpenAsync(capabilities, cancellationToken).ConfigureAwait(false);
 
             if (answer.IsError)
             {
@@ -432,6 +451,10 @@ internal sealed class AcpSession : IAgentSession
             else if (method == "session/update")
             {
                 await HandleUpdateAsync(AgentJson.Get(parameters, "update"u8)).ConfigureAwait(false);
+            }
+            else if (method == "quota/status_update")
+            {
+                _usage.Set(AcpUsage.Read(parameters));
             }
             else if (_info.TakesInterjections && method == "_x.ai/session/steer_settled")
             {

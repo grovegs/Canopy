@@ -59,7 +59,7 @@ public sealed partial class ChatPane : UserControl
     public event Action? GameRequested;
     public event Action? BackRequested;
 
-    public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null)
+    public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
@@ -84,9 +84,11 @@ public sealed partial class ChatPane : UserControl
         _suggestions = new SuggestionList(workspace, Input);
         SuggestionsHost.Child = _suggestions;
         _options = new AgentOptionsButton(workspace);
-        OptionsHost.Child = _options;
         _mode = new ModeButton(workspace);
-        ModeHost.Child = _mode;
+        var usage = new UsageButton(workspace, isTouch, timeProvider ?? TimeProvider.System);
+        (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
+        (isTouch ? ModeHost : BelowModeHost).Child = _mode;
+        (isTouch ? HeaderUsageHost : BelowUsageHost).Child = usage;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
@@ -106,6 +108,12 @@ public sealed partial class ChatPane : UserControl
         if (isTouch)
         {
             UseTouch();
+        }
+        else
+        {
+            _options.Classes.Add("quiet");
+            _mode.Classes.Add("quiet");
+            ((Flyout)_options.Flyout!).Placement = PlacementMode.TopEdgeAlignedRight;
         }
 
         workspace.StateChanged += ShowState;
@@ -127,7 +135,7 @@ public sealed partial class ChatPane : UserControl
         _lostStatus = lostStatus;
         _isUsable = isUsable;
         ShowSending();
-        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
+        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = SizeHost.IsEnabled = _mode.IsEnabled = _options.IsEnabled = isUsable;
         _isAnswered &= !isBack;
         _isStopping &= !isBack;
         PermissionButtons.IsEnabled = isUsable && !_isAnswered;
@@ -139,6 +147,11 @@ public sealed partial class ChatPane : UserControl
         {
             ShowSaved(true);
         }
+    }
+
+    internal void ShowSizeButton(Control button)
+    {
+        SizeHost.Child = button;
     }
 
     internal void ShowGameButton(bool isShown)
@@ -172,6 +185,7 @@ public sealed partial class ChatPane : UserControl
 
     private void UseTouch()
     {
+        BelowRow.IsVisible = false;
         LeaveButton.IsVisible = true;
         LeaveButton.Click += (_, _) => BackRequested?.Invoke();
         GameButton.Click += (_, _) => GameRequested?.Invoke();
@@ -179,7 +193,6 @@ public sealed partial class ChatPane : UserControl
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
         MessageBox.CornerRadius = new CornerRadius(28);
-        Input.PlaceholderText = "Describe a change";
         _menu.Classes.Remove("quiet");
         _menu.Classes.Add("round");
 

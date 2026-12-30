@@ -98,6 +98,7 @@ public sealed class ChatPaneTests
 
     private sealed class TestAgent : IAgent
     {
+        private readonly AgentUsage _usage;
         private readonly TestSession _session;
         private readonly List<string?> _resumed;
         private readonly List<string> _settings;
@@ -117,6 +118,7 @@ public sealed class ChatPaneTests
         public string InstallCommand => "install test";
         public ImmutableArray<AgentSignInMethod> SignInMethods => [new AgentSignInMethod("web", "Sign in here")];
         public bool LocksChats => _locksChats;
+        public AgentUsage Usage => _usage;
         public TestSession Session => _session;
         public List<string?> Resumed => _resumed;
         public List<string> Settings => _settings;
@@ -125,6 +127,7 @@ public sealed class ChatPaneTests
 
         public TestAgent(AgentStatus status, string name = "Test", bool isInstalled = true, AgentInstallResult installResult = AgentInstallResult.Installed)
         {
+            _usage = new AgentUsage();
             _name = name;
             _isInstalled = isInstalled;
             _installResult = installResult;
@@ -1589,6 +1592,33 @@ public sealed class ChatPaneTests
 
             Assert.Contains(window.GetLogicalDescendants().OfType<Spinner>(), static spinner => spinner.IsShown());
             Assert.False(window.GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown() && button.GetLogicalDescendants().OfType<TextBlock>().Any(static text => text.Text == "Older")).IsEffectivelyEnabled);
+        });
+    }
+
+    [Fact]
+    public Task Usage_AgentTellsIt_ShowsWhatIsLeftOfTheWindowsForEverything()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
+            var button = window.GetLogicalDescendants().OfType<UsageButton>().Single();
+            Assert.False(button.IsShown());
+
+            var now = TimeProvider.System.GetUtcNow();
+            agent.Usage.Set([new AgentMeter("5 hours", string.Empty, 38, now.AddHours(3)), new AgentMeter("Week", string.Empty, 85, now.AddDays(3)), new AgentMeter("Week", "Opus", 100, null)]);
+            await WaitForAsync(button.IsShown);
+            Assert.Equal("Usage: 15% left", AutomationProperties.GetName(button));
+
+            button.Flyout!.ShowAt(button);
+            var text = GetMenuText(button);
+            Assert.Equal(["Test usage", "5 hours", "62% left"], text[..3]);
+            Assert.StartsWith("Resets at ", text[3]);
+            Assert.Equal(["Week", "15% left"], text[4..6]);
+            Assert.StartsWith("Resets on ", text[6]);
+            Assert.Equal(["Week, Opus", "0% left"], text[7..]);
+
+            agent.Usage.Set([]);
+            await WaitForAsync(() => !button.IsShown());
         });
     }
 }

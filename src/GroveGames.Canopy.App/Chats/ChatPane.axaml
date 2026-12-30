@@ -4,7 +4,7 @@
              xmlns:chats="using:GroveGames.Canopy.App.Chats"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
-    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto" Margin="20,12,12,8">
+    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="20,12,12,8">
       <Button x:Name="LeaveButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back to the list" IsVisible="False">
         <Path Data="M7,1 L1,7 L7,13" />
       </Button>
@@ -15,7 +15,8 @@
           <TextBlock x:Name="HeaderDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="False" />
         </StackPanel>
       </DockPanel>
-      <Decorator x:Name="MenuHost" Grid.Column="2" />
+      <Decorator x:Name="HeaderUsageHost" Grid.Column="2" Margin="12,0,8,0" />
+      <Decorator x:Name="MenuHost" Grid.Column="3" />
     </Grid>
 
     <StackPanel x:Name="StartView" Grid.Row="1" Width="320" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -26,7 +27,7 @@
       <Decorator x:Name="StartGameHost" HorizontalAlignment="Center" />
     </StackPanel>
 
-    <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto" IsVisible="False">
+    <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto,Auto" IsVisible="False">
       <ScrollViewer x:Name="Scroller">
         <StackPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,24" Spacing="16" />
       </ScrollViewer>
@@ -84,23 +85,29 @@
           <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
           <Decorator x:Name="SuggestionsHost" />
           <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-            <TextBox x:Name="Input" Grid.ColumnSpan="4" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" PlaceholderText="Describe a change to your game" />
-            <Button x:Name="AddFileButton" Grid.Row="1" Classes="round" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
+            <TextBox x:Name="Input" Grid.Row="1" Grid.Column="1" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" PlaceholderText="Describe a change" />
+            <Button x:Name="AddFileButton" Grid.Row="1" Classes="round" VerticalAlignment="Bottom" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
               <Path Data="M7,1 V13 M1,7 H13" />
             </Button>
-            <DockPanel x:Name="OptionsPanel" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" HorizontalSpacing="8">
+            <DockPanel x:Name="OptionsPanel" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" HorizontalSpacing="8" IsVisible="False">
               <Decorator x:Name="ModeHost" DockPanel.Dock="Right" />
               <Decorator x:Name="OptionsHost" />
             </DockPanel>
-            <Button x:Name="StopButton" Grid.Row="1" Grid.Column="2" Classes="round" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
+            <Button x:Name="StopButton" Grid.Row="1" Grid.Column="2" Classes="round" VerticalAlignment="Bottom" AutomationProperties.Name="Stop" ToolTip.Tip="Stop" IsVisible="False">
               <Rectangle Width="11" Height="11" RadiusX="2.5" RadiusY="2.5" Fill="{Binding $parent[Button].Foreground}" />
             </Button>
-            <Button x:Name="SendButton" Grid.Row="1" Grid.Column="3" Classes="round" AutomationProperties.Name="Send" ToolTip.Tip="Send">
+            <Button x:Name="SendButton" Grid.Row="1" Grid.Column="3" Classes="round" VerticalAlignment="Bottom" AutomationProperties.Name="Send" ToolTip.Tip="Send">
               <Path Data="M6,13 V1 M1,6 L6,1 L11,6" />
             </Button>
           </Grid>
         </StackPanel>
       </Border>
+      <Grid x:Name="BelowRow" Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto" MaxWidth="776" Margin="12,-6,12,8">
+        <Decorator x:Name="SizeHost" />
+        <Decorator x:Name="BelowModeHost" Grid.Column="1" />
+        <Decorator x:Name="BelowOptionsHost" Grid.Column="2" HorizontalAlignment="Right" />
+        <Decorator x:Name="BelowUsageHost" Grid.Column="3" />
+      </Grid>
     </Grid>
 
     <Border x:Name="HistoryView" Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="False">

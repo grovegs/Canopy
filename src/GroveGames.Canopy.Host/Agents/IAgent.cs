@@ -12,6 +12,7 @@ public interface IAgent
     string InstallCommand { get; }
     ImmutableArray<AgentSignInMethod> SignInMethods { get; }
     bool LocksChats { get; }
+    AgentUsage Usage { get; }
 
     Task<bool> IsInstalledAsync(CancellationToken cancellationToken);
     Task<AgentInstallResult> InstallAsync(CancellationToken cancellationToken);

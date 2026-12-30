@@ -25,16 +25,17 @@ internal sealed class ClaudeSession : IAgentSession
 
     public ChannelReader<AgentEvent> Events => _events.Reader;
 
-    public ClaudeSession(ProcessStartInfo startInfo, string mode = "")
+    public ClaudeSession(ProcessStartInfo startInfo, AgentUsage usage, string mode = "")
     {
         ArgumentNullException.ThrowIfNull(startInfo);
+        ArgumentNullException.ThrowIfNull(usage);
 
         startInfo.RedirectStandardInput = true;
         startInfo.RedirectStandardOutput = true;
         startInfo.RedirectStandardError = true;
         startInfo.UseShellExecute = false;
         _process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {startInfo.FileName}.");
-        _parser = new ClaudeStreamParser(mode);
+        _parser = new ClaudeStreamParser(usage, mode);
         _events = Channel.CreateBounded<AgentEvent>(new BoundedChannelOptions(EventCapacity) { SingleReader = true, SingleWriter = true });
         _output = new ArrayBufferWriter<byte>();
         _writeLock = new SemaphoreSlim(1, 1);
@@ -145,6 +146,17 @@ internal sealed class ClaudeSession : IAgentSession
         }
     }
 
+    private async Task AskUsageAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WriteAsync(static output => ClaudeRequest.WriteUsage(output), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+        }
+    }
+
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
         var reader = PipeReader.Create(_process.StandardOutput.BaseStream);
@@ -165,6 +177,11 @@ internal sealed class ClaudeSession : IAgentSession
                     foreach (var agentEvent in events)
                     {
                         await _events.Writer.WriteAsync(agentEvent, cancellationToken).ConfigureAwait(false);
+
+                        if (agentEvent.Kind == AgentEventKind.TurnCompleted)
+                        {
+                            _ = AskUsageAsync(cancellationToken);
+                        }
                     }
                 }
 

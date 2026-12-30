@@ -43,14 +43,14 @@ public sealed class AcpSessionTests : IDisposable
         File.WriteAllText(path, recording);
         var startInfo = new ProcessStartInfo(s_shell, ["-c", $"exec 3< '{path}'\n{Replay}"]);
         startInfo.Environment["GOT"] = _received;
-        return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings));
+        return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", instructions, sessionId, settings), new AgentUsage());
     }
 
     private AcpSession StartScript(AcpAgentInfo info, string script)
     {
         var startInfo = new ProcessStartInfo(s_shell, ["-c", script]);
         startInfo.Environment["GOT"] = _received;
-        return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", string.Empty, null, []));
+        return new AcpSession(new AcpConnection(startInfo), info, new AgentSessionOptions("/game", string.Empty, null, []), new AgentUsage());
     }
 
     private string[] ReadReceived()
@@ -181,6 +181,34 @@ public sealed class AcpSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadUsageAsync_AgentTellsUsage_ShowsItAndFollowsChanges()
+    {
+        const string Script = """
+            read line; echo '{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"quota":{}}}}'
+            read line; echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s"}}'
+            read line; printf '%s\n' "$line" >> "$GOT"
+            echo '{"jsonrpc":"2.0","id":3,"result":{"pools":[{"poolId":"codex","meters":[{"meterId":"primary","usedPercent":38,"window":"PT5H"}]}]}}'
+            read line; echo '{"jsonrpc":"2.0","method":"quota/status_update","params":{"pools":[{"poolId":"codex","meters":[{"meterId":"primary","usedPercent":40,"window":"PT5H"}]}]}}'
+            echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
+            cat
+            """;
+        var usage = new AgentUsage();
+        var startInfo = new ProcessStartInfo(s_shell, ["-c", Script]);
+        startInfo.Environment["GOT"] = _received;
+        await using var session = new AcpSession(new AcpConnection(startInfo), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []), usage);
+        await ReadUntilAsync(session, AgentEventKind.SessionStarted);
+
+        Assert.True(session.TellsUsage);
+        await session.LoadUsageAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new AgentMeter("5 hours", string.Empty, 38, null), Assert.Single(usage.Meters));
+        Assert.Contains("\"method\":\"quota/status\"", ReadReceived()[0]);
+
+        await session.SendAsync("hello", [], TestContext.Current.CancellationToken);
+        await ReadUntilAsync(session, AgentEventKind.TurnCompleted);
+        Assert.Equal(40, Assert.Single(usage.Meters).Used);
+    }
+
+    [Fact]
     public async Task GetOfferAsync_ModelWasChosen_AsksWhatItOffers()
     {
         await using var session = Start(AcpAgentInfo.Grok, ReadRecording("grok.jsonl"), string.Empty, null, new AgentSetting("model", "grok-4.5"), new AgentSetting("mode", "gone"));
@@ -199,7 +227,7 @@ public sealed class AcpSessionTests : IDisposable
         var change = """{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"config_option_update","configOptions":[{"id":"model","name":"Model","type":"select","currentValue":"a","options":[{"value":"a","name":"A"}]}]}}}""";
         var startInfo = new ProcessStartInfo(s_shell, ["-c", $"i=0; while [ $i -lt 2000 ]; do echo '{change}'; i=$((i+1)); done\nexec 3< '{path}'\n{Replay}"]);
         startInfo.Environment["GOT"] = _received;
-        await using var session = new AcpSession(new AcpConnection(startInfo), AcpAgentInfo.Grok, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(startInfo), AcpAgentInfo.Grok, new AgentSessionOptions("/game", string.Empty, null, []), new AgentUsage());
 
         var offer = await session.GetOfferAsync(TimeProvider.System, TestContext.Current.CancellationToken);
 
@@ -337,7 +365,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task Events_ProcessEnds_ReportsTheErrorItPrinted()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "echo 'Error: it broke' >&2; echo '}' >&2; exit 1"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []), new AgentUsage());
 
         var stopped = await ReadUntilAsync(session, AgentEventKind.Stopped);
 
@@ -348,7 +376,7 @@ public sealed class AcpSessionTests : IDisposable
     [Fact]
     public async Task InterruptAsync_AgentThatNeverAnswers_StopsIt()
     {
-        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []));
+        await using var session = new AcpSession(new AcpConnection(new ProcessStartInfo(s_shell, ["-c", "exec sleep 60"])), AcpAgentInfo.Codex, new AgentSessionOptions("/game", string.Empty, null, []), new AgentUsage());
 
         await session.InterruptAsync(TestContext.Current.CancellationToken);
 

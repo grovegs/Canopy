@@ -70,12 +70,20 @@ public sealed class MainWindowTests
 
     private sealed class TestAgent : IAgent
     {
+        private readonly AgentUsage _usage;
+
         public string Id => "test";
         public string Name => "Test";
         public string Icon => "M1,8 H15";
         public string InstallCommand => string.Empty;
         public ImmutableArray<AgentSignInMethod> SignInMethods => [];
         public bool LocksChats => true;
+        public AgentUsage Usage => _usage;
+
+        public TestAgent()
+        {
+            _usage = new AgentUsage();
+        }
 
         public Task<bool> IsInstalledAsync(CancellationToken cancellationToken)
         {
