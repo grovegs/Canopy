@@ -31,7 +31,7 @@
       </Grid>
     </Border>
     <Panel x:Name="Pages" Grid.Row="1" />
-    <Decorator x:Name="ConnectionHost" Grid.Row="1" Margin="12" />
+    <Decorator x:Name="ConnectionHost" Grid.Row="1" Margin="12" HorizontalAlignment="Left" />
     <Border x:Name="MenuPanel" Grid.Row="1" Background="Transparent" Padding="8,4" IsVisible="False">
       <Decorator x:Name="MenuHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
     </Border>

@@ -21,6 +21,7 @@ public sealed partial class ChatPane : UserControl
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
     private const double EndDistance = 120;
+    private const double HeaderSpace = 8;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
@@ -120,6 +121,12 @@ public sealed partial class ChatPane : UserControl
         SendButton.IsEnabled = StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
         PermissionButtons.IsEnabled = WaitingPanel.IsEnabled = StartActions.IsEnabled = HistoryList.IsEnabled = _menu.IsEnabled = isUsable;
         ShowState();
+    }
+
+    internal void SetInset(double inset)
+    {
+        var margin = HeaderRow.Margin;
+        HeaderRow.Margin = new Thickness(margin.Left, margin.Top, margin.Right, HeaderSpace + inset);
     }
 
     internal void ShowGameButton(bool isShown)

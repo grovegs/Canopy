@@ -26,7 +26,7 @@ public sealed class MobileViewTests
 {
     private const string LongTask = "a long task";
     private const string Unsaved = "Unsaved";
-    private const string Reconnecting = "Reconnecting to Studio Mac…";
+    private const string Reconnecting = "Reconnecting…";
 
     private sealed class TestTimeProvider : TimeProvider
     {
@@ -291,6 +291,21 @@ public sealed class MobileViewTests
     private static void Click(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static ConnectionBar FindBar(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<ConnectionBar>().Single(static bar => bar.IsShown());
+    }
+
+    private static ScrollViewer FindMessages(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<ScrollViewer>().Single(static scroller => scroller.Name == "Scroller" && scroller.IsShown());
+    }
+
+    private static Rect GetArea(Window window, Control control)
+    {
+        return new Rect(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
     }
 
     private static bool ShowsText(Window window, string part)
@@ -750,6 +765,8 @@ public sealed class MobileViewTests
             Assert.True(ShowsChat(window));
             Assert.NotNull(Find(window, "Try again"));
             Assert.Null(Find(window, "Remove this computer"));
+            window.UpdateLayout();
+            Assert.True(GetArea(window, FindBar(window)).Bottom <= GetArea(window, FindMessages(window)).Top);
 
             view.Leave();
             _time.Skip(TimeSpan.FromMinutes(30));

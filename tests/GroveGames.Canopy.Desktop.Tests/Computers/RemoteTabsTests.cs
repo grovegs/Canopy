@@ -691,7 +691,7 @@ public sealed class RemoteTabsTests
             var access = mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single(static button => button.Name == "AccessSwitch");
 
             access.IsChecked = false;
-            await WaitForAsync(() => IsShown(notebook, "Reconnecting to"));
+            await WaitForAsync(() => IsShown(notebook, "Reconnecting…"));
             Assert.True(IsShown(notebook, "first"));
             Assert.False(FindButton(notebook, "Stop")!.IsEnabled);
             agent.Session.Raise(AgentEvent.TextReceived("done"));
@@ -702,7 +702,7 @@ public sealed class RemoteTabsTests
             access.IsChecked = true;
             await WaitForAsync(() => IsShown(notebook, "done"));
             Assert.True(FindButton(notebook, "Send")!.IsEnabled);
-            Assert.False(IsShown(notebook, "Reconnecting to"));
+            Assert.False(IsShown(notebook, "Reconnecting…"));
         });
     }
 

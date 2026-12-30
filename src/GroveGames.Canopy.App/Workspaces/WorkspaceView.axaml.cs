@@ -146,6 +146,7 @@ public sealed partial class WorkspaceView : UserControl
         Splitter.IsVisible = hasBoth;
         ChatHost.IsVisible = hasChat;
         _chat.ShowGameButton(!hasGame);
+        _chat.SetInset(_layout.ChatInset);
         SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
         SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
         _game?.SetPaused(!hasGame);

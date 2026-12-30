@@ -29,7 +29,6 @@ public sealed partial class ConnectionBar : UserControl
         if (!hasDetails)
         {
             Frame.Classes.Add("floating");
-            HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Top;
         }
 
@@ -63,7 +62,7 @@ public sealed partial class ConnectionBar : UserControl
     {
         StopTimer();
         var isConnecting = computer.Status is RemoteComputerStatus.Connecting or RemoteComputerStatus.Connected;
-        StatusText.Text = isConnecting ? $"{(computer.Workspaces.IsKnown ? "Reconnecting" : "Connecting")} to {computer.Name}…" : $"{computer.Name} {ComputerSummary.Describe(computer)}";
+        StatusText.Text = isConnecting ? computer.Workspaces.IsKnown ? "Reconnecting…" : "Connecting…" : $"{computer.Name} {ComputerSummary.Describe(computer)}";
         Waiting.IsVisible = isConnecting;
         RetryButton.IsVisible = computer.Status == RemoteComputerStatus.Offline;
         DetailsText.Text = ComputerSummary.Explain(computer);

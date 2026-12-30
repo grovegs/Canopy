@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -86,6 +87,7 @@ public sealed partial class MobileView : UserControl
         ComputersHost.Child = _sheet;
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
+        _connection.SizeChanged += (_, _) => FitConnection();
         BackButton.Click += (_, _) => GoBack();
         _layout.BackRequested += () => GoBack();
         _layout.GameRequested += () => ShowGame(true);
@@ -397,13 +399,23 @@ public sealed partial class MobileView : UserControl
         {
             pane.SetConnected(computer != _computer || !_connection.IsLost);
         }
+
+        FitConnection();
+    }
+
+    private void FitConnection()
+    {
+        var isOnChat = _layout.Mode == PaneMode.Chat;
+        ConnectionHost.HorizontalAlignment = _layout.Mode == PaneMode.Both ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        ConnectionHost.Margin = new Thickness(12, Bar.IsVisible || !isOnChat ? 4 : HeaderHeight, 12, 0);
+        _layout.SetChatInset(isOnChat && _connection.IsLost ? _connection.Bounds.Height : 0);
     }
 
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
         Bar.IsVisible = _isInSettings || isOnGame || (_computer is not null && (_workspace is null || _computerPage.IsVisible));
-        ConnectionHost.Margin = new Thickness(12, Bar.IsVisible ? 4 : HeaderHeight + 4, 12, 0);
+        FitConnection();
 
         if (!Bar.IsVisible)
         {
