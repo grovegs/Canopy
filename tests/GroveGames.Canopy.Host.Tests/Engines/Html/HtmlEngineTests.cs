@@ -46,7 +46,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Directory.CreateDirectory(_directory);
         File.WriteAllText(Path.Combine(_directory, "index.html"), Page);
         File.WriteAllText(Path.Combine(_directory, "game.js"), "console.log('version 1')");
-        _engine = new HtmlEngine(_data, TimeProvider.System);
+        _engine = new HtmlEngine(_data, TimeProvider.System, Browser.Find());
         _stream = _engine.GetStream(_directory)!;
         _frame = [];
     }

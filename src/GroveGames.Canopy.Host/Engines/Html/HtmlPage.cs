@@ -20,6 +20,7 @@ internal sealed class HtmlPage : IGameStream
     private readonly string _root;
     private readonly string _profile;
     private readonly string _capture;
+    private readonly BrowserCopies _copies;
     private readonly string? _program;
     private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
@@ -55,7 +56,7 @@ internal sealed class HtmlPage : IGameStream
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
-    public HtmlPage(string page, Project project, TimeProvider timeProvider, string? program)
+    public HtmlPage(string page, Project project, TimeProvider timeProvider, BrowserCopies copies, string? program)
     {
         ArgumentException.ThrowIfNullOrEmpty(page);
         ArgumentNullException.ThrowIfNull(project);
@@ -64,6 +65,7 @@ internal sealed class HtmlPage : IGameStream
         _root = Path.GetDirectoryName(Path.GetFullPath(page))!;
         _profile = project.BrowserPath;
         _capture = project.CapturePath;
+        _copies = copies;
         _program = program;
         _log = new GameLog(project.EngineLogPath);
         _timeProvider = timeProvider;
@@ -87,11 +89,12 @@ internal sealed class HtmlPage : IGameStream
             return EngineResult.Open();
         }
 
-        if ((_program ?? Browser.Find()) is not { } path)
+        if ((_program ?? Browser.Find()) is not { } program)
         {
             return EngineResult.Failed("An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again.");
         }
 
+        var path = _program ?? await _copies.PrepareAsync(program, cancellationToken).ConfigureAwait(false);
         return await OpenAsync(path, s_firstTimeout, cancellationToken).ConfigureAwait(false)
             ?? await OpenAsync(path, s_secondTimeout, cancellationToken).ConfigureAwait(false)
             ?? EngineResult.Failed("The browser did not answer.");

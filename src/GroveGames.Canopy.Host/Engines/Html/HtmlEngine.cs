@@ -16,6 +16,7 @@ public sealed class HtmlEngine : IEngine
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
     private readonly string? _program;
+    private readonly BrowserCopies _copies;
     private readonly ConcurrentDictionary<string, HtmlPage> _pages;
 
     public string Name => "HTML game";
@@ -35,6 +36,7 @@ public sealed class HtmlEngine : IEngine
         _dataDirectory = dataDirectory;
         _timeProvider = timeProvider;
         _program = program;
+        _copies = new BrowserCopies(Path.Combine(dataDirectory, "browsers"), timeProvider);
         _pages = new ConcurrentDictionary<string, HtmlPage>();
     }
 
@@ -119,6 +121,6 @@ public sealed class HtmlEngine : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         var project = new Project(directory, _dataDirectory);
-        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider, _program));
+        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider, _copies, _program));
     }
 }
