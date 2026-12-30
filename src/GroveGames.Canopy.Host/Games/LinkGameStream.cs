@@ -9,6 +9,7 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
     private const int NoSlot = -1;
 
     private readonly GameLink _link;
+    private readonly IGameStream? _player;
     private readonly Lock _surfacesLock;
     private GameSurfaces? _surfaces;
     private ApplePictureConverter? _converter;
@@ -32,11 +33,12 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
 
     public event Action<GameSize>? ViewChanged;
 
-    public LinkGameStream(GameLink link)
+    public LinkGameStream(GameLink link, IGameStream? player = null)
     {
         ArgumentNullException.ThrowIfNull(link);
 
         _link = link;
+        _player = player;
         _surfacesLock = new Lock();
         _slot = NoSlot;
         _isPaused = true;
@@ -53,6 +55,12 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
 
     public void SetView(int width, int height, double scale)
     {
+        if (_player is not null)
+        {
+            _player.SetView(width, height, scale);
+            return;
+        }
+
         ViewChanged?.Invoke(new GameSize((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
     }
 
@@ -69,21 +77,45 @@ internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolW
 
     public void SendPointer(GamePointerPhase phase, GamePointerButton button, double x, double y)
     {
+        if (_player is not null)
+        {
+            _player.SendPointer(phase, button, x, y);
+            return;
+        }
+
         _link.SendPointer(phase, button, x, y);
     }
 
     public void SendScroll(double x, double y)
     {
+        if (_player is not null)
+        {
+            _player.SendScroll(x, y);
+            return;
+        }
+
         _link.SendScroll(x, y);
     }
 
     public void SendKey(ushort usage, string text, bool isPressed)
     {
+        if (_player is not null)
+        {
+            _player.SendKey(usage, text, isPressed);
+            return;
+        }
+
         _link.SendKey(usage, isPressed);
     }
 
     public void ResetInput()
     {
+        if (_player is not null)
+        {
+            _player.ResetInput();
+            return;
+        }
+
         _link.ResetInput();
     }
 

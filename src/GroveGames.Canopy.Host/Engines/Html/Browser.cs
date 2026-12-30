@@ -9,6 +9,7 @@ internal sealed class Browser : IAsyncDisposable
 {
     private const string Launcher = "exec 3</dev/fd/\"$1\" 4>/dev/fd/\"$2\"; shift 2; exec \"$@\" >/dev/null 2>&1";
     private const string PicturesVariable = "CANOPY_PICTURES";
+    private const string SurfacesVariable = "CANOPY_SURFACES";
     private static readonly string[] s_linuxArguments = ["--ozone-platform=headless"];
     private static readonly string[] s_otherVariables = ["ELECTRON_RUN_AS_NODE", "NODE_OPTIONS"];
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(5);
@@ -31,7 +32,7 @@ internal sealed class Browser : IAsyncDisposable
         _channel.Start();
     }
 
-    public static Browser Start(string path, string profile, string runner, string pictures, BrowserChannel.MessageHandler handler, TimeProvider timeProvider)
+    public static Browser Start(string path, string profile, string runner, string pictures, string surfaces, BrowserChannel.MessageHandler handler, TimeProvider timeProvider)
     {
         PrivateFiles.CreateDirectory(profile);
         var commands = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
@@ -51,6 +52,11 @@ internal sealed class Browser : IAsyncDisposable
             : new ProcessStartInfo("/bin/sh", ["-c", Launcher, "canopy", input, output, path, .. arguments]);
         startInfo.UseShellExecute = false;
         startInfo.Environment[PicturesVariable] = pictures;
+
+        if (surfaces.Length > 0)
+        {
+            startInfo.Environment[SurfacesVariable] = surfaces;
+        }
 
         foreach (var name in s_otherVariables)
         {

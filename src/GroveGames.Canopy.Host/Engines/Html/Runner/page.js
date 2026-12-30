@@ -36,7 +36,9 @@
 
         if (!locked?.isConnected) {
             change(null);
-            last = Object.fromEntries(places.map((name) => [name, event[name]]));
+            last = Object.fromEntries(
+                places.map((name) => [name, event[name]]),
+            );
             return;
         }
 

@@ -91,15 +91,19 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _branch = string.Empty;
         _viewTimer = timeProvider.CreateTimer(_ => _context.Post(_ => ResizeEngine(), null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
-        if (engine?.GetStream(project.Directory) is { } stream)
+        var stream = engine?.GetStream(project.Directory);
+
+        if (link is not null && OperatingSystem.IsMacOS() && (stream is null or ILinkedStream))
         {
-            _game = new SharedGame(stream);
-        }
-        else if (link is not null && OperatingSystem.IsMacOS())
-        {
-            _linkStream = new LinkGameStream(link);
+            var player = stream as ILinkedStream;
+            player?.Link();
+            _linkStream = new LinkGameStream(link, player);
             _linkStream.ViewChanged += view => _context.Post(_ => SetView(view), null);
             _game = new SharedGame(_linkStream);
+        }
+        else if (stream is not null)
+        {
+            _game = new SharedGame(stream);
         }
 
         if (_game is not null)

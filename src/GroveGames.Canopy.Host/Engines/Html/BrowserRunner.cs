@@ -5,7 +5,7 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 internal static class BrowserRunner
 {
     private const string Resources = "GroveGames.Canopy.Host.Engines.Html.Runner.";
-    private static readonly string[] s_files = ["package.json", "main.js"];
+    private static readonly string[] s_files = ["package.json", "main.js", "surfaces.js", "pictures.node"];
 
     public static string ReadPageScript()
     {
@@ -19,8 +19,16 @@ internal static class BrowserRunner
 
         foreach (var name in s_files)
         {
-            await using var resource = typeof(BrowserRunner).Assembly.GetManifestResourceStream(Resources + name)!;
-            await using var file = PrivateFiles.Open(Path.Combine(directory, name), FileMode.Create);
+            await using var resource = typeof(BrowserRunner).Assembly.GetManifestResourceStream(Resources + name);
+
+            if (resource is null)
+            {
+                continue;
+            }
+
+            var path = Path.Combine(directory, name);
+            File.Delete(path);
+            await using var file = PrivateFiles.Open(path, FileMode.CreateNew);
             await resource.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
         }
     }

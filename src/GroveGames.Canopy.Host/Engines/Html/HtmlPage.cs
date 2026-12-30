@@ -4,7 +4,7 @@ using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Engines.Html;
 
-internal sealed class HtmlPage : IGameStream
+internal sealed class HtmlPage : ILinkedStream
 {
     private const string Origin = "http://game.canopy.localhost";
     private const string UserNamespaces = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
@@ -19,6 +19,7 @@ internal sealed class HtmlPage : IGameStream
     private readonly string _profile;
     private readonly string _oldProfile;
     private readonly string _runner;
+    private readonly string _surfaces;
     private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
     private readonly FrameBuffer _frames;
@@ -34,6 +35,7 @@ internal sealed class HtmlPage : IGameStream
     private volatile HtmlPictures? _pictures;
     private volatile bool _isRunning;
     private volatile bool _isPaused;
+    private bool _isLinked;
     private int _pressedButtons;
     private GameSize _size;
     private GameSize _view;
@@ -59,6 +61,7 @@ internal sealed class HtmlPage : IGameStream
         _profile = project.PagePath;
         _oldProfile = project.OldPagePath;
         _runner = project.RunnerPath;
+        _surfaces = $"{project.SocketPath}\n{project.SurfaceService}";
         _log = new GameLog(project.EngineLogPath);
         _timeProvider = timeProvider;
         _frames = new FrameBuffer();
@@ -71,6 +74,11 @@ internal sealed class HtmlPage : IGameStream
         _width = _view.Width;
         _height = _view.Height;
         _scale = _viewScale;
+    }
+
+    public void Link()
+    {
+        _isLinked = true;
     }
 
     public async Task<EngineResult> OpenAsync(string program, CancellationToken cancellationToken)
@@ -93,7 +101,7 @@ internal sealed class HtmlPage : IGameStream
         try
         {
             pictures.Start();
-            browser = Browser.Start(program, _profile, _runner, pictures.Address, OnMessage, _timeProvider);
+            browser = Browser.Start(program, _profile, _runner, pictures.Address, _isLinked ? _surfaces : string.Empty, OnMessage, _timeProvider);
             using var timeout = new CancellationTokenSource(s_timeout, _timeProvider);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
             await StartAsync(browser.Channel, pictures, linked.Token).ConfigureAwait(false);
@@ -248,7 +256,7 @@ internal sealed class HtmlPage : IGameStream
 
     public void SendScroll(double x, double y)
     {
-        _channel?.Send("Input.dispatchMouseEvent", (Left: _width / 2, Top: _height / 2, X: -x * ScrollStep, Y: -y * ScrollStep), static (writer, scroll) =>
+        _channel?.Send("Input.dispatchMouseEvent", (Left: _width / 2, Top: _height / 2, X: -x * ScrollStep * _scale, Y: -y * ScrollStep * _scale), static (writer, scroll) =>
         {
             writer.WriteString("type"u8, "mouseWheel"u8);
             writer.WriteNumber("x"u8, scroll.Left);
@@ -296,10 +304,10 @@ internal sealed class HtmlPage : IGameStream
 
     public void Reload()
     {
-        if (_channel is { } channel)
+        if (_pictures is { } pictures)
         {
             _log.Restart();
-            channel.Send("Page.reload", 0, static (writer, _) => writer.WriteBoolean("ignoreCache"u8, true));
+            pictures.Reload();
         }
     }
 
@@ -372,7 +380,7 @@ internal sealed class HtmlPage : IGameStream
 
             foreach (var target in answer.GetProperty("targetInfos"u8).EnumerateArray())
             {
-                if (!target.GetProperty("type"u8).ValueEquals("page"u8))
+                if (!target.GetProperty("type"u8).ValueEquals("webview"u8))
                 {
                     continue;
                 }

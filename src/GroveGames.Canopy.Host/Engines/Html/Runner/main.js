@@ -9,9 +9,13 @@ const allowed = new Set([
     "keyboardLock",
     "pointerLock",
 ]);
+const frame = `data:text/html,${encodeURIComponent('<body style="margin:0;background:#000"><webview src="about:blank" style="position:fixed;width:100%;height:100%"></webview>')}`;
 const [port, secret] = process.env.CANOPY_PICTURES.split("/");
 delete process.env.CANOPY_PICTURES;
-let page = null;
+const surfaces = process.env.CANOPY_SURFACES?.split("\n");
+delete process.env.CANOPY_SURFACES;
+let window = null;
+let game = null;
 let dialog = null;
 let zoom = 1;
 let newest = null;
@@ -53,31 +57,52 @@ function open(width, height) {
     );
     own.on("will-download", (event) => event.preventDefault());
 
-    const window = new BrowserWindow({
+    window = new BrowserWindow({
         width,
         height,
         show: false,
         useContentSize: true,
         enableLargerThanScreen: true,
         webPreferences: {
-            offscreen: { deviceScaleFactor: 1 },
-            zoomFactor: zoom,
+            offscreen: {
+                deviceScaleFactor: 1,
+                useSharedTexture: Boolean(surfaces),
+            },
             backgroundThrottling: false,
             disableHtmlFullscreenWindowResize: true,
             sandbox: true,
+            webviewTag: true,
         },
     });
     window.setContentSize(width, height);
     const contents = window.webContents;
     contents.setFrameRate(60);
-    contents.setWindowOpenHandler(() => ({ action: "deny" }));
-    contents.removeAllListeners("-run-dialog");
-    contents.on("-run-dialog", (_dialog, answer) => {
-        dialog = answer;
+    contents.on("will-attach-webview", (_event, preferences) => {
+        preferences.backgroundThrottling = false;
+        preferences.disableHtmlFullscreenWindowResize = true;
+        preferences.sandbox = true;
+        preferences.zoomFactor = zoom;
     });
-    contents.on("will-prevent-unload", (event) => event.preventDefault());
-    contents.on("did-navigate", () => contents.setZoomFactor(zoom));
-    contents.on("paint", (_event, _area, image) => {
+    contents.on("did-attach-webview", async (_event, attached) => {
+        start(attached);
+        contents.debugger.attach();
+        await contents.debugger.sendCommand(
+            "Emulation.setFocusEmulationEnabled",
+            { enabled: true },
+        );
+        await contents.executeJavaScript(
+            'document.querySelector("webview").focus()',
+        );
+    });
+    const share = surfaces
+        ? require("./surfaces").connect(...surfaces, contents)
+        : null;
+    contents.on("paint", (event, _area, image) => {
+        if (event.texture) {
+            share(event.texture);
+            return;
+        }
+
         if (image.isEmpty()) {
             contents.invalidate();
             return;
@@ -87,30 +112,46 @@ function open(width, height) {
         send();
     });
     contents.on("destroyed", () => app.exit());
-    window.loadURL("about:blank");
-    return window;
+    window.loadURL(frame);
+}
+
+function start(contents) {
+    game = contents;
+    game.setZoomFactor(zoom);
+    game.setWindowOpenHandler(() => ({ action: "deny" }));
+    game.removeAllListeners("-run-dialog");
+    game.on("-run-dialog", (_dialog, answer) => {
+        dialog = answer;
+    });
+    game.on("will-prevent-unload", (event) => event.preventDefault());
+    game.on("did-navigate", () => game.setZoomFactor(zoom));
+    game.on("dom-ready", () => window.webContents.invalidate());
+    game.on("destroyed", () => app.exit());
 }
 
 const commands = {
     view(width, height, scale) {
         zoom = scale;
 
-        if (!page) {
-            page = open(width, height);
+        if (!window) {
+            open(width, height);
             return;
         }
 
-        page.webContents.setZoomFactor(zoom);
-        page.setContentSize(width, height);
-        page.webContents.invalidate();
+        game?.setZoomFactor(zoom);
+        window.setContentSize(width, height);
+        window.webContents.invalidate();
+    },
+    reload() {
+        game?.reloadIgnoringCache();
     },
     pause() {
         newest = null;
-        page.webContents.stopPainting();
+        window.webContents.stopPainting();
     },
     resume() {
-        page.webContents.startPainting();
-        page.webContents.invalidate();
+        window.webContents.startPainting();
+        window.webContents.invalidate();
     },
     next() {
         isWanted = true;

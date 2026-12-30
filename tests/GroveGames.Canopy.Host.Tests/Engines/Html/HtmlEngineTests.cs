@@ -16,6 +16,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         localStorage.setItem("level", "2");
         for (const type of ["pointerdown", "pointerup", "keydown", "keyup", "wheel"])
             addEventListener(type, e => console.log(type, e.code ?? "", e.key ?? "", e.clientX ?? "", e.clientY ?? "", e.button ?? ""));
+        addEventListener("wheel", e => console.log("delta", e.deltaX, e.deltaY));
         fetch("missing.json");
         addEventListener("keydown", e => { if (e.key === "a") console.log("answer", confirm("Leave?")); if (e.key === "x") null.f(); });
         setInterval(() => document.body.style.background = "#" + Math.floor(Math.random() * 4095).toString(16).padStart(3, "0"), 16);
@@ -83,6 +84,11 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && (last = ReadSize(_frame.AsSpan(0, length))) == size, () => $"Wanted {size}, got {last}.");
     }
 
+    private Task WaitForGameAsync(GameSize size)
+    {
+        return WaitForAsync(() => _stream.TryTakeFrame(ref _frame, out var length) && ReadSize(_frame.AsSpan(0, length)) == size && _frame[Nv12Picture.HeaderSize + (size.Width * size.Height) - 1] > 100, () => $"The game is not in the picture of {size}.");
+    }
+
     private static GameSize ReadSize(ReadOnlySpan<byte> frame)
     {
         return Nv12Picture.TryRead(frame, out var width, out var height, out _) ? new GameSize(width, height) : default;
@@ -135,9 +141,14 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         _stream.SendKey(0x1A, "w", true);
         _stream.SendKey(0x50, string.Empty, true);
         _stream.ResetInput();
+        await WaitForLogAsync("keyup ArrowLeft");
+        _stream.SendKey(0x07, "d", true);
+        await WaitForLogAsync("keydown KeyD d");
+        _stream.SendKey(0x07, "d", false);
+        await WaitForLogAsync("keyup KeyD");
         _stream.SendScroll(0, -1);
 
-        await WaitForLogAsync("wheel");
+        await WaitForLogAsync("delta 0 50");
         var log = ReadLog();
         Assert.Contains("pointerdown   150 50 2", log);
         Assert.Contains("pointerup   150 50 2", log);
@@ -145,6 +156,29 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.Contains("keydown ArrowLeft ArrowLeft", log);
         Assert.Contains("keyup KeyW", log);
         Assert.Contains("keyup ArrowLeft", log);
+    }
+
+    [Fact]
+    public async Task Resize_LayerDrawnOnlyOnce_StaysInThePicture()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
+            <body style="margin:0;background:#000;overflow:hidden"><script src="game.js"></script><canvas id="still" width="2000" height="2000" style="position:absolute"></canvas><canvas id="moving" width="9" height="9" style="position:absolute"></canvas>
+            <script>
+            const once = still.getContext("2d");
+            once.fillStyle = "#fff";
+            once.fillRect(0, 0, 2000, 2000);
+            const context = moving.getContext("2d");
+            setInterval(() => { context.fillStyle = "#" + Math.floor(Math.random() * 4095).toString(16).padStart(3, "0"); context.fillRect(0, 0, 9, 9); }, 16);
+            </script>
+            """, Token);
+        await OpenAsync();
+        await WaitForGameAsync(new GameSize(600, 400));
+
+        foreach (var size in (GameSize[])[new GameSize(390, 844), new GameSize(433, 611), new GameSize(390, 844)])
+        {
+            _stream.SetView(size.Width, size.Height, 2);
+            await WaitForGameAsync(new GameSize(size.Width * 2, size.Height * 2));
+        }
     }
 
     [Fact]
@@ -160,7 +194,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
             </script>
             """, Token);
         await OpenAsync();
-        await WaitForFrameAsync(new GameSize(600, 400));
+        await WaitForGameAsync(new GameSize(600, 400));
 
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
         await WaitForLogAsync("lock true");
@@ -180,7 +214,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
             <script>onmousedown = () => document.body.requestFullscreen().then(() => console.log("full", innerWidth, innerHeight), e => console.log("no", e));</script>
             """, Token);
         await OpenAsync();
-        await WaitForFrameAsync(new GameSize(600, 400));
+        await WaitForGameAsync(new GameSize(600, 400));
 
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
 

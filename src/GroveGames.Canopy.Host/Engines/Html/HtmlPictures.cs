@@ -61,6 +61,11 @@ internal sealed class HtmlPictures : IDisposable
         Send(string.Create(CultureInfo.InvariantCulture, $"view {width} {height} {scale}\n"));
     }
 
+    public void Reload()
+    {
+        Send("reload\n");
+    }
+
     public void SetPaused(bool isPaused)
     {
         Send(isPaused ? "pause\n" : "resume\n");
