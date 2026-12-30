@@ -2,9 +2,9 @@
 
 namespace GroveGames.Canopy.App;
 
-public sealed partial class WaitingEyes : UserControl
+public sealed partial class BlinkingIcon : UserControl
 {
-    public WaitingEyes()
+    public BlinkingIcon()
     {
         InitializeComponent();
     }

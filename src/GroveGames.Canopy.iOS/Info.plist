@@ -12,7 +12,7 @@
       <key>UIColorName</key>
       <string>LaunchBackground</string>
       <key>UIImageName</key>
-      <string>LaunchEyes</string>
+      <string>LaunchIcon</string>
       <key>UIImageRespectsSafeAreaInsets</key>
       <false/>
     </dict>

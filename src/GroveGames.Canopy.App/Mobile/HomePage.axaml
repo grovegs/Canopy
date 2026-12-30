@@ -24,7 +24,7 @@
           <Button x:Name="RetryButton" Classes="wide accent" Content="Try again" />
         </StackPanel>
         <Decorator x:Name="FilterHost" Margin="12,8,12,0" />
-        <app:WaitingEyes x:Name="Eyes" Width="64" Margin="0,120,0,0" HorizontalAlignment="Center" IsVisible="False" />
+        <app:BlinkingIcon x:Name="WaitingIcon" Width="64" Margin="0,120,0,0" HorizontalAlignment="Center" IsVisible="False" />
         <StackPanel x:Name="Tabs" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>

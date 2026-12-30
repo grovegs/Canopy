@@ -3,7 +3,7 @@
              xmlns:app="using:GroveGames.Canopy.App"
              x:Class="GroveGames.Canopy.App.Computers.ComputerPage">
   <StackPanel MaxWidth="380" Margin="16" Spacing="12" VerticalAlignment="Center">
-    <app:WaitingEyes x:Name="Eyes" Width="64" Margin="0,0,0,8" HorizontalAlignment="Center" />
+    <app:BlinkingIcon x:Name="WaitingIcon" Width="64" Margin="0,0,0,8" HorizontalAlignment="Center" />
     <TextBlock x:Name="NameText" FontSize="20" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
     <TextBlock x:Name="StatusText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
     <Button x:Name="RetryButton" Classes="accent" Content="Try again" HorizontalAlignment="Center" />

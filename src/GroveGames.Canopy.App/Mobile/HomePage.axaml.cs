@@ -48,7 +48,7 @@ public sealed partial class HomePage : UserControl
             _filter.IsVisible = false;
             StatusText.IsVisible = false;
             ProblemPanel.IsVisible = false;
-            Eyes.IsVisible = false;
+            WaitingIcon.IsVisible = false;
             return;
         }
 
@@ -64,7 +64,7 @@ public sealed partial class HomePage : UserControl
 
         Tabs.IsHitTestVisible = shown.Workspaces.IsLoaded;
         Tabs.Opacity = shown.Workspaces.IsLoaded ? 1 : WaitingOpacity;
-        Eyes.IsVisible = !shown.Workspaces.IsLoaded && !ProblemPanel.IsVisible && shown.Workspaces.All.Count == 0;
+        WaitingIcon.IsVisible = !shown.Workspaces.IsLoaded && !ProblemPanel.IsVisible && shown.Workspaces.All.Count == 0;
         _filter.Show(shown.Workspaces.IsLoaded ? [.. shown.Workspaces.All.Select(static workspace => workspace.Info.EngineName)] : []);
         ShowTabs();
     }
@@ -89,7 +89,7 @@ public sealed partial class HomePage : UserControl
     {
         Tabs.Children.Clear();
 
-        if (_shown is not { } shown || ProblemPanel.IsVisible || Eyes.IsVisible)
+        if (_shown is not { } shown || ProblemPanel.IsVisible || WaitingIcon.IsVisible)
         {
             return;
         }

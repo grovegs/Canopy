@@ -22,6 +22,11 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnCreate(savedInstanceState);
 
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            SplashScreen.SetOnExitAnimationListener(new SplashRemover());
+        }
+
         if (Avalonia.Application.Current is CanopyApplication application && Window?.DecorView is ViewGroup window)
         {
             _cover = new View(this);

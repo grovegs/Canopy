@@ -27,7 +27,7 @@
     </Grid>
     <Border x:Name="ClosingPanel" Background="{StaticResource SurfaceBrush}" IsVisible="False">
       <StackPanel MaxWidth="380" Margin="16" Spacing="16" VerticalAlignment="Center">
-        <app:WaitingEyes Width="64" HorizontalAlignment="Center" />
+        <app:BlinkingIcon Width="64" HorizontalAlignment="Center" />
         <TextBlock x:Name="ClosingText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
       </StackPanel>
     </Border>

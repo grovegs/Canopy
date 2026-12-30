@@ -20,7 +20,7 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <app:WaitingEyes Width="96" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock x:Name="NameText" Text="Canopy" FontSize="28" FontWeight="SemiBold" Margin="0,136,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <app:BlinkingIcon Width="112" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <TextBlock x:Name="NameText" Text="Canopy" FontSize="28" FontWeight="SemiBold" Margin="0,176,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
   </Panel>
 </UserControl>
