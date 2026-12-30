@@ -65,6 +65,7 @@ internal sealed class ProjectLabel : Decorator
         if (branch.Length > 0 && _button is null)
         {
             _choices.Children.Add(CreateChoice(name, CreateBranch(branch, double.PositiveInfinity)));
+            _choices.Children.Add(CreateChoice(name, CreateBranch(string.Empty, 0)));
         }
 
         _choices.Children.Add(CreateChoice(name, null));

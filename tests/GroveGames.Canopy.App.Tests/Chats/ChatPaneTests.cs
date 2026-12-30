@@ -1637,10 +1637,11 @@ public sealed class ChatPaneTests
     }
 
     [Theory]
-    [InlineData(400, false, true)]
-    [InlineData(190, false, false)]
-    [InlineData(400, true, false)]
-    public Task Branch_OnAPhoneOrWithoutRoomForItsFullName_IsLeftOut(double width, bool isTouch, bool isShown)
+    [InlineData(400, false, new[] { "Fireflies", "feature/softer-landing" })]
+    [InlineData(190, false, new[] { "Fireflies", "" })]
+    [InlineData(80, false, new[] { "Fireflies" })]
+    [InlineData(400, true, new[] { "Fireflies" })]
+    public Task Branch_WithoutRoomForItsFullName_IsOnlyItsIcon(double width, bool isTouch, string[] expected)
     {
         return HeadlessApplication.RunAsync(() =>
         {
@@ -1651,7 +1652,6 @@ public sealed class ChatPaneTests
             window.UpdateLayout();
 
             var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
-            string?[] expected = isShown ? ["Fireflies", "feature/softer-landing"] : ["Fireflies"];
             Assert.Equal(expected, shown.GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
             window.Close();
             return Task.CompletedTask;
