@@ -23,6 +23,7 @@ using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Video;
 using SkiaSharp;
 
 namespace GroveGames.Canopy.Desktop.Tests.Computers;
@@ -329,7 +330,7 @@ public sealed class RemoteTabsTests
 
     private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
     {
-        var window = new MainWindow([agent], [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), new Updater(data, default, new HttpClient(), null, TimeProvider.System), TimeProvider.System, directory);
+        var window = new MainWindow([agent], [engine], _ => throw new InvalidOperationException("This engine has a stream and needs no link."), data, new IPEndPoint(IPAddress.Loopback, port), new Updater(data, default, new HttpClient(), null, TimeProvider.System), VideoLibrary.CreateIfNeeded(Path.Combine(Path.GetTempPath(), "canopy-test-openh264"), TimeProvider.System), TimeProvider.System, directory);
         window.Show();
         return window;
     }
@@ -337,7 +338,7 @@ public sealed class RemoteTabsTests
     private static async Task PairAsync(Window mac, Window notebook)
     {
         ChooseInMenu(mac, $"Use {ThisComputer.LabelInText} from another device…");
-        mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single().IsChecked = true;
+        mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single(static button => button.Name == "AccessSwitch").IsChecked = true;
         await WaitForAsync(() => IsShown(mac, "It works once"));
         Click(mac, "Copy link for a computer");
         await WaitForAsync(() => IsShown(mac, "Copied."));
@@ -689,7 +690,7 @@ public sealed class RemoteTabsTests
             Send(notebook, "first");
             await WaitForAsync(() => IsShown(notebook, "first"));
             ChooseInMenu(mac, $"Use {ThisComputer.LabelInText} from another device…");
-            var access = mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single();
+            var access = mac.GetLogicalDescendants().OfType<ToggleSwitch>().Single(static button => button.Name == "AccessSwitch");
 
             access.IsChecked = false;
             await WaitForAsync(() => FindTab(notebook) is null);

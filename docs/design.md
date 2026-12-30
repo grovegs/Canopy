@@ -484,7 +484,10 @@ With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersi
 ### Connection
 
 - Transport: one WebSocket to the desktop Host, carrying chat events, input and video.
-- Video: **H.264** when the computer with the game and the device both have the media hardware of Apple (macOS, iOS), else **JPEG**. A device says in its first message that it takes video, so an older Canopy gets JPEGs. Android and Windows come later.
+- Video: **H.264** between all devices. macOS and iOS use the media hardware of Apple, Android its own decoder (`libmediandk.so`), Windows and Linux OpenH264. A device says in its first message that it takes video. JPEG is left for an older Canopy, and for a computer that could not get OpenH264 or where the user turned it off.
+- OpenH264 2.7.0 comes from Cisco on the first connection (about 0.6 MB, checked by hash, into `~/.canopy/video`), because only then does Cisco pay for the H.264 license. It also asks for its notice and for a way to turn it off, which are in Settings. The file is packed with bzip2, which neither .NET nor Windows can read, so Host has a small reader for it.
+- One library for both systems instead of Media Foundation and VA-API: it needs no graphics card or driver, some editions of Windows have no Media Foundation, and it can be tried on every machine, macOS included. It works on the processor. Hardware can come later behind `IVideoEncoder` and `IVideoDecoder` if a slow computer needs it.
+- OpenH264 keeps the first picture of a Mac back, because that stream would be allowed to change the order of its pictures. Host asks for it at once, as Canopy never changes the order.
 - A Unity game goes from its GPU texture straight into the encoder, without a JPEG in between. The texture is copied first (2 ms), so Unity gets it back at once. Godot and HTML games deliver JPEGs, which Host decodes first. Each device has its own encoder, which works on two frames at once.
 - Every picture is tagged with the colors of a JPEG (BT.601). Untagged, macOS guesses by the size of the picture and changes its mind after the first frame.
 - A picture becomes H.264 right before it leaves. A frame that does not fit is left out before it is encoded, so the ones after it never miss it. A frame that needs no others comes only at the start, after a new size, and when the device asks for one because it lost its decoder.
@@ -550,6 +553,7 @@ N3b, two Canopy windows in one process over the encrypted connection, with the s
 - 60 such frames a second are 60 to 190 Mbit/s. A slower network shows fewer frames, unless they go as H.264.
 - H.264 for the sample HTML game at 780×1400 pixels (2026-12-28): 1.2 to 2 Mbit/s instead of 23, 7.5 ms to turn a JPEG into H.264 and 2.2 ms to decode it. Through a real Cloudflare tunnel over a home connection with 17 Mbit/s up it was 60 frames a second, and 14 as JPEGs.
 - H.264 for a real Unity game (1178×2556 pixels, M2 Pro, 2026-12-28): 60 frames a second, 8 to 12 Mbit/s. As JPEGs it would need about 200. Through a real Cloudflare tunnel over 17 Mbit/s up it was 59 frames a second, and 5 as JPEGs. With a JPEG in between and one frame at a time it was only 43, even without a network.
+- OpenH264 at the same size (M2 Pro, 4 threads, 2026-12-29): 149 frames a second from JPEG to H.264, 9 ms each, and 4.3 ms to decode one and turn it into a picture. A computer needs about two fifths of that speed for 60. The decoder of Android 15 in the emulator took 7 ms.
 - .NET's TLS on macOS allocates one copy of everything it carries. Plain TCP allocates nothing, so this is not Canopy's.
 
 N2, the real app with a hidden Unity 6000.7.0f1, a URP project in linear color and 1920×1080:
@@ -581,7 +585,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | N3b | Shared tabs    | **Done** between two windows on one Mac; two real computers and Windows are not tried yet. The conversation and the engine of a tab live in Host instead of in the window; a second computer shows and controls all tabs, with JPEG video |
 | N3c | From outside   | **Done** on one Mac over a real tunnel; a phone on a mobile network is not tried yet. The same through the tunnel, turned on together with access to this computer                                                                        |
 | N4  | Mobile         | iOS and Android apps; acceptance scenario works from a phone                                                                                                                                                                              |
-| N5  | H.264, Windows | **H.264 done** from a Mac to Macs, iPhones and iPads, tried on one Mac only. Left: hardware video on Android and Windows; D3D11 game view                                                                                                 |
+| N5  | H.264, Windows | **H.264 done** on all systems. Tried on one Mac, in the Android emulator and in the tests on Windows and Linux; not on a real Android phone. Left: D3D11 game view                                                                        |
 | N6  | GroveEngine    | Its package connects without any change in Canopy                                                                                                                                                                                         |
 
 ---
@@ -670,6 +674,7 @@ The tests of parsers use what the real tools wrote, shortened and with paths rep
 | Codex       | 2.18.0                       |
 | Antigravity | 1.6.2                        |
 | cloudflared | 2026.12.2                    |
+| OpenH264    | 2.7.0                        |
 | GitHub API  | 2026-12-28                   |
 
 ### Updates

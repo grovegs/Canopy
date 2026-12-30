@@ -8,9 +8,8 @@ internal sealed class RemoteGameStream : IGameStream
     private readonly RemoteWorkspaces _workspaces;
     private readonly ulong _tab;
     private readonly FrameBuffer _frames;
-    private readonly AppleVideoDecoder _decoder;
     private readonly Lock _decoderLock;
-    private byte[] _picture;
+    private IVideoDecoder? _decoder;
     private bool _isRestarting;
     private volatile bool _isRunning;
     private bool _isPaused;
@@ -31,9 +30,7 @@ internal sealed class RemoteGameStream : IGameStream
         _workspaces = workspaces;
         _tab = tab;
         _frames = new FrameBuffer();
-        _decoder = new AppleVideoDecoder();
         _decoderLock = new Lock();
-        _picture = [];
         _isPaused = true;
     }
 
@@ -110,7 +107,7 @@ internal sealed class RemoteGameStream : IGameStream
 
     internal void ReceiveVideo(ReadOnlySpan<byte> frame)
     {
-        if (AppleVideoDecoder.IsStart(frame))
+        if (VideoStream.IsStart(frame))
         {
             _isRestarting = false;
         }
@@ -122,7 +119,6 @@ internal sealed class RemoteGameStream : IGameStream
 
         if (TryDecode(frame))
         {
-            FrameReady?.Invoke();
             return;
         }
 
@@ -134,8 +130,8 @@ internal sealed class RemoteGameStream : IGameStream
     {
         lock (_decoderLock)
         {
-            _decoder.Dispose();
-            _picture = [];
+            _decoder?.Dispose();
+            _decoder = null;
         }
     }
 
@@ -149,13 +145,13 @@ internal sealed class RemoteGameStream : IGameStream
     {
         lock (_decoderLock)
         {
-            if (!_decoder.TryDecode(frame, ref _picture, out var length))
-            {
-                return false;
-            }
-
-            _frames.Trade(ref _picture, length);
-            return true;
+            _decoder ??= VideoCodec.CreateDecoder(_frames, OnDecoded);
+            return _decoder.TryDecode(frame);
         }
+    }
+
+    private void OnDecoded()
+    {
+        FrameReady?.Invoke();
     }
 }

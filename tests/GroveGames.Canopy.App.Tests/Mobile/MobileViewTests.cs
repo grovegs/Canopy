@@ -194,7 +194,7 @@ public sealed class MobileViewTests
             var context = SynchronizationContext.Current!;
             await using (var workspaces = new LocalWorkspaces(hasAgent ? [new TestAgent()] : [], [new TestEngine()], static _ => null, Path.Combine(root, "mac"), TimeProvider.System))
             await using (var access = new RemoteAccess(Path.Combine(root, "mac"), "Studio Mac", new IPEndPoint(IPAddress.Loopback, FindFreePort()), static (_, _) => Task.FromResult(true), connection => RemoteSession.RunAsync(connection, workspaces, context), null, TimeProvider.System))
-            await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
+            await using (var computers = new RemoteComputers(data, "Phone", null, TimeProvider.System))
             {
                 workspaces.Restore(game);
                 await access.TurnOnAsync(TestContext.Current.CancellationToken);
@@ -287,7 +287,7 @@ public sealed class MobileViewTests
         {
             var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
 
-            await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
+            await using (var computers = new RemoteComputers(data, "Phone", null, TimeProvider.System))
             {
                 var view = new MobileView(computers, data, TimeProvider.System);
                 var window = new Window { Width = width, Height = height, Content = view };
@@ -320,7 +320,7 @@ public sealed class MobileViewTests
         {
             var data = Directory.CreateTempSubdirectory("canopy-test-").FullName;
 
-            await using (var computers = new RemoteComputers(data, "Phone", TimeProvider.System))
+            await using (var computers = new RemoteComputers(data, "Phone", null, TimeProvider.System))
             {
                 var view = new MobileView(computers, data, TimeProvider.System);
                 var window = new Window { Width = 400, Height = 800, Content = view };

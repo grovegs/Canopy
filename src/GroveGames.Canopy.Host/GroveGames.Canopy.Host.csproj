@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="$(SkiaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="DotnetBenchmark" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Host.Tests" />
     <InternalsVisibleTo Include="GroveGames.Canopy.Server" />

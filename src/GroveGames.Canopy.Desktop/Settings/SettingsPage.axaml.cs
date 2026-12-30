@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Updates;
+using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Server;
 
 namespace GroveGames.Canopy.Desktop.Settings;
@@ -13,9 +14,9 @@ internal sealed partial class SettingsPage : UserControl
     public event Action? Closed;
     public event Action? UpdateChosen;
 
-    public SettingsPage(RemoteAccess access, Updater updater)
+    public SettingsPage(RemoteAccess access, Updater updater, VideoLibrary? video)
     {
-        _general = new GeneralPage(updater);
+        _general = new GeneralPage(updater, video);
         _devices = new AccessPage(access);
         InitializeComponent();
         Sections.Children.AddRange([_general, _devices]);

@@ -1,14 +1,11 @@
 ﻿using System.Formats.Tar;
 using System.IO.Compression;
-using System.Security.Cryptography;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Server.Tunnels;
 
 internal sealed class TunnelProgram
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromMinutes(10);
-
     private readonly string _directory;
     private readonly TunnelRelease _release;
     private readonly HttpClient _http;
@@ -41,7 +38,7 @@ internal sealed class TunnelProgram
 
         try
         {
-            await DownloadAsync(download, cancellationToken).ConfigureAwait(false);
+            await VerifiedDownload.SaveAsync(_http, _release.Address, _release.Hash, download, _timeProvider, cancellationToken).ConfigureAwait(false);
 
             if (_release.IsArchive)
             {
@@ -64,27 +61,6 @@ internal sealed class TunnelProgram
         {
             File.Delete(download);
             File.Delete(program);
-        }
-    }
-
-    private async Task DownloadAsync(string path, CancellationToken cancellationToken)
-    {
-        using var timeout = new CancellationTokenSource(s_timeout, _timeProvider);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
-        using var response = await _http.GetAsync(_release.Address, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-        await using (var file = PrivateFiles.Open(path, FileMode.Create))
-        {
-            await response.Content.CopyToAsync(file, linked.Token).ConfigureAwait(false);
-        }
-
-        await using var written = File.OpenRead(path);
-        var hash = await SHA256.HashDataAsync(written, linked.Token).ConfigureAwait(false);
-
-        if (!Convert.ToHexString(hash).Equals(_release.Hash, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException($"{_release.File} is not the file Canopy expects.");
         }
     }
 

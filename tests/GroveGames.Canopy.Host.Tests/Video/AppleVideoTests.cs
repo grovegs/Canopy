@@ -1,4 +1,5 @@
-﻿using GroveGames.Canopy.Host.Video;
+﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Video;
 
@@ -47,16 +48,17 @@ public sealed class AppleVideoTests
     public void Decode_WhatWasEncoded_HasTheSameColors(int frames)
     {
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
-        using var decoder = new AppleVideoDecoder();
+        var pictures = new FrameBuffer();
+        using var decoder = new AppleVideoDecoder(pictures, static () => { });
         byte[] picture = [];
-        var length = 0;
 
         for (var i = 0; i < frames; i++)
         {
             Assert.True(TryEncode(encoder, Convert.FromBase64String(Picture), i * 16, out var frame));
-            Assert.True(decoder.TryDecode(frame.Span, ref picture, out length));
+            Assert.True(decoder.TryDecode(frame.Span));
         }
 
+        Assert.True(pictures.TryTake(ref picture, out var length));
         Assert.True(RawPicture.TryRead(picture.AsSpan(0, length), out var width, out var height));
         Assert.Equal((256, 64), (width, height));
 
@@ -78,7 +80,7 @@ public sealed class AppleVideoTests
             }
 
             Assert.True(TryEncode(encoder, jpeg, i * 16, out var frame));
-            starts.Add(AppleVideoDecoder.IsStart(frame.Span));
+            starts.Add(VideoStream.IsStart(frame.Span));
         }
 
         Assert.Equal([true, false, false, true], starts);
@@ -89,17 +91,17 @@ public sealed class AppleVideoTests
     {
         var jpeg = Convert.FromBase64String(Picture);
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
-        using var decoder = new AppleVideoDecoder();
-        byte[] picture = [];
+        var pictures = new FrameBuffer();
+        using var decoder = new AppleVideoDecoder(pictures, static () => { });
         TryEncode(encoder, jpeg, 0, out _);
         TryEncode(encoder, jpeg, 16, out var second);
-        Assert.False(decoder.TryDecode(second.Span, ref picture, out _));
-        Assert.False(decoder.TryDecode([1, 2, 3], ref picture, out _));
+        Assert.False(decoder.TryDecode(second.Span));
+        Assert.False(decoder.TryDecode([1, 2, 3]));
 
         encoder.RequestKeyFrame();
         TryEncode(encoder, jpeg, 32, out var start);
 
-        Assert.True(decoder.TryDecode(start.Span, ref picture, out _));
+        Assert.True(decoder.TryDecode(start.Span));
     }
 
     [Fact]
@@ -115,8 +117,8 @@ public sealed class AppleVideoTests
     {
         var jpeg = Convert.FromBase64String(Picture);
         using var encoder = new AppleVideoEncoder(4_000_000, static () => { });
-        using var decoder = new AppleVideoDecoder();
-        byte[] picture = [];
+        var pictures = new FrameBuffer();
+        using var decoder = new AppleVideoDecoder(pictures, static () => { });
         byte[] frame = [];
         Run(0);
 
@@ -138,7 +140,7 @@ public sealed class AppleVideoTests
                 encoder.TrySubmit(jpeg, (round * 60 + i) * 16);
                 encoder.Finish();
                 encoder.TryTake(ref frame, out var length);
-                decoder.TryDecode(frame.AsSpan(0, length), ref picture, out _);
+                decoder.TryDecode(frame.AsSpan(0, length));
             }
         }
     }
@@ -157,7 +159,7 @@ public sealed class AppleVideoTests
         Assert.False(encoder.TrySubmit(jpeg, 32));
 
         Assert.True(encoder.TryTake(ref frame, out _));
-        Assert.True(AppleVideoDecoder.IsStart(frame));
+        Assert.True(VideoStream.IsStart(frame));
         Assert.True(encoder.TrySubmit(jpeg, 48));
     }
 }

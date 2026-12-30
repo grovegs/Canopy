@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Remote;
 
@@ -7,6 +8,7 @@ public sealed class RemoteComputers : IAsyncDisposable
     private readonly string _directory;
     private readonly string _name;
     private readonly TimeProvider _timeProvider;
+    private readonly VideoLibrary? _video;
     private readonly RemotePeersFile _file;
     private readonly SynchronizationContext _context;
     private ImmutableArray<RemoteComputer> _all;
@@ -18,7 +20,7 @@ public sealed class RemoteComputers : IAsyncDisposable
 
     public event Action? Changed;
 
-    public RemoteComputers(string dataDirectory, string name, TimeProvider timeProvider)
+    public RemoteComputers(string dataDirectory, string name, VideoLibrary? video, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -26,6 +28,7 @@ public sealed class RemoteComputers : IAsyncDisposable
 
         _directory = Path.Combine(dataDirectory, "remote");
         _name = name;
+        _video = video;
         _timeProvider = timeProvider;
         _file = new RemotePeersFile(Path.Combine(_directory, "computers.json"));
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -121,7 +124,7 @@ public sealed class RemoteComputers : IAsyncDisposable
     private RemoteClient GetClient()
     {
         _identity ??= RemoteIdentity.Load(_directory);
-        return _client ??= new RemoteClient(_identity, _name, _timeProvider);
+        return _client ??= new RemoteClient(_identity, _name, _video, _timeProvider);
     }
 
     private void OnComputerChanged()

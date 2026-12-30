@@ -17,6 +17,7 @@ using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Host.Workspaces;
 using GroveGames.Canopy.Server;
 using GroveGames.Canopy.Server.Tunnels;
@@ -34,6 +35,7 @@ public sealed partial class MainWindow : Window
     private readonly RemoteAccess _access;
     private readonly RemoteComputers _computers;
     private readonly Updater _updater;
+    private readonly VideoLibrary? _video;
     private readonly ComputersMenu _menu;
     private readonly SettingsPage _settingsPage;
     private readonly ConnectPage _connectPage;
@@ -48,24 +50,25 @@ public sealed partial class MainWindow : Window
 
     private WorkspacesPane Shown => _computer is not null && _panes.TryGetValue(_computer, out var pane) ? pane : _here;
 
-    internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, TimeProvider timeProvider, string? directory)
+    internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, VideoLibrary? video, TimeProvider timeProvider, string? directory)
     {
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentNullException.ThrowIfNull(updater);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
+        _video = video;
         _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
         _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
         _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame);
         _panes = [];
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => RemoteSession.RunAsync(connection, _workspaces, context), IPAddress.IsLoopback(remoteEndPoint.Address) ? null : new Tunnel(dataDirectory, timeProvider), timeProvider);
-        _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, timeProvider);
+        _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => ServeAsync(connection, context), IPAddress.IsLoopback(remoteEndPoint.Address) ? null : new Tunnel(dataDirectory, timeProvider), timeProvider);
+        _computers = new RemoteComputers(dataDirectory, ThisComputer.Name, _video, timeProvider);
         _updater = updater;
         _menu = new ComputersMenu();
-        _settingsPage = new SettingsPage(_access, _updater);
+        _settingsPage = new SettingsPage(_access, _updater, _video);
         _connectPage = new ConnectPage(_computers) { IsVisible = false };
         _computerPage = new ComputerPage { IsVisible = false };
         InitializeComponent();
@@ -166,6 +169,16 @@ public sealed partial class MainWindow : Window
 
         Confirm("Quit Canopy?", _workspaces.All.Any(static workspace => workspace.State.IsWorking) ? $"An agent is still working and will stop. {details}" : details, "Quit", () => Quit(null, string.Empty));
         BringToFront();
+    }
+
+    private async Task ServeAsync(RemoteConnection connection, SynchronizationContext context)
+    {
+        if (_video is not null)
+        {
+            await _video.PrepareAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+
+        await RemoteSession.RunAsync(connection, _workspaces, context).ConfigureAwait(false);
     }
 
     private void BringToFront()

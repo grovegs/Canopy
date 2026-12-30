@@ -47,7 +47,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
         _computer = RemoteIdentity.Load(Path.Combine(_directory, "computer"));
         _notebook = RemoteIdentity.Load(Path.Combine(_directory, "notebook"));
         _devices = new RemotePeersFile(Path.Combine(_directory, "devices.json"));
-        _client = new RemoteClient(_notebook, "Notebook", _time);
+        _client = new RemoteClient(_notebook, "Notebook", null, _time);
         _connected = Channel.CreateUnbounded<RemoteConnection>();
         _asked = [];
         _isAllowed = true;
@@ -292,7 +292,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
     [Fact]
     public async Task Pair_OwnLink_IsThisComputer()
     {
-        var result = await new RemoteClient(_computer, "Studio Mac", _time).PairAsync(_server.CreateLink(), null, Token);
+        var result = await new RemoteClient(_computer, "Studio Mac", null, _time).PairAsync(_server.CreateLink(), null, Token);
 
         Assert.Equal(RemoteConnectStatus.ThisComputer, result.Status);
     }

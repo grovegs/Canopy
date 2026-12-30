@@ -57,7 +57,7 @@ public sealed class RemoteClientTests
         var directory = Directory.CreateTempSubdirectory("canopy-test-").FullName;
         using var cancel = new CancellationTokenSource();
         using var identity = RemoteIdentity.Load(directory);
-        var client = new RemoteClient(identity, "Test", new TestTimeProvider(cancel.Cancel));
+        var client = new RemoteClient(identity, "Test", null, new TestTimeProvider(cancel.Cancel));
         var peer = new RemotePeer("ab", "Other", DateTimeOffset.UnixEpoch, [$"ws://127.0.0.1:{port}"]);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ConnectAsync(peer, cancel.Token));
