@@ -9,20 +9,16 @@ internal static class Icons
 {
     public const string Cross = "M1,1 L9,9 M9,1 L1,9";
     public const string Check = "M1,6 L4.5,9.5 L11,2";
+    public const string Size = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
     public const string Shield = "M8,1.5 L13.5,3.5 V7.5 C13.5,11 11,13.5 8,14.5 C5,13.5 2.5,11 2.5,7.5 V3.5 Z";
 
     private const double LabelSize = 14;
 
-    public static Control CreateLabel(string data, TextBlock text)
+    public static Control CreateLabel(Path icon, TextBlock text)
     {
+        ArgumentNullException.ThrowIfNull(icon);
         ArgumentNullException.ThrowIfNull(text);
 
-        if (string.IsNullOrEmpty(data))
-        {
-            return text;
-        }
-
-        var icon = Create(data);
         icon.Width = icon.Height = LabelSize;
         icon.Stretch = Stretch.Uniform;
         return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { icon, text } };

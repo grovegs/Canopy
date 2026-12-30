@@ -1602,7 +1602,7 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
-    public Task Header_ProjectIsAWorktree_ShowsItWithItsBranch()
+    public Task Branch_ProjectIsAWorktree_ShowsItWithItsBranch()
     {
         return RunSlowAsync((window, workspace) =>
         {

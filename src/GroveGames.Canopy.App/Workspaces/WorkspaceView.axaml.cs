@@ -13,7 +13,6 @@ public sealed partial class WorkspaceView : UserControl
     private const double MinGameWidth = 240;
     private const double MinChatWidth = 320;
     private const string RenameIcon = "M2.5,13.5 L3.3,10.3 L11,2.5 L13.5,5 L5.7,12.7 Z M9.5,4 L12,6.5";
-    private const string SizeIcon = "M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10";
     private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
 
     private static readonly WorkspaceNotice s_lost = new("The game comes back with the connection.", string.Empty, []);
@@ -122,7 +121,7 @@ public sealed partial class WorkspaceView : UserControl
 
         if (_layout.IsTouch && _workspace.Info.EngineName.Length > 0)
         {
-            _menu.Add(new ChatMenuItem(SizeIcon, "Game size", ShowSizePage, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
+            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizePage, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
         }
 
         _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));

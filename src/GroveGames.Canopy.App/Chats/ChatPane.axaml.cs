@@ -37,6 +37,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ChatMenu _menu;
     private readonly AgentOptionsButton _options;
     private readonly ModeButton _mode;
+    private readonly BranchLabel _branch;
     private readonly bool _isTouch;
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
@@ -91,6 +92,8 @@ public sealed partial class ChatPane : UserControl
         UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
+        _branch = new BranchLabel();
+        (isTouch ? BranchHost : BelowBranchHost).Child = _branch;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
@@ -115,7 +118,7 @@ public sealed partial class ChatPane : UserControl
         {
             _options.Classes.Add("quiet");
             _mode.Classes.Add("quiet");
-            ((Flyout)_options.Flyout!).Placement = PlacementMode.TopEdgeAlignedRight;
+            ((Flyout)_options.Flyout!).Placement = ((Flyout)_mode.Flyout!).Placement = PlacementMode.TopEdgeAlignedRight;
         }
 
         workspace.StateChanged += ShowState;
@@ -166,6 +169,7 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
+        BranchHost.IsVisible = !Input.IsFocused && !Activity.IsVisible && !SendingText.IsVisible;
         GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
         GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
         GameDot.Classes.Set("attention", state.IsAsking);
@@ -228,18 +232,10 @@ public sealed partial class ChatPane : UserControl
         InputGrid.RowSpacing = isOpen ? OpenRowSpacing : 0;
     }
 
-    private void ShowBranch(string branch)
-    {
-        var isWorktree = _workspace.Info.IsWorktree;
-        BranchRow.IsVisible = branch.Length > 0;
-        BranchText.Text = isWorktree ? $"Worktree {branch[(branch.LastIndexOf('/') + 1)..]}" : branch;
-        ToolTip.SetTip(BranchRow, isWorktree ? $"A separate copy of the project (git worktree) on the branch {branch}" : $"Git branch {branch}");
-    }
-
     private void ShowState()
     {
         var state = _workspace.State;
-        ShowBranch(state.Branch);
+        _branch.Show(state.Branch, _workspace.Info.IsWorktree);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);
@@ -292,6 +288,7 @@ public sealed partial class ChatPane : UserControl
         ConnectionWaiting.IsVisible = _lost is not null && !isOffline;
         RetryButton.IsVisible = isOffline;
         GameHost.IsVisible = _lost is null;
+        BranchHost.IsVisible = _isTouch && !Input.IsFocused && !Activity.IsVisible && !isSending;
         ActivityRow.MinHeight = _lost is null ? 0 : _isTouch ? TouchLostHeight : LostHeight;
     }
 

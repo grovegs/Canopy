@@ -27,7 +27,7 @@ internal sealed class ModeButton : Button
         _flyout = new Flyout { Content = _items, Placement = PlacementMode.TopEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
-        Content = hasIcon ? Icons.CreateLabel(Icons.Shield, _text) : _text;
+        Content = hasIcon ? Icons.CreateLabel(Icons.Create(Icons.Shield), _text) : _text;
         Classes.Add("pill");
         ToolTip.SetTip(this, "How often the agent asks");
         workspace.StateChanged += ShowChosen;

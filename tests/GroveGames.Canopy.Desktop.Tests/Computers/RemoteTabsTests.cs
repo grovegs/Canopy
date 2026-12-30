@@ -441,7 +441,7 @@ public sealed class RemoteTabsTests
 
     private static bool HasSize(Window window, string size)
     {
-        return FindSizeButton(window).GetLogicalDescendants().OfType<TextBlock>().Single().Text == size;
+        return AutomationProperties.GetName(FindSizeButton(window)) == $"Game size: {size}";
     }
 
     private static GameSizeButton FindSizeButton(Window window)

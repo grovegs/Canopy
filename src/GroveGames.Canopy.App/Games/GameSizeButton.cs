@@ -25,7 +25,7 @@ internal sealed class GameSizeButton : Button
         var flyout = new Flyout { Content = new Decorator { Child = menu, Width = MenuWidth }, Placement = PlacementMode.TopEdgeAlignedLeft };
         flyout.Opening += (_, _) => opening();
         Flyout = flyout;
-        Content = Icons.CreateLabel(workspace.Info.EngineIcon, _text);
+        Content = Icons.CreateLabel(Icons.Create(Icons.Size), _text);
         Classes.AddRange(["pill", "quiet"]);
         ToolTip.SetTip(this, "Size of the game");
         workspace.StateChanged += ShowSize;
@@ -34,7 +34,8 @@ internal sealed class GameSizeButton : Button
 
     private void ShowSize()
     {
-        _text.Text = GameSizeMenu.Describe(_workspace.State.Size);
-        AutomationProperties.SetName(this, $"Game size: {_text.Text}");
+        var size = _workspace.State.Size;
+        _text.Text = size.IsEmpty ? "Auto size" : GameSizeMenu.Describe(size);
+        AutomationProperties.SetName(this, $"Game size: {GameSizeMenu.Describe(size)}");
     }
 }
