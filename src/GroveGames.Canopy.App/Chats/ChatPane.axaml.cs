@@ -186,7 +186,7 @@ public sealed partial class ChatPane : UserControl
         _options.Padding = _mode.Padding = new Thickness(12, 0);
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
-        Input.LostFocus += (_, _) => Dispatcher.UIThread.Post(ShowMessageBox);
+        Input.LostFocus += (_, _) => Dispatcher.Post(ShowMessageBox);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
         _mode.Flyout!.Closed += (_, _) => ShowMessageBox();
     }
@@ -376,7 +376,7 @@ public sealed partial class ChatPane : UserControl
 
         if (_firstNew == NothingNew)
         {
-            Dispatcher.UIThread.Post(() => ShowMessages(_firstNew), DispatcherPriority.Background);
+            Dispatcher.Post(() => ShowMessages(_firstNew), DispatcherPriority.Background);
         }
 
         _firstNew = Math.Min(_firstNew, first);
@@ -436,7 +436,7 @@ public sealed partial class ChatPane : UserControl
 
         if (follow)
         {
-            Dispatcher.UIThread.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
+            Dispatcher.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
         }
     }
 
@@ -492,7 +492,7 @@ public sealed partial class ChatPane : UserControl
 
         if (end >= Scroller.Extent.Height - e.ExtentDelta.Y - 40)
         {
-            Dispatcher.UIThread.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
+            Dispatcher.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
         }
     }
 

@@ -94,7 +94,7 @@ public sealed partial class ConnectPage : UserControl
 
         try
         {
-            var status = await _computers.PairAsync(link, () => Dispatcher.UIThread.Post(() => ShowAsking(attempt)), attempt.Token);
+            var status = await _computers.PairAsync(link, () => Dispatcher.Post(() => ShowAsking(attempt)), attempt.Token);
 
             if (status == RemoteConnectStatus.Connected && _computers.Find(link.Fingerprint) is { } computer)
             {

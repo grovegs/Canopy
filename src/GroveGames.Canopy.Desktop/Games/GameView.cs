@@ -259,13 +259,13 @@ internal sealed class GameView : Control, IGameView
     {
         ForgetFrames();
         _link.RetainSurfaces(surfaces);
-        Dispatcher.UIThread.Post(async () => await ReplaceSurfacesAsync(surfaces));
+        Dispatcher.Post(async () => await ReplaceSurfacesAsync(surfaces));
     }
 
     private void OnDisconnected()
     {
         ForgetFrames();
-        Dispatcher.UIThread.Post(async () => await ReplaceSurfacesAsync(null));
+        Dispatcher.Post(async () => await ReplaceSurfacesAsync(null));
     }
 
     private void OnFrameReady(int slot)
@@ -284,7 +284,7 @@ internal sealed class GameView : Control, IGameView
             return;
         }
 
-        Dispatcher.UIThread.Post(_show, DispatcherPriority.Render);
+        Dispatcher.Post(_show, DispatcherPriority.Render);
     }
 
     private async void Show()

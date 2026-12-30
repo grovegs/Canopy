@@ -109,7 +109,7 @@ public sealed partial class MobileView : UserControl
         _connectPage.Closed += GoHome;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += Remove;
-        computers.Changed += () => Dispatcher.UIThread.Post(Refresh);
+        computers.Changed += () => Dispatcher.Post(Refresh);
         SizeChanged += OnSizeChanged;
         Pages.AddHandler(PointerPressedEvent, OnPagePressed, RoutingStrategies.Tunnel);
         Pages.AddHandler(PointerReleasedEvent, OnPageReleased, RoutingStrategies.Tunnel, handledEventsToo: true);

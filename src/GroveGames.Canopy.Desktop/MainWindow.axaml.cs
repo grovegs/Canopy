@@ -102,9 +102,9 @@ public sealed partial class MainWindow : Window
         _computerPage.RemoveRequested += RemoveComputer;
         AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
         RefuseButton.Click += (_, _) => _allowing?.TrySetResult(false);
-        _access.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
-        _computers.Changed += () => Dispatcher.UIThread.Post(ShowRemote);
-        _updater.Changed += () => Dispatcher.UIThread.Post(ShowUpdate);
+        _access.Changed += () => Dispatcher.Post(ShowRemote);
+        _computers.Changed += () => Dispatcher.Post(ShowRemote);
+        _updater.Changed += () => Dispatcher.Post(ShowUpdate);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
         _here.Select(first);
@@ -502,7 +502,7 @@ public sealed partial class MainWindow : Window
 
     private Task<bool> AllowDeviceAsync(string name, CancellationToken cancellationToken)
     {
-        return Dispatcher.UIThread.InvokeAsync(async () =>
+        return Dispatcher.InvokeAsync(async () =>
         {
             if (_allowing is not null)
             {

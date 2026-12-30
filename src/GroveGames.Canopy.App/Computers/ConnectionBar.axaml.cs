@@ -55,7 +55,7 @@ public sealed partial class ConnectionBar : UserControl
             return;
         }
 
-        _timer ??= _timeProvider.CreateTimer(static bar => Dispatcher.UIThread.Post(((ConnectionBar)bar!).EndGrace), this, s_grace, Timeout.InfiniteTimeSpan);
+        _timer ??= _timeProvider.CreateTimer(static bar => ((ConnectionBar)bar!).Dispatcher.Post(((ConnectionBar)bar!).EndGrace), this, s_grace, Timeout.InfiniteTimeSpan);
     }
 
     private void Describe(RemoteComputer computer)

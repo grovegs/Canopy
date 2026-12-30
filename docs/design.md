@@ -486,6 +486,7 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
     - Removing a computer is in the list of computers, where it is a choice, not next to a problem. Only a computer that removed this device offers it itself.
     - Closing a tab on a phone leads back to the list at once. The tab says "Closing…" there until it is gone, or "Needs an answer" when the engine asks something first.
     - A notice about something that Canopy is doing (`WorkspaceNotice.IsWorking`), such as opening an engine or installing an agent, has the ring too, so that it can be told from one that waits for the user.
+- **A control posts to its own `Dispatcher`**, never to `Dispatcher.UIThread`. Work from another thread that comes late, such as a timer, then cannot reach the next application. In the tests every test has its own.
 - While the app starts, the system shows the icon of the app and the app follows with its first frame. Nothing is added to the start. On Android a view with that picture covers the window until the first frame of Avalonia is drawn, because its surface is black before that. The picture is small enough for the circle that Android cuts it to.
 - A tab that closes says so until it is gone. The computer sends "Closing…" to the end and never offers to open the engine of a tab that is about to go. Only an engine that closed for a quit that did not happen can be opened again. After closing, the phone shows its list and does not go to the next tab, because showing a tab starts its engine.
 
