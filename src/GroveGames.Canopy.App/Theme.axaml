@@ -230,7 +230,7 @@
   </Style>
   <Style Selector=":is(Control).late[IsVisible=True]">
     <Style.Animations>
-      <Animation Delay="0:0:0.7" Duration="0:0:0.2" FillMode="Both">
+      <Animation Delay="0:0:1" Duration="0:0:0.2" FillMode="Both">
         <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
         <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
       </Animation>
