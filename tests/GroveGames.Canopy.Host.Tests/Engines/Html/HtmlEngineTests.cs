@@ -157,11 +157,12 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         _stream.SetView(1500, 1500, 2);
 
         await _engine.ResizeAsync(_directory, new GameSize(1080, 1920), Token);
+        await WaitForFrameAsync(new GameSize(2160, 3840));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
         await WaitForLogAsync("pointerdown   540 960 0");
-        await WaitForFrameAsync(new GameSize(2160, 3840));
 
         await _engine.ResizeAsync(_directory, default, Token);
+        await WaitForFrameAsync(new GameSize(3000, 3000));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
         await WaitForLogAsync("pointerdown   750 750 0");
     }

@@ -7,6 +7,7 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 internal sealed class HtmlPage : IGameStream
 {
     private const string Origin = "http://game.canopy.localhost";
+    private const string UserNamespaces = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
     private const string Allow = "accept";
     private const double ScrollStep = 50;
     private const double MaxScale = 2;
@@ -108,6 +109,7 @@ internal sealed class HtmlPage : IGameStream
             }
 
             pictures.Dispose();
+            _log.Dispose();
 
             if (cancellationToken.IsCancellationRequested || exception is not (OperationCanceledException or IOException))
             {
@@ -320,7 +322,9 @@ internal sealed class HtmlPage : IGameStream
 
         if (!pictures.Connected.IsCompleted)
         {
-            throw new IOException("The browser did not start.");
+            throw new IOException(IsSandboxBlocked()
+                ? "This Linux does not let the browser protect itself with its sandbox, so it did not start. The .deb of Canopy allows it. For the other ways to install Canopy, the installation guide says what to do."
+                : "The browser did not start.");
         }
 
         lock (_lock)
@@ -351,6 +355,11 @@ internal sealed class HtmlPage : IGameStream
         }
 
         await channel.AskAsync("Page.navigate", 0, static (writer, _) => writer.WriteString("url"u8, Origin + "/"), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsSandboxBlocked()
+    {
+        return OperatingSystem.IsLinux() && File.Exists(UserNamespaces) && File.ReadAllText(UserNamespaces).Trim() == "1";
     }
 
     private async Task<string> AttachAsync(BrowserChannel channel, CancellationToken cancellationToken)

@@ -65,11 +65,17 @@ function open(width, height) {
             sandbox: true,
         },
     });
+    window.setContentSize(width, height);
     const contents = window.webContents;
     contents.setFrameRate(60);
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
     contents.on("did-navigate", () => contents.setZoomFactor(zoom));
     contents.on("paint", (_event, _area, image) => {
+        if (image.isEmpty()) {
+            contents.invalidate();
+            return;
+        }
+
         newest = image;
         send();
     });
@@ -87,8 +93,8 @@ const commands = {
             return;
         }
 
-        page.setContentSize(width, height);
         page.webContents.setZoomFactor(zoom);
+        page.setContentSize(width, height);
         page.webContents.invalidate();
     },
     pause() {

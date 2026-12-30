@@ -77,7 +77,7 @@ You install the agent and sign in with your own account. All but Claude Code con
 ## Try it
 
 1. [Download Canopy](https://github.com/grovegs/Canopy/releases/latest) for macOS, Windows or Linux and install it.
-2. Install [Claude Code](https://code.claude.com/docs) or [another agent](docs/install.md#2-install-an-agent). For the game below you also need Chrome or Edge.
+2. Install [Claude Code](https://code.claude.com/docs) or [another agent](docs/install.md#2-install-an-agent).
 3. Get the small game in this repository, and open its folder `sandbox/HtmlGame` in Canopy:
 
     ```bash

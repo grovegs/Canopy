@@ -1,1 +1,4 @@
-{ "name": "canopy", "main": "main.js" }
+{
+  "name": "canopy",
+  "main": "main.js"
+}

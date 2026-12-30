@@ -136,9 +136,10 @@ internal static unsafe class VideoColors
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<uint> GetLight(byte* source)
     {
-        var pixels = Vector128.Load(source).AsUInt32();
-        var mask = Vector128.Create(0xFFu);
-        var sum = (pixels & mask) * 25 + ((pixels >>> 8) & mask) * 129 + ((pixels >>> 16) & mask) * 66;
+        var pixels = Vector128.Load(source).AsUInt16();
+        var blueRed = ((pixels & Vector128.Create((ushort)0xFF)) * Vector128.Create(66u << 16 | 25u).AsUInt16()).AsUInt32();
+        var green = ((pixels >>> 8) * Vector128.Create(129u).AsUInt16()).AsUInt32();
+        var sum = (blueRed & Vector128.Create(0xFFFFu)) + (blueRed >>> 16) + green;
         return ((sum + Vector128.Create(128u)) >>> 8) + Vector128.Create(16u);
     }
 

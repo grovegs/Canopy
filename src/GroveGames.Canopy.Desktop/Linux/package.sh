@@ -18,7 +18,7 @@ name="Canopy-$VERSION-$runtime"
 
 dotnet publish "$folder/.." -c Release -r "$runtime" -o "$root/$name" --nologo -v q "-p:Version=$VERSION"
 rm -f "$root/$name"/*.dbg "$root/$name"/*.pdb
-cp "$folder/$app.png" "$root/$name"
+cp "$folder/$app.png" "$folder/canopy-browser" "$root/$name"
 sed -e "s/^Name=.*/Name=$title/" -e "s/^Exec=canopy/Exec=$app/" -e "s/^Icon=.*/Icon=$app/" "$folder/canopy.desktop" > "$root/$name/$app.desktop"
 tar -czf "$output/$name.tar.gz" -C "$root" "$name"
 
@@ -28,6 +28,8 @@ mv "$root/$name" "$package/usr/lib/$app"
 mv "$package/usr/lib/$app/$app.desktop" "$package/usr/share/applications"
 mv "$package/usr/lib/$app/$app.png" "$package/usr/share/icons/hicolor/256x256/apps"
 ln -s "../lib/$app/Canopy" "$package/usr/bin/$app"
+
+install -m 755 "$folder/postinst" "$folder/postrm" "$package/DEBIAN"
 
 cat > "$package/DEBIAN/control" <<EOF
 Package: $app

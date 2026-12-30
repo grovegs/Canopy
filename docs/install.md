@@ -56,7 +56,13 @@ Canopy finds the installed agents by itself. If you are not signed in yet, it of
 
 ### HTML games
 
-A folder with an `index.html`. Canopy uses Chrome, Edge, Brave or Chromium. A page that needs a build step, such as Vite, does not work yet.
+A folder with an `index.html`. Canopy runs it in a browser of its own, [Electron](https://www.electronjs.org). It asks before it downloads it the first time (120 to 160 MB). On Ubuntu, the `.deb` also allows this browser to use its sandbox. With the archive or your own build, do that once:
+
+```bash
+sudo cp canopy-browser /etc/apparmor.d/ && sudo apparmor_parser --replace /etc/apparmor.d/canopy-browser
+```
+
+The file is in the archive, and in the repository in `src/GroveGames.Canopy.Desktop/Linux`. A page that needs a build step, such as Vite, does not work yet.
 
 ### Unity (macOS)
 

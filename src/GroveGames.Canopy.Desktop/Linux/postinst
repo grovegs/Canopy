@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+profile=/etc/apparmor.d/canopy-browser
+if [ "$1" = configure ] && [ -d /etc/apparmor.d ] && apparmor_parser --skip-kernel-load --skip-cache "/usr/lib/$DPKG_MAINTSCRIPT_PACKAGE/canopy-browser" > /dev/null 2>&1; then
+  cp "/usr/lib/$DPKG_MAINTSCRIPT_PACKAGE/canopy-browser" "$profile"
+  apparmor_parser --replace "$profile" > /dev/null 2>&1 || true
+fi

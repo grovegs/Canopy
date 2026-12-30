@@ -28,7 +28,7 @@ Canopy leaves three things to the person: say what you want, play it, decide. Th
 
 ## Set up
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and Chrome or Edge for the tests of HTML games. [Node.js](https://nodejs.org) is only for the formatter of JSON and Markdown.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). The tests of HTML games download [Electron](https://www.electronjs.org) once into the temporary folder. [Node.js](https://nodejs.org) is only for the formatter of JSON and Markdown.
 
 ```bash
 git clone https://github.com/grovegs/Canopy.git
