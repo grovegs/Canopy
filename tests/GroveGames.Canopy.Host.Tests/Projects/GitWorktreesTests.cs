@@ -56,7 +56,20 @@ public sealed class GitWorktreesTests : IDisposable
         Assert.Equal("canopy/Client-2", await GitAsync(copy, "symbolic-ref", "--short", "HEAD"));
         Assert.Equal("canopy/Client-2", GitWorktrees.ReadBranch(copy));
         Assert.Equal(await GitAsync(_repository, "symbolic-ref", "--short", "HEAD"), GitWorktrees.ReadBranch(_repository));
+        Assert.True(GitWorktrees.IsWorktree(copy));
+        Assert.False(GitWorktrees.IsWorktree(_repository));
         Assert.Equal(Path.Combine(_root, "data", "worktrees", "Client-3", "Client"), second);
+    }
+
+    [Fact]
+    public void IsWorktree_OrdinaryRepositoryInAFolderOfThatName_IsFalse()
+    {
+        var repository = Path.Combine(_root, "worktrees");
+        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        File.WriteAllText(Path.Combine(repository, ".git", "HEAD"), "ref: refs/heads/main");
+
+        Assert.Equal("main", GitWorktrees.ReadBranch(repository));
+        Assert.False(GitWorktrees.IsWorktree(repository));
     }
 
     [Fact]

@@ -231,7 +231,7 @@ public sealed class ChatPaneTests
 
         public TestSlowWorkspace()
         {
-            _info = new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty);
+            _info = new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty, isWorktree: true);
             _state = CreateState(false, null, []);
             _asked = new TaskCompletionSource<bool>();
             _added = new TaskCompletionSource<string?>();
@@ -244,9 +244,15 @@ public sealed class ChatPaneTests
             StateChanged?.Invoke();
         }
 
-        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue)
+        public void ShowBranch(string branch)
         {
-            return new WorkspaceState("Game", string.Empty, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue);
+            _state = CreateState(false, null, [], branch);
+            StateChanged?.Invoke();
+        }
+
+        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "")
+        {
+            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue);
         }
 
         public IGameStream? OpenGame()
@@ -1592,6 +1598,20 @@ public sealed class ChatPaneTests
 
             Assert.Contains(window.GetLogicalDescendants().OfType<Spinner>(), static spinner => spinner.IsShown());
             Assert.False(window.GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown() && button.GetLogicalDescendants().OfType<TextBlock>().Any(static text => text.Text == "Older")).IsEffectivelyEnabled);
+        });
+    }
+
+    [Fact]
+    public Task Header_ProjectIsAWorktree_ShowsItWithItsBranch()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            Assert.DoesNotContain(VisibleText(window), static text => text.StartsWith("Worktree", StringComparison.Ordinal));
+
+            workspace.ShowBranch("canopy/Game-2");
+
+            Assert.Contains("Worktree Game-2", VisibleText(window));
+            return Task.CompletedTask;
         });
     }
 

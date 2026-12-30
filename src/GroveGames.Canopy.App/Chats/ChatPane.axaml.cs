@@ -87,7 +87,7 @@ public sealed partial class ChatPane : UserControl
         _suggestions = new SuggestionList(workspace, Input);
         SuggestionsHost.Child = _suggestions;
         _options = new AgentOptionsButton(workspace);
-        _mode = new ModeButton(workspace);
+        _mode = new ModeButton(workspace, hasIcon: !isTouch);
         UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
@@ -228,9 +228,18 @@ public sealed partial class ChatPane : UserControl
         InputGrid.RowSpacing = isOpen ? OpenRowSpacing : 0;
     }
 
+    private void ShowBranch(string branch)
+    {
+        var isWorktree = _workspace.Info.IsWorktree;
+        BranchRow.IsVisible = branch.Length > 0;
+        BranchText.Text = isWorktree ? $"Worktree {branch[(branch.LastIndexOf('/') + 1)..]}" : branch;
+        ToolTip.SetTip(BranchRow, isWorktree ? $"A separate copy of the project (git worktree) on the branch {branch}" : $"Git branch {branch}");
+    }
+
     private void ShowState()
     {
         var state = _workspace.State;
+        ShowBranch(state.Branch);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);

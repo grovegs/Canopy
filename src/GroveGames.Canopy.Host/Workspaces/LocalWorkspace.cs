@@ -85,7 +85,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
+        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, GitWorktrees.IsWorktree(project.Directory));
         _actions = new WorkspaceActions();
         _files = new ProjectFiles(project.Directory, timeProvider);
         _notice = new WorkspaceNotice("No game running", string.Empty, []);

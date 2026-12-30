@@ -17,7 +17,7 @@ internal sealed class ModeButton : Button
 
     protected override Type StyleKeyOverride => typeof(Button);
 
-    public ModeButton(IWorkspace workspace)
+    public ModeButton(IWorkspace workspace, bool hasIcon)
     {
         ArgumentNullException.ThrowIfNull(workspace);
 
@@ -27,7 +27,7 @@ internal sealed class ModeButton : Button
         _flyout = new Flyout { Content = _items, Placement = PlacementMode.TopEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
-        Content = _text;
+        Content = hasIcon ? Icons.CreateLabel(Icons.Shield, _text) : _text;
         Classes.Add("pill");
         ToolTip.SetTip(this, "How often the agent asks");
         workspace.StateChanged += ShowChosen;
