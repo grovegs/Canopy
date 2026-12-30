@@ -12,13 +12,15 @@ internal sealed class HtmlPage : IGameStream
     private const double ScrollStep = 50;
     private const double MaxScale = 2;
     private const int MaxWakes = 60;
-    private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_firstTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_secondTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_wakeDelay = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly string _root;
     private readonly string _profile;
     private readonly string _capture;
+    private readonly string? _program;
     private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
     private readonly FrameBuffer _frames;
@@ -53,7 +55,7 @@ internal sealed class HtmlPage : IGameStream
     public event Action? RunningChanged;
     public event Action? FrameReady;
 
-    public HtmlPage(string page, Project project, TimeProvider timeProvider)
+    public HtmlPage(string page, Project project, TimeProvider timeProvider, string? program)
     {
         ArgumentException.ThrowIfNullOrEmpty(page);
         ArgumentNullException.ThrowIfNull(project);
@@ -62,6 +64,7 @@ internal sealed class HtmlPage : IGameStream
         _root = Path.GetDirectoryName(Path.GetFullPath(page))!;
         _profile = project.BrowserPath;
         _capture = project.CapturePath;
+        _program = program;
         _log = new GameLog(project.EngineLogPath);
         _timeProvider = timeProvider;
         _frames = new FrameBuffer();
@@ -84,39 +87,14 @@ internal sealed class HtmlPage : IGameStream
             return EngineResult.Open();
         }
 
-        if (Browser.Find() is not { } path)
+        if ((_program ?? Browser.Find()) is not { } path)
         {
             return EngineResult.Failed("An HTML game runs in a browser out of sight. Install Google Chrome or Microsoft Edge, then try again.");
         }
 
-        var browser = Browser.Start(path, _profile, MaxScale, OnMessage, _timeProvider);
-
-        try
-        {
-            using var timeout = new CancellationTokenSource(s_startTimeout, _timeProvider);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
-            await StartAsync(browser.Channel, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            await browser.DisposeAsync().ConfigureAwait(false);
-            return EngineResult.Failed("The browser did not answer.");
-        }
-        catch (IOException)
-        {
-            await browser.DisposeAsync().ConfigureAwait(false);
-            return EngineResult.Failed("The browser does not share the picture of the page. Update it, then try again.");
-        }
-        catch
-        {
-            await browser.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-
-        _browser = browser;
-        Watch();
-        _ = WaitForEndAsync(browser);
-        return EngineResult.Open();
+        return await OpenAsync(path, s_firstTimeout, cancellationToken).ConfigureAwait(false)
+            ?? await OpenAsync(path, s_secondTimeout, cancellationToken).ConfigureAwait(false)
+            ?? EngineResult.Failed("The browser did not answer.");
     }
 
     public async Task<EngineResult> WaitAsync(EngineStatus known, CancellationToken cancellationToken)
@@ -313,6 +291,46 @@ internal sealed class HtmlPage : IGameStream
     private static TaskCompletionSource CreateChange()
     {
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private async Task<EngineResult?> OpenAsync(string path, TimeSpan patience, CancellationToken cancellationToken)
+    {
+        var browser = Browser.Start(path, _profile, MaxScale, OnMessage, _timeProvider);
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(patience, _timeProvider);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+            await StartAsync(browser.Channel, linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            await AbandonAsync(browser).ConfigureAwait(false);
+            return null;
+        }
+        catch (IOException)
+        {
+            await AbandonAsync(browser).ConfigureAwait(false);
+            return EngineResult.Failed("The browser does not share the picture of the page. Update it, then try again.");
+        }
+        catch
+        {
+            await AbandonAsync(browser).ConfigureAwait(false);
+            throw;
+        }
+
+        _browser = browser;
+        Watch();
+        _ = WaitForEndAsync(browser);
+        return EngineResult.Open();
+    }
+
+    private async Task AbandonAsync(Browser browser)
+    {
+        _channel = null;
+        await browser.DisposeAsync().ConfigureAwait(false);
+        _pictures?.Dispose();
+        _pictures = null;
     }
 
     private async Task StartAsync(BrowserChannel channel, CancellationToken cancellationToken)

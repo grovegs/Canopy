@@ -15,6 +15,7 @@ public sealed class HtmlEngine : IEngine
 
     private readonly string _dataDirectory;
     private readonly TimeProvider _timeProvider;
+    private readonly string? _program;
     private readonly ConcurrentDictionary<string, HtmlPage> _pages;
 
     public string Name => "HTML game";
@@ -22,12 +23,18 @@ public sealed class HtmlEngine : IEngine
     public string Icon => "M1,3 L15,3 L15,13 L1,13 Z M1,6 L15,6 M6,8 L4,9.5 L6,11 M10,8 L12,9.5 L10,11";
 
     public HtmlEngine(string dataDirectory, TimeProvider timeProvider)
+        : this(dataDirectory, timeProvider, null)
+    {
+    }
+
+    internal HtmlEngine(string dataDirectory, TimeProvider timeProvider, string? program)
     {
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _dataDirectory = dataDirectory;
         _timeProvider = timeProvider;
+        _program = program;
         _pages = new ConcurrentDictionary<string, HtmlPage>();
     }
 
@@ -112,6 +119,6 @@ public sealed class HtmlEngine : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         var project = new Project(directory, _dataDirectory);
-        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider));
+        return _pages.GetOrAdd(project.Key, _ => new HtmlPage(HtmlFiles.FindPage(directory) ?? Path.Combine(directory, "index.html"), project, _timeProvider, _program));
     }
 }
