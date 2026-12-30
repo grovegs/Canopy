@@ -111,7 +111,7 @@ public sealed class RemoteComputer : IAsyncDisposable
                             SetStatus(RemoteComputerStatus.Offline);
                         }
 
-                        await WaitAsync(retry.Task, delay, cancellationToken).ConfigureAwait(false);
+                        await WaitAsync(retry.Task, _status == RemoteComputerStatus.Connecting ? s_firstDelay : delay, cancellationToken).ConfigureAwait(false);
 
                         if (retry.Task.IsCompleted)
                         {

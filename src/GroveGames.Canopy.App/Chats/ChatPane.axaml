@@ -35,7 +35,7 @@
       <Button x:Name="EndButton" Classes="round" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Focusable="False" AutomationProperties.Name="Go to the end" ToolTip.Tip="Go to the end" IsVisible="False">
         <Path Data="M6,1 V13 M1,8 L6,13 L11,8" />
       </Button>
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto">
+      <Grid x:Name="ActivityRow" Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto">
         <app:Spinner x:Name="ConnectionWaiting" Margin="20,4,-10,8" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock x:Name="Activity" Grid.Column="1" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" IsVisible="False" />
         <TextBlock x:Name="SendingText" Grid.Column="1" Classes="secondary late" Text="Sending…" Margin="20,4,12,8" VerticalAlignment="Center" IsVisible="False" />

@@ -22,6 +22,8 @@ public sealed partial class ChatPane : UserControl
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
     private const double EndDistance = 120;
+    private const double LostHeight = 40;
+    private const double TouchLostHeight = 52;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
@@ -44,6 +46,9 @@ public sealed partial class ChatPane : UserControl
     private bool _isSending;
     private bool _isUsable;
     private bool _isAsking;
+    private bool _isAnswered;
+    private bool _isStopping;
+    private int _waitingWhenStopped;
     private RemoteComputer? _lost;
     private RemoteComputerStatus _lostStatus;
     private bool _isPastingText;
@@ -84,9 +89,9 @@ public sealed partial class ChatPane : UserControl
         ModeHost.Child = _mode;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
-        StopButton.Click += (_, _) => _workspace.Interrupt();
+        StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
-        SendNowButton.Click += (_, _) => _workspace.SendNow();
+        SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
         BackButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
@@ -123,7 +128,10 @@ public sealed partial class ChatPane : UserControl
         _isUsable = isUsable;
         ShowSending();
         StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
-        PermissionButtons.IsEnabled = WaitingPanel.IsEnabled = StartActions.IsEnabled = HistoryList.IsEnabled = _menu.IsEnabled = isUsable;
+        _isAnswered &= !isBack;
+        _isStopping &= !isBack;
+        PermissionButtons.IsEnabled = isUsable && !_isAnswered;
+        WaitingPanel.IsEnabled = StartActions.IsEnabled = HistoryList.IsEnabled = _menu.IsEnabled = isUsable;
         HistoryText.IsVisible &= lost is null;
         ShowState();
 
@@ -236,6 +244,14 @@ public sealed partial class ChatPane : UserControl
         }
     }
 
+    private void Stop(Action stop)
+    {
+        _isStopping = true;
+        _waitingWhenStopped = _workspace.State.Queue.Length;
+        stop();
+        ShowActivity(_workspace.State);
+    }
+
     private void ShowSending()
     {
         SendButton.IsEnabled = _isUsable && !Files.Children.OfType<AttachedFile>().Any(static file => file.Path is null);
@@ -244,13 +260,15 @@ public sealed partial class ChatPane : UserControl
     private void ShowActivity(WorkspaceState state)
     {
         var isOffline = _lost is not null && _lostStatus == RemoteComputerStatus.Offline;
+        _isStopping &= state.IsWorking && state.Queue.Length >= _waitingWhenStopped;
         var isSending = _isAsking && _lost is null && !state.IsWorking;
-        Activity.Text = isOffline ? "Not connected" : _lost is not null ? "Reconnecting…" : state.Activity;
+        Activity.Text = isOffline ? "Not connected" : _lost is not null ? "Reconnecting…" : _isStopping ? "Stopping…" : state.Activity;
         SendingText.IsVisible = isSending;
         Activity.IsVisible = _lost is not null || (state.IsWorking && _isUsable);
         ConnectionWaiting.IsVisible = _lost is not null && !isOffline;
         RetryButton.IsVisible = isOffline;
         GameHost.IsVisible = _lost is null;
+        ActivityRow.MinHeight = _lost is null ? 0 : _isTouch ? TouchLostHeight : LostHeight;
     }
 
     private void ShowWaiting(ImmutableArray<WaitingMessage> queue)
@@ -334,6 +352,8 @@ public sealed partial class ChatPane : UserControl
             return;
         }
 
+        _isAnswered = false;
+        PermissionButtons.IsEnabled = _isUsable;
         _permission = permission;
         PermissionCard.IsVisible = permission is not null;
         PermissionTitle.Text = permission?.Title;
@@ -479,6 +499,7 @@ public sealed partial class ChatPane : UserControl
     private async void ShowSaved(bool isShown)
     {
         HistoryView.IsVisible = isShown;
+        HistoryList.IsEnabled = _isUsable;
         HistoryList.Children.Clear();
         HistoryText.IsVisible = HistoryWaiting.IsVisible = false;
 
@@ -504,13 +525,21 @@ public sealed partial class ChatPane : UserControl
             var date = new TextBlock { Text = chat.ChangedAt.ToString("MMM d yyyy, HH:mm", CultureInfo.InvariantCulture), FontSize = 11 };
             date.Classes.Add("secondary");
             var title = new TextBlock { Text = chat.Title, TextTrimming = TextTrimming.CharacterEllipsis };
+            var waiting = new Spinner { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+            waiting.Classes.Add("late");
+            Grid.SetColumn(waiting, 1);
             var button = new Button
             {
-                Content = new StackPanel { Spacing = 2, Children = { title, date } },
+                Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 2, Children = { title, date } }, waiting } },
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
-            button.Click += (_, _) => _workspace.OpenSaved(chat.Id);
+            button.Click += (_, _) =>
+            {
+                waiting.IsVisible = true;
+                HistoryList.IsEnabled = false;
+                _workspace.OpenSaved(chat.Id);
+            };
             HistoryList.Children.Add(button);
         }
     }
@@ -668,6 +697,8 @@ public sealed partial class ChatPane : UserControl
     {
         if (_permission is { } permission)
         {
+            _isAnswered = true;
+            PermissionButtons.IsEnabled = false;
             _workspace.Answer(permission.Id, answer);
         }
     }
@@ -747,7 +778,9 @@ public sealed partial class ChatPane : UserControl
 
     private async void OnRemoveRequested(WaitingMessage message)
     {
+        WaitingList.IsEnabled = false;
         await _workspace.TakeBackAsync(message.Id);
+        WaitingList.IsEnabled = true;
     }
 
     private async void OnEditRequested(WaitingMessage message)
@@ -758,7 +791,9 @@ public sealed partial class ChatPane : UserControl
         }
 
         _isSending = true;
+        WaitingList.IsEnabled = false;
         var isTaken = await _workspace.TakeBackAsync(message.Id);
+        WaitingList.IsEnabled = true;
         _isSending = false;
 
         if (!isTaken)

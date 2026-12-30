@@ -211,10 +211,10 @@ public sealed class ChatPaneTests
     private sealed class TestSlowWorkspace : IWorkspace
     {
         private readonly WorkspaceInfo _info;
-        private readonly WorkspaceState _state;
         private readonly TaskCompletionSource<bool> _asked;
         private readonly TaskCompletionSource<string?> _added;
         private readonly TaskCompletionSource<ImmutableArray<SavedChat>> _saved;
+        private WorkspaceState _state;
 
         public WorkspaceInfo Info => _info;
         public WorkspaceState State => _state;
@@ -223,16 +223,27 @@ public sealed class ChatPaneTests
         public TaskCompletionSource<string?> Added => _added;
         public TaskCompletionSource<ImmutableArray<SavedChat>> Saved => _saved;
 
-        public event Action? StateChanged { add { } remove { } }
+        public event Action? StateChanged;
         public event Action<int>? MessagesChanged { add { } remove { } }
 
         public TestSlowWorkspace()
         {
             _info = new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty);
-            _state = new WorkspaceState("Game", string.Empty, true, false, false, false, true, false, string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), null, null, []);
+            _state = CreateState(false, null, []);
             _asked = new TaskCompletionSource<bool>();
             _added = new TaskCompletionSource<string?>();
             _saved = new TaskCompletionSource<ImmutableArray<SavedChat>>();
+        }
+
+        public void Show(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue)
+        {
+            _state = CreateState(isWorking, permission, queue);
+            StateChanged?.Invoke();
+        }
+
+        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue)
+        {
+            return new WorkspaceState("Game", string.Empty, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue);
         }
 
         public IGameStream? OpenGame()
@@ -1526,6 +1537,58 @@ public sealed class ChatPaneTests
             workspace.Saved.SetResult([]);
 
             await WaitForAsync(() => VisibleText(window).Contains("No earlier chats."));
+        });
+    }
+
+    [Fact]
+    public Task Stop_Pressed_SaysSoUntilTheAgentStopsOrGoesOn()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            workspace.Show(true, null, [new WaitingMessage(1, "next", [])]);
+            Click(window, "Stop");
+            Assert.Contains("Stopping…", VisibleText(window));
+            Assert.True(FindButton(window, "Stop").IsEffectivelyEnabled);
+
+            workspace.Show(true, null, []);
+            Assert.Contains("Thinking…", VisibleText(window));
+
+            Click(window, "Stop");
+            workspace.Show(false, null, []);
+            workspace.Show(true, null, []);
+            Assert.Contains("Thinking…", VisibleText(window));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Permission_Answered_TakesNoSecondAnswer()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            workspace.Show(true, new WorkspacePermission("1", "Run?", "ls", false), []);
+            Click(window, "Allow");
+            Assert.False(FindButton(window, "Allow").IsEffectivelyEnabled);
+
+            workspace.Show(true, new WorkspacePermission("2", "Run?", "ls", false), []);
+            Assert.True(FindButton(window, "Allow").IsEffectivelyEnabled);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task History_ChatChosen_ShowsThatItOpens()
+    {
+        return RunSlowAsync(async (window, workspace) =>
+        {
+            workspace.Saved.SetResult([new SavedChat("1", "Older", DateTime.UnixEpoch)]);
+            ClickMenuItem(window, "History");
+            await WaitForAsync(() => VisibleText(window).Contains("Older"));
+
+            ClickIcon(window, "Older");
+
+            Assert.Contains(window.GetLogicalDescendants().OfType<Spinner>(), static spinner => spinner.IsShown());
+            Assert.False(window.GetLogicalDescendants().OfType<Button>().Single(static button => button.IsShown() && button.GetLogicalDescendants().OfType<TextBlock>().Any(static text => text.Text == "Older")).IsEffectivelyEnabled);
         });
     }
 }
