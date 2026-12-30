@@ -3,7 +3,7 @@
 namespace GroveGames.Canopy.Host.Video;
 
 // The numbers are the places of the fields in codec_app_def.h of OpenH264 2.7.0, which are the same on every 64-bit system.
-internal sealed unsafe class OpenH264Session : IDisposable
+internal sealed unsafe class OpenH264Session : IVideoSession
 {
     private const int SettingsSize = 924;
     private const int LayerStart = 32;
@@ -35,6 +35,7 @@ internal sealed unsafe class OpenH264Session : IDisposable
     private readonly int _width;
     private readonly int _height;
     private readonly bool _isOpen;
+    private readonly byte[] _colors;
     private bool _disposed;
 
     public bool IsOpen => _isOpen;
@@ -49,6 +50,7 @@ internal sealed unsafe class OpenH264Session : IDisposable
 
         _width = width;
         _height = height;
+        _colors = new byte[width * height / 2];
         _encoder = OpenH264.CreateEncoder();
 
         if (_encoder == 0)
@@ -118,9 +120,9 @@ internal sealed unsafe class OpenH264Session : IDisposable
         new Span<byte>(source, PictureSize).Clear();
         new Span<byte>(result, ResultSize).Clear();
 
-        fixed (byte* light = picture)
+        fixed (byte* light = picture, color = _colors)
         {
-            var color = light + _width * _height;
+            VideoColors.Split(light + _width * _height, color, color + _width * _height / 4, _width * _height / 4);
             Write(source, 0, PlanarColors);
             Write(source, 4, _width);
             Write(source, 8, _width / 2);

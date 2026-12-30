@@ -1,13 +1,14 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
 // One frame can wait while another is encoded.
-internal sealed class OpenH264Encoder : IVideoEncoder
+internal sealed class VideoEncoder : IVideoEncoder
 {
     private readonly Action _encoded;
     private readonly Lock _lock;
     private readonly Lock _encodeLock;
     private readonly VideoSlot[] _slots;
-    private OpenH264Session? _session;
+    private IVideoSession? _session;
+    private bool _avoidsHardware;
     private int _submit;
     private int _encode;
     private int _take;
@@ -29,7 +30,7 @@ internal sealed class OpenH264Encoder : IVideoEncoder
         }
     }
 
-    public OpenH264Encoder(int bitRate, Action encoded)
+    public VideoEncoder(int bitRate, Action encoded)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitRate);
         ArgumentNullException.ThrowIfNull(encoded);
@@ -155,7 +156,7 @@ internal sealed class OpenH264Encoder : IVideoEncoder
         {
             _session?.Dispose();
             _sessionBitRate = Volatile.Read(ref _bitRate);
-            _session = new OpenH264Session(slot.Width, slot.Height, _sessionBitRate);
+            _session = VideoCodec.OpenSession(slot.Width, slot.Height, _sessionBitRate, _avoidsHardware);
             _needsKeyFrame = false;
         }
 
@@ -173,7 +174,16 @@ internal sealed class OpenH264Encoder : IVideoEncoder
 
         var isKeyFrame = _needsKeyFrame;
         _needsKeyFrame = false;
-        Finish(slot, slot.Encode(_session, isKeyFrame));
+        var length = slot.Encode(_session, isKeyFrame);
+
+        if (length == 0 && _session is not OpenH264Session)
+        {
+            _avoidsHardware = true;
+            _session.Dispose();
+            _session = null;
+        }
+
+        Finish(slot, length);
     }
 
     private void Finish(VideoSlot slot, int length)

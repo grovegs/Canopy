@@ -203,7 +203,7 @@ jobs:
 
       - name: 🔧 Install Tools
         shell: bash
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev xvfb x11-utils openbox mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev xvfb x11-utils openbox mesa-vulkan-drivers libgl1-mesa-dri gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly > /dev/null
 
       - name: 🎮 Get Godot
         shell: bash

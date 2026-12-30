@@ -3,6 +3,7 @@ using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Video;
 
+[Collection("OpenH264")]
 public sealed class OpenH264Tests : IAsyncLifetime
 {
     private static readonly byte[][] s_colors = [[96, 160, 232], [33, 36, 20], [90, 100, 60], [0, 0, 255]];
@@ -65,12 +66,12 @@ public sealed class OpenH264Tests : IAsyncLifetime
         return frame;
     }
 
-    private OpenH264Encoder CreateEncoder()
+    private VideoEncoder CreateEncoder()
     {
-        return new OpenH264Encoder(4_000_000, () => _encoded.Release());
+        return new VideoEncoder(4_000_000, () => _encoded.Release());
     }
 
-    private ReadOnlyMemory<byte> Encode(OpenH264Encoder encoder, byte[] input, long time)
+    private ReadOnlyMemory<byte> Encode(VideoEncoder encoder, byte[] input, long time)
     {
         byte[] buffer = [];
         Assert.True(encoder.TrySubmit(input, time));
@@ -125,13 +126,21 @@ public sealed class OpenH264Tests : IAsyncLifetime
         Assert.True(hardware.TryDecode(Encode(encoder, input, 16).Span));
         AssertColors(pictures);
 
+        byte[] converted = [];
+        encoder.RequestKeyFrame();
+        var length = EncodedPicture.Convert(Encode(encoder, input, 32).Span, default, ref converted);
+        using var other = new AppleVideoDecoder(pictures, static () => { });
+        Assert.True(other.TryDecode(converted.AsSpan(0, length)));
+        AssertColors(pictures);
+
         using var hardwareEncoder = new AppleVideoEncoder(4_000_000, static () => { });
         using var decoder = new OpenH264Decoder(pictures, static () => { });
         byte[] frame = [];
         Assert.True(hardwareEncoder.TrySubmit(input, 0));
         hardwareEncoder.Finish();
-        Assert.True(hardwareEncoder.TryTake(ref frame, out var length));
-        Assert.True(decoder.TryDecode(frame.AsSpan(0, length)));
+        Assert.True(hardwareEncoder.TryTake(ref frame, out length));
+        length = EncodedPicture.Convert(frame.AsSpan(0, length), default, ref converted);
+        Assert.True(decoder.TryDecode(converted.AsSpan(0, length)));
         AssertColors(pictures);
     }
 

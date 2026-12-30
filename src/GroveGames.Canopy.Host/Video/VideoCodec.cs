@@ -4,7 +4,9 @@ namespace GroveGames.Canopy.Host.Video;
 
 internal static class VideoCodec
 {
-    public static bool CanEncode => AppleMedia.IsSupported || OpenH264.IsReady;
+    private static bool HasHardware => OpenH264.IsAllowed && (OperatingSystem.IsWindows() ? WindowsMedia.HasEncoder : OperatingSystem.IsLinux() && LinuxMedia.HasEncoder);
+
+    public static bool CanEncode => AppleMedia.IsSupported || HasHardware || OpenH264.IsReady;
     public static bool CanDecode => AppleMedia.IsSupported || AndroidMedia.IsSupported || OpenH264.IsReady;
 
     public static IVideoEncoder CreateEncoder(int bitRate, Action encoded)
@@ -12,7 +14,25 @@ internal static class VideoCodec
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitRate);
         ArgumentNullException.ThrowIfNull(encoded);
 
-        return AppleMedia.IsSupported ? new AppleVideoEncoder(bitRate, encoded) : new OpenH264Encoder(bitRate, encoded);
+        return AppleMedia.IsSupported ? new AppleVideoEncoder(bitRate, encoded) : new VideoEncoder(bitRate, encoded);
+    }
+
+    public static IVideoSession OpenSession(int width, int height, int bitRate, bool avoidsHardware)
+    {
+        if (!avoidsHardware && HasHardware)
+        {
+            IVideoSession? session = OperatingSystem.IsWindows() ? new WindowsVideoSession(width, height, bitRate, isHardware: true)
+                : OperatingSystem.IsLinux() ? new LinuxVideoSession(width, height, bitRate, LinuxMedia.Encoders.AsSpan()) : null;
+
+            if (session is { IsOpen: true })
+            {
+                return session;
+            }
+
+            session?.Dispose();
+        }
+
+        return new OpenH264Session(width, height, bitRate);
     }
 
     public static IVideoDecoder CreateDecoder(FrameBuffer pictures, Action decoded)

@@ -1,10 +1,10 @@
 ﻿namespace GroveGames.Canopy.Host.Video;
 
-internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
+internal sealed class VideoSlot : IThreadPoolWorkItem
 {
     private const int MinSide = 16;
 
-    private readonly OpenH264Encoder _encoder;
+    private readonly VideoEncoder _encoder;
     private byte[] _picture;
     private byte[] _frame;
     private int _frameLength;
@@ -17,7 +17,7 @@ internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
     public int Width => _width;
     public int Height => _height;
 
-    public VideoSlot(OpenH264Encoder encoder)
+    public VideoSlot(VideoEncoder encoder)
     {
         ArgumentNullException.ThrowIfNull(encoder);
 
@@ -26,7 +26,7 @@ internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
         _frame = [];
     }
 
-    // The library takes the light, U and V one after the other. An odd last row or column is left out.
+    // An odd last row or column is left out.
     public bool TryStart(ReadOnlySpan<byte> frame, long time)
     {
         if (!Nv12Picture.TryRead(frame, out var width, out var height, out var stride) || width < MinSide || height < MinSide)
@@ -45,17 +45,9 @@ internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
 
         var picture = frame[Nv12Picture.HeaderSize..];
 
-        for (var y = 0; y < _height; y++)
+        for (var y = 0; y < _height * 3 / 2; y++)
         {
-            picture.Slice(y * stride, _width).CopyTo(_picture.AsSpan(y * _width));
-        }
-
-        fixed (byte* source = picture[(height * stride)..], target = &_picture[size])
-        {
-            for (var y = 0; y < _height / 2; y++)
-            {
-                VideoColors.Split(source + (nint)y * stride, target + y * (_width / 2), target + size / 4 + y * (_width / 2), _width / 2);
-            }
+            picture.Slice((y < _height ? y : y - _height + height) * stride, _width).CopyTo(_picture.AsSpan(y * _width));
         }
 
         _time = time;
@@ -64,7 +56,7 @@ internal sealed unsafe class VideoSlot : IThreadPoolWorkItem
         return true;
     }
 
-    public int Encode(OpenH264Session session, bool isKeyFrame)
+    public int Encode(IVideoSession session, bool isKeyFrame)
     {
         ArgumentNullException.ThrowIfNull(session);
 

@@ -52,6 +52,8 @@ public sealed class VideoLibrary
 
     public async Task PrepareAsync(CancellationToken cancellationToken)
     {
+        await Task.Run(static () => VideoCodec.CanEncode, cancellationToken).ConfigureAwait(false);
+
         if (!_isOn || OpenH264.IsReady)
         {
             return;
