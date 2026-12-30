@@ -31,6 +31,14 @@ public sealed class ChatScrollerTests
         window.TouchEnd(finger, new Point(100, 350));
     }
 
+    private static void Drag(Window window, IHeadlessTouchPointer finger, int from, int to)
+    {
+        for (var i = 1; i <= 20; i++)
+        {
+            window.TouchMove(finger, new Point(100, from + ((to - from) * i / 20)));
+        }
+    }
+
     private static async Task WaitForAsync(Func<bool> condition)
     {
         for (var i = 0; i < 500 && !condition(); i++)
@@ -77,8 +85,8 @@ public sealed class ChatScrollerTests
             scroller.GlideToEnd();
             await WaitForAsync(() => scroller.Offset.Y >= GetEnd(scroller));
 
-            Assert.True(places.Count > 3);
             Assert.Equal(places.Order(), places);
+            Assert.True(places.Count(static place => place < 18000) > 2);
             window.Close();
         });
     }
@@ -98,6 +106,71 @@ public sealed class ChatScrollerTests
 
             Assert.True(touched < GetEnd(scroller));
             Assert.Equal(touched, scroller.Offset.Y);
+            window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 100, 300)]
+    [InlineData(19600, 300, 100)]
+    public Task Touch_PullsPastTheEdge_StretchesAndComesBack(double offset, int from, int to)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var window = Show(out var scroller);
+            scroller.Offset = new Vector(0, offset);
+            var direction = Math.Sign(from - to);
+
+            using var finger = window.TouchBegin(new Point(100, from));
+            Drag(window, finger, from, to);
+
+            Assert.Equal(offset, scroller.Offset.Y);
+            Assert.InRange(scroller.Shift * direction, 40, 150);
+
+            window.TouchEnd(finger, new Point(100, to));
+            await WaitForAsync(() => scroller.Shift == 0);
+
+            Assert.Equal(offset, scroller.Offset.Y);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public Task Touch_PullsAndTurnsBack_ScrollsAgain()
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var window = Show(out var scroller);
+            scroller.Offset = default;
+
+            using var finger = window.TouchBegin(new Point(100, 200));
+            Drag(window, finger, 200, 300);
+            Assert.True(scroller.Shift < 0);
+            Drag(window, finger, 300, 100);
+
+            Assert.Equal(0, scroller.Shift);
+            Assert.InRange(scroller.Offset.Y, 80, 120);
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Fling_IntoTheEdge_BouncesAndStaysThere()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var window = Show(out var scroller);
+            scroller.Offset = new Vector(0, 400);
+            var farthest = 0.0;
+
+            await FlingUpAsync(window);
+            await WaitForAsync(() => (farthest = Math.Min(farthest, scroller.Shift)) < -5);
+            await WaitForAsync(() => scroller.Shift == 0);
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, scroller.Shift);
+            Assert.Equal(0, scroller.Offset.Y);
             window.Close();
         });
     }
