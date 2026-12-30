@@ -12,6 +12,7 @@ exports.connect = (path, service, contents) => {
     const copies = [];
     let pool = null;
     let waiting = null;
+    let view = null;
     let skipped = 0;
     let isWelcome = false;
     let rest = Buffer.alloc(0);
@@ -34,7 +35,13 @@ exports.connect = (path, service, contents) => {
             return;
         }
 
-        const { x, y, width, height } = waiting.textureInfo.visibleRect;
+        const { visibleRect } = waiting.textureInfo;
+        const { width, height } = view;
+
+        if (visibleRect.width < width || visibleRect.height < height) {
+            keep(null);
+            return;
+        }
 
         if (pool?.width !== width || pool?.height !== height) {
             if (!pictures.resize(width, height)) {
@@ -57,7 +64,14 @@ exports.connect = (path, service, contents) => {
         waiting = null;
         skipped = 0;
 
-        if (!pictures.copy(texture.textureInfo.handle.ioSurface, slot, x, y)) {
+        if (
+            !pictures.copy(
+                texture.textureInfo.handle.ioSurface,
+                slot,
+                visibleRect.x,
+                visibleRect.y,
+            )
+        ) {
             texture.release();
             return;
         }
@@ -100,7 +114,8 @@ exports.connect = (path, service, contents) => {
         }
     });
 
-    return (texture) => {
+    return (texture, size) => {
+        view = size;
         keep(texture);
         show();
 

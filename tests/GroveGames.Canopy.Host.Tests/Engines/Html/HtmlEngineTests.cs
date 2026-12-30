@@ -179,6 +179,34 @@ public sealed class HtmlEngineTests : IAsyncLifetime
             _stream.SetView(size.Width, size.Height, 2);
             await WaitForGameAsync(new GameSize(size.Width * 2, size.Height * 2));
         }
+
+        for (var turn = 0; turn < 4; turn++)
+        {
+            for (var step = 1; step <= 12; step++)
+            {
+                _stream.SetView(390 + (turn * 150) + (step * 14), 844 - (step * 9), 2);
+                await Task.Delay(16, Token);
+            }
+
+            var last = new GameSize((390 + (turn * 150) + (12 * 14)) * 2, (844 - (12 * 9)) * 2);
+            await WaitForGameAsync(last);
+            await Task.Delay(300, Token);
+            _ = _stream.TryTakeFrame(ref _frame, out _);
+            await WaitForFrameAsync(last);
+            Assert.True(_frame[Nv12Picture.HeaderSize + (last.Width * last.Height) - 1] > 100, "The game left the picture.");
+        }
+    }
+
+    [Fact]
+    public async Task SetView_LargerThanTheWindow_ShowsThePageSmaller()
+    {
+        await OpenAsync();
+        _stream.SetView(2048, 1024, 2);
+
+        await WaitForFrameAsync(new GameSize(2048, 1024));
+
+        _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
+        await WaitForLogAsync("pointerdown   1024 512 0");
     }
 
     [Fact]
@@ -245,17 +273,17 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         await OpenAsync();
         await WaitForLogAsync("size 390 844 1");
         await WaitForFrameAsync(new GameSize(390, 844));
-        _stream.SetView(1500, 1500, 2);
+        _stream.SetView(1024, 1024, 2);
 
-        await _engine.ResizeAsync(_directory, new GameSize(1080, 1920), Token);
-        await WaitForFrameAsync(new GameSize(2160, 3840));
+        await _engine.ResizeAsync(_directory, new GameSize(1024, 2048), Token);
+        await WaitForFrameAsync(new GameSize(1024, 2048));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
-        await WaitForLogAsync("pointerdown   540 960 0");
+        await WaitForLogAsync("pointerdown   512 1024 0");
 
         await _engine.ResizeAsync(_directory, default, Token);
-        await WaitForFrameAsync(new GameSize(3000, 3000));
+        await WaitForFrameAsync(new GameSize(2048, 2048));
         _stream.SendPointer(GamePointerPhase.Pressed, GamePointerButton.Left, 0.5, 0.5);
-        await WaitForLogAsync("pointerdown   750 750 0");
+        await WaitForLogAsync("pointerdown   512 512 0");
     }
 
     [Fact]
