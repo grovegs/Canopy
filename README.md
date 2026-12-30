@@ -46,10 +46,6 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
   <img src="docs/images/phone.png" width="760" alt="Canopy on a phone: the list of tabs, a chat, and the game being played" />
 </p>
 
-<p align="center">
-  Get the app for your phone or tablet: <a href="https://apps.apple.com/app/id6853216088">App Store</a> · <a href="https://play.google.com/store/apps/details?id=com.grovegames.canopy">Google Play</a>
-</p>
-
 ## What works today
 
 ### Game engines
@@ -88,7 +84,14 @@ You install the agent and sign in with your own account. All but Claude Code con
     git clone https://github.com/grovegs/Canopy.git
     ```
 
-The game starts once you are signed in to Claude, which Canopy helps with. Then write in the chat, for example "make the fox jump higher". To play from your phone, get the app from the [App Store](https://apps.apple.com/app/id6853216088) or [Google Play](https://play.google.com/store/apps/details?id=com.grovegames.canopy) and [connect it](docs/install.md#4-connect-another-device). To use Canopy with your own Unity or Godot project, see the [installation guide](docs/install.md). It also says how to build Canopy yourself.
+The game starts once you are signed in to Claude, which Canopy helps with. Then write in the chat, for example "make the fox jump higher". To use Canopy with your own Unity or Godot project, see the [installation guide](docs/install.md). It also says how to build Canopy yourself.
+
+To play from your phone or tablet too, get the app and [connect it to your computer](docs/install.md#4-connect-another-device):
+
+<p>
+  <a href="https://apps.apple.com/app/id6853216088"><img src="https://toolbox.marketingtools.apple.com/api/badges/download-on-the-app-store/black/en-us" height="40" align="middle" alt="Download on the App Store" /></a>
+  <a href="https://play.google.com/store/apps/details?id=com.grovegames.canopy"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="59" align="middle" alt="Get it on Google Play" /></a>
+</p>
 
 ## Contributing
 
