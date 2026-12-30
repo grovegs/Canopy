@@ -9,7 +9,7 @@ namespace GroveGames.Canopy.App.Chats;
 internal sealed class ProjectLabel : Decorator
 {
     private const string BranchIcon = "M4,5 V11 M12,5 V6 Q12,8 10,8 H4 M4,1 A2,2 0 1 1 4,5 A2,2 0 1 1 4,1 M4,11 A2,2 0 1 1 4,15 A2,2 0 1 1 4,11 M12,1 A2,2 0 1 1 12,5 A2,2 0 1 1 12,1";
-    private const double PartSpacing = 10;
+    private const double PartSpacing = 14;
     private const double MaxNameWidth = 160;
 
     private readonly WorkspaceInfo _info;
@@ -72,9 +72,6 @@ internal sealed class ProjectLabel : Decorator
 
         if (branch is not null)
         {
-            var line = new Border { Width = 1, Height = 12, VerticalAlignment = VerticalAlignment.Center };
-            line.Classes.Add("separator");
-            choice.Children.Add(line);
             choice.Children.Add(branch);
         }
 
