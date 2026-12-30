@@ -14,8 +14,6 @@ namespace GroveGames.Canopy.App.Chats;
 internal sealed class UsageButton : Button
 {
     private const int LowLeft = 20;
-    private const double SmallRing = 16;
-    private const double LargeRing = 32;
     private const double FullTurn = 360;
     private const double MenuWidth = 250;
 
@@ -30,25 +28,26 @@ internal sealed class UsageButton : Button
 
     protected override Type StyleKeyOverride => typeof(Button);
 
-    public UsageButton(IWorkspace workspace, bool hasNumber, TimeProvider timeProvider)
+    public UsageButton(IWorkspace workspace, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _workspace = workspace;
         _timeProvider = timeProvider;
-        var size = hasNumber ? LargeRing : SmallRing;
-        var ring = new Ellipse { Width = size, Height = size };
+        var ring = new Ellipse();
         ring.Classes.Add("usage");
-        _left = new Arc { Width = size, Height = size, StartAngle = -FullTurn / 4 };
+        _left = new Arc { StartAngle = -FullTurn / 4 };
         _left.Classes.Add("usage");
-        _number = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsVisible = hasNumber };
+        _number = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _items = new StackPanel { Spacing = 14, Width = MenuWidth, Margin = new Thickness(8, 4) };
-        var flyout = new Flyout { Content = _items, Placement = hasNumber ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.TopEdgeAlignedRight };
+        var flyout = new Flyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
         flyout.Opening += (_, _) => ShowItems();
         Flyout = flyout;
         Content = new Panel { Children = { ring, _left, _number } };
-        Classes.AddRange(hasNumber ? ["round", "quiet"] : ["pill", "quiet"]);
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        Classes.AddRange(["round", "quiet"]);
         workspace.StateChanged += ShowLeft;
         ShowLeft();
     }

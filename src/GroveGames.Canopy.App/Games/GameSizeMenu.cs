@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using GroveGames.Canopy.Host.Games;
@@ -19,13 +20,13 @@ internal sealed class GameSizeMenu : UserControl
     {
         _items = new StackPanel { Spacing = 2 };
         _text = new TextBox { PlaceholderText = "1080x1920" };
-        _error = new TextBlock { Text = "Write a size from 64 to 8192, such as 1080x1920.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+        _error = new TextBlock { Text = "Write a size from 64 to 8192, such as 1080x1920.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8, 0, 8, 7), IsVisible = false };
         _error.Classes.Add("secondary");
         var add = new Button { Content = "Add" };
         add.Click += (_, _) => Add();
         _text.KeyDown += OnKeyDown;
         Grid.SetColumn(add, 1);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6, Children = { _text, add } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6, Margin = new Thickness(8, 2, 8, 7), Children = { _text, add } };
         Content = new StackPanel { Spacing = 6, Children = { _items, new Separator(), row, _error } };
     }
 

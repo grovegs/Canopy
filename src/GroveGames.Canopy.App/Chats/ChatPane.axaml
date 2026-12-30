@@ -4,7 +4,7 @@
              xmlns:chats="using:GroveGames.Canopy.App.Chats"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
-    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="20,12,12,8">
+    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="20,8,12,8">
       <Button x:Name="LeaveButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back to the list" IsVisible="False">
         <Path Data="M7,1 L1,7 L7,13" />
       </Button>
@@ -15,7 +15,7 @@
           <TextBlock x:Name="HeaderDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="False" />
         </StackPanel>
       </DockPanel>
-      <Decorator x:Name="HeaderUsageHost" Grid.Column="2" Margin="12,0,8,0" />
+      <Decorator x:Name="UsageHost" Grid.Column="2" Margin="12,0,8,0" />
       <Decorator x:Name="MenuHost" Grid.Column="3" />
     </Grid>
 
@@ -40,7 +40,7 @@
         <app:Spinner x:Name="ConnectionWaiting" Margin="20,4,-10,8" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock x:Name="Activity" Grid.Column="1" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" IsVisible="False" />
         <TextBlock x:Name="SendingText" Grid.Column="1" Classes="secondary late" Text="Sending…" Margin="20,4,12,8" VerticalAlignment="Center" IsVisible="False" />
-        <Button x:Name="RetryButton" Grid.Column="2" Content="Try again" Margin="0,0,12,8" VerticalAlignment="Center" IsVisible="False" />
+        <Button x:Name="RetryButton" Grid.Column="2" Content="Try again" Margin="0,2,12,6" VerticalAlignment="Center" IsVisible="False" />
         <Decorator x:Name="GameHost" Grid.Column="3">
           <Button x:Name="GameButton" Classes="quiet" Margin="12,0,12,4" Padding="8,10" AutomationProperties.Name="Show the game" IsVisible="False">
             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -84,7 +84,7 @@
           </Grid>
           <WrapPanel x:Name="Files" Margin="4,4,0,0" IsVisible="False" />
           <Decorator x:Name="SuggestionsHost" />
-          <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+          <Grid x:Name="InputGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
             <TextBox x:Name="Input" Grid.Row="1" Grid.Column="1" Classes="chat" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" PlaceholderText="Describe a change" />
             <Button x:Name="AddFileButton" Grid.Row="1" Classes="round" VerticalAlignment="Bottom" AutomationProperties.Name="Add files" ToolTip.Tip="Add files. You can also drop or paste them here.">
               <Path Data="M7,1 V13 M1,7 H13" />
@@ -102,11 +102,10 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Grid x:Name="BelowRow" Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto" MaxWidth="776" Margin="12,-6,12,8">
+      <Grid x:Name="BelowRow" Grid.Row="4" ColumnDefinitions="Auto,Auto,*" MaxWidth="776" Margin="12,-6,12,8">
         <Decorator x:Name="SizeHost" />
         <Decorator x:Name="BelowModeHost" Grid.Column="1" />
         <Decorator x:Name="BelowOptionsHost" Grid.Column="2" HorizontalAlignment="Right" />
-        <Decorator x:Name="BelowUsageHost" Grid.Column="3" />
       </Grid>
     </Grid>
 

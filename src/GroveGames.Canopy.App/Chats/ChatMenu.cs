@@ -26,8 +26,8 @@ internal sealed class ChatMenu : Button
         _flyout = new Flyout { Content = _rows, Placement = PlacementMode.BottomEdgeAlignedRight };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
-        Content = CreateDrawing(Dots, 2.6);
-        Classes.Add("quiet");
+        Content = CreateDrawing(Dots, 3.2);
+        Classes.Add("round");
         AutomationProperties.SetName(this, "More");
         ToolTip.SetTip(this, "More");
     }

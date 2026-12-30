@@ -36,6 +36,6 @@ public sealed partial class ComputersMenu : UserControl
 
     private void AddItem(string label, string state, bool isSelected, Action action, Action? remove = null)
     {
-        Items.Children.Add(MenuRow.Create(label, state, isSelected, action, remove));
+        Items.Children.Add(MenuRow.Create(label, string.Empty, isSelected, action, remove, state));
     }
 }

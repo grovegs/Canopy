@@ -6,6 +6,8 @@
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
+    <Thickness x:Key="ButtonPadding">8,6</Thickness>
+    <Thickness x:Key="ToolTipBorderThemePadding">8,6</Thickness>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#101412" />
     <SolidColorBrush x:Key="RaisedBrush" Color="#1A231D" />
     <SolidColorBrush x:Key="CodeBrush" Color="#0A0D0B" />
@@ -58,13 +60,16 @@
   <Style Selector="Border.tab">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="12,4,4,4" />
+    <Setter Property="Padding" Value="10,4,4,4" />
     <Style Selector="^:pointerover">
       <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
     </Style>
     <Style Selector="^.selected">
       <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
     </Style>
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="Padding" Value="11,6" />
   </Style>
   <Style Selector="Border.tab Path">
     <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
