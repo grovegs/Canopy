@@ -13,10 +13,22 @@ const allowed = new Set([
 const frame = (width, height) =>
     `data:text/html,${encodeURIComponent(`<body style="margin:0;background:#000;overflow:hidden"><webview src="about:blank" style="position:fixed;width:${width}px;height:${height}px"></webview>`)}`;
 const patience = 2000;
+const framesUntilShown = 5;
 const room = 2048;
 const whenDrawn = `new Promise((drawn) => {
     const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
     document.readyState === "complete" ? draw() : addEventListener("load", draw);
+})`;
+const whenRedrawn = ({ width }, zoom) => `new Promise((drawn) => {
+    let left = ${framesUntilShown};
+    const check = () => {
+        const isFitted =
+            Math.abs(devicePixelRatio - ${zoom}) < 0.01 &&
+            Math.abs(innerWidth * ${zoom} - ${width}) < ${zoom} + 1;
+        left -= isFitted ? 1 : 0;
+        left ? requestAnimationFrame(check) : drawn();
+    };
+    check();
 })`;
 const whenFitted = ({ width, height }) => `(async () => {
     const next = () => new Promise((done) => {
@@ -43,6 +55,7 @@ let newest = null;
 let isWanted = true;
 let isPaused = false;
 let isResizing = false;
+let isFitted = true;
 let view = null;
 let shown = null;
 let whenPainted = null;
@@ -95,15 +108,32 @@ async function resize() {
             continue;
         }
 
+        isFitted = false;
+        contents.startPainting();
+        await waitForGame(whenRedrawn(next, zoom));
+        isFitted = true;
         const painted = new Promise((done) => {
             whenPainted = done;
         });
-        contents.startPainting();
         contents.invalidate();
         await Promise.race([painted, delay(100)]);
     }
 
     isResizing = false;
+
+    if (!isPaused) {
+        contents.startPainting();
+        contents.invalidate();
+    }
+}
+
+function waitForGame(expression) {
+    return Promise.race([
+        game?.debugger
+            .sendCommand("Runtime.evaluate", { awaitPromise: true, expression })
+            .catch(() => delay(patience)),
+        delay(patience),
+    ]);
 }
 
 function open() {
@@ -158,7 +188,7 @@ function open() {
     contents.on("paint", (event, _area, image) => {
         whenPainted?.();
 
-        if (!isDrawn) {
+        if (!isDrawn || !isFitted) {
             event.texture?.release();
             return;
         }
@@ -199,15 +229,7 @@ function start(contents) {
 
         const visit = ++visits;
         isDrawn = false;
-        await Promise.race([
-            game.debugger
-                .sendCommand("Runtime.evaluate", {
-                    awaitPromise: true,
-                    expression: whenDrawn,
-                })
-                .catch(() => delay(patience)),
-            delay(patience),
-        ]);
+        await waitForGame(whenDrawn);
 
         if (visit !== visits) {
             return;
