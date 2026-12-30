@@ -8,6 +8,7 @@ namespace GroveGames.Canopy.App.Chats;
 internal sealed class AttachedFile : Border
 {
     private readonly CancellationTokenSource _source;
+    private readonly Spinner _waiting;
     private string? _path;
 
     public string? Path => _path;
@@ -27,8 +28,9 @@ internal sealed class AttachedFile : Border
         remove.Classes.Add("quiet");
         AutomationProperties.SetName(remove, $"Remove {name}");
         remove.Click += (_, _) => RemoveRequested?.Invoke(this);
-        Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { text, remove } };
-        Opacity = 0.5;
+        _waiting = new Spinner { VerticalAlignment = VerticalAlignment.Center };
+        _waiting.Classes.Add("late");
+        Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _waiting, text, remove } };
         Classes.Add("file");
         ToolTip.SetTip(this, name);
     }
@@ -38,7 +40,7 @@ internal sealed class AttachedFile : Border
         ArgumentException.ThrowIfNullOrEmpty(path);
 
         _path = path;
-        Opacity = 1;
+        _waiting.IsVisible = false;
     }
 
     public void Cancel()

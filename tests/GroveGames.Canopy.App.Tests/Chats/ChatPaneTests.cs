@@ -11,6 +11,7 @@ using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -205,6 +206,126 @@ public sealed class ChatPaneTests
             _settings.Add(string.Join(" ", options.Settings.Select(static setting => $"{setting.Id}={setting.Value}")));
             return Task.FromResult<IAgentSession>(_session);
         }
+    }
+
+    private sealed class TestSlowWorkspace : IWorkspace
+    {
+        private readonly WorkspaceInfo _info;
+        private readonly WorkspaceState _state;
+        private readonly TaskCompletionSource<bool> _asked;
+        private readonly TaskCompletionSource<string?> _added;
+        private readonly TaskCompletionSource<ImmutableArray<SavedChat>> _saved;
+
+        public WorkspaceInfo Info => _info;
+        public WorkspaceState State => _state;
+        public IReadOnlyList<ChatMessage> Messages => [];
+        public TaskCompletionSource<bool> Asked => _asked;
+        public TaskCompletionSource<string?> Added => _added;
+        public TaskCompletionSource<ImmutableArray<SavedChat>> Saved => _saved;
+
+        public event Action? StateChanged { add { } remove { } }
+        public event Action<int>? MessagesChanged { add { } remove { } }
+
+        public TestSlowWorkspace()
+        {
+            _info = new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty);
+            _state = new WorkspaceState("Game", string.Empty, true, false, false, false, true, false, string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), null, null, []);
+            _asked = new TaskCompletionSource<bool>();
+            _added = new TaskCompletionSource<string?>();
+            _saved = new TaskCompletionSource<ImmutableArray<SavedChat>>();
+        }
+
+        public IGameStream? OpenGame()
+        {
+            return null;
+        }
+
+        public Task<bool> AskAsync(string text, ImmutableArray<string> files = default, int place = 0)
+        {
+            return _asked.Task;
+        }
+
+        public Task<string?> AddFileAsync(string path, CancellationToken cancellationToken)
+        {
+            return _added.Task;
+        }
+
+        public Task<ImmutableArray<AgentCommand>> GetCommandsAsync()
+        {
+            return Task.FromResult<ImmutableArray<AgentCommand>>([]);
+        }
+
+        public Task<ImmutableArray<string>> FindFilesAsync(string text)
+        {
+            return Task.FromResult<ImmutableArray<string>>([]);
+        }
+
+        public Task<bool> TakeBackAsync(int id)
+        {
+            return Task.FromResult(false);
+        }
+
+        public Task<ImmutableArray<SavedChat>> GetSavedAsync()
+        {
+            return _saved.Task;
+        }
+
+        public Task<byte[]?> ReadIconAsync()
+        {
+            return Task.FromResult<byte[]?>(null);
+        }
+
+        public void Resize(GameSize size)
+        {
+        }
+
+        public void Start()
+        {
+        }
+
+        public void Choose(string optionId, string value)
+        {
+        }
+
+        public void Interrupt()
+        {
+        }
+
+        public void SendNow()
+        {
+        }
+
+        public void Run(int actionId)
+        {
+        }
+
+        public void Answer(string permissionId, AgentPermissionAnswer answer)
+        {
+        }
+
+        public void Rename(string name)
+        {
+        }
+
+        public void StartNew()
+        {
+        }
+
+        public void OpenSaved(string chatId)
+        {
+        }
+    }
+
+    private static Task RunSlowAsync(Func<Window, TestSlowWorkspace, Task> test)
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var workspace = new TestSlowWorkspace();
+            var window = new Window { Width = 400, Height = 700, Content = new ChatPane(workspace) };
+            window.Show();
+            await test(window, workspace);
+            window.Close();
+        });
     }
 
     private static void ClickFirstWaiting(Window window, string label)
@@ -1335,6 +1456,76 @@ public sealed class ChatPaneTests
 
             await WaitForAsync(() => agent.Session.Calls.Contains("send second"));
             Assert.Single(agent.Resumed);
+        });
+    }
+
+    [Fact]
+    public Task Send_NotArrived_SaysItIsSendingAndGivesTheTextBack()
+    {
+        return RunSlowAsync(async (window, workspace) =>
+        {
+            var input = window.GetLogicalDescendants().OfType<TextBox>().First(static box => box.IsShown());
+            input.Text = "first";
+            Click(window, "Send");
+            Assert.Contains("Sending…", VisibleText(window));
+            input.Text = "second";
+
+            workspace.Asked.SetResult(false);
+
+            await WaitForAsync(() => input.Text == "first\nsecond");
+            Assert.DoesNotContain("Sending…", VisibleText(window));
+            Assert.All(window.GetLogicalDescendants().OfType<TextBlock>().Where(static text => text.IsShown()), static text => Assert.Equal(1, text.Opacity));
+        });
+    }
+
+    [Fact]
+    public Task Send_TakesLong_ShowsItAfterAWhile()
+    {
+        return RunSlowAsync(async (window, workspace) =>
+        {
+            window.GetLogicalDescendants().OfType<TextBox>().First(static box => box.IsShown()).Text = "first";
+            Click(window, "Send");
+            var text = window.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Text == "Sending…");
+            window.CaptureRenderedFrame();
+            Assert.Equal(0, text.Opacity);
+
+            await WaitForAsync(() =>
+            {
+                window.CaptureRenderedFrame();
+                return text.Opacity == 1;
+            });
+        });
+    }
+
+    [Fact]
+    public Task File_StillOnItsWay_IsWaitedForBeforeSending()
+    {
+        return RunSlowAsync(async (window, workspace) =>
+        {
+            var path = Path.GetTempFileName();
+            await DropAsync(window, path);
+            await WaitForAsync(() => VisibleText(window).Contains(Path.GetFileName(path)));
+            Assert.False(FindButton(window, "Send").IsEnabled);
+
+            workspace.Added.SetResult(path);
+
+            await WaitForAsync(() => FindButton(window, "Send").IsEnabled);
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Spinner>(), static spinner => spinner.IsShown());
+            File.Delete(path);
+        });
+    }
+
+    [Fact]
+    public Task History_Opened_SaysThatItLoadsAndThatItIsEmpty()
+    {
+        return RunSlowAsync(async (window, workspace) =>
+        {
+            ClickMenuItem(window, "History");
+            Assert.Contains("Loading…", VisibleText(window));
+
+            workspace.Saved.SetResult([]);
+
+            await WaitForAsync(() => VisibleText(window).Contains("No earlier chats."));
         });
     }
 }

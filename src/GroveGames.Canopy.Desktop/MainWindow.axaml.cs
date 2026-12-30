@@ -199,11 +199,13 @@ public sealed partial class MainWindow : Window
         }
 
         _isWaitingToClose = true;
+        QuitPanel.IsVisible = true;
         var waiting = await _workspaces.QuitAsync(answered, answer);
         _isWaitingToClose = false;
 
         if (waiting is not null)
         {
+            QuitPanel.IsVisible = false;
             LeaveSettings();
             LeavePage();
             _here.Select(waiting);
@@ -436,8 +438,10 @@ public sealed partial class MainWindow : Window
     {
         foreach (var (computer, pane) in _panes)
         {
-            pane.SetConnected(computer != _computer || !_connection.IsLost);
+            pane.SetLost(computer == _computer && _connection.IsLost ? computer : null);
         }
+
+        ConnectionHost.IsVisible = Shown.Selected is null;
     }
 
     private void UpdatePanes()
@@ -452,6 +456,7 @@ public sealed partial class MainWindow : Window
             var pane = new WorkspacesPane(computer.Workspaces, computer.Name, _layout);
             pane.ConfirmRequested += Confirm;
             pane.StateChanged += ShowWaiting;
+            pane.SelectionChanged += ShowConnection;
             computer.Workspaces.Changed += ShowRemote;
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);

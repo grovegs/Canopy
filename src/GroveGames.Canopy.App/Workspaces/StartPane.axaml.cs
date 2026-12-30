@@ -14,6 +14,7 @@ public sealed partial class StartPane : UserControl
     private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
     private bool _isShowingProjects;
+    private string? _opening;
 
     public bool IsShowingProjects => _isShowingProjects;
 
@@ -73,13 +74,34 @@ public sealed partial class StartPane : UserControl
     public void ShowProgress(string title)
     {
         Reset(title, string.Empty);
+        Waiting.IsVisible = true;
     }
 
-    private static Grid CreateText(RecentProject project, TextBlock path)
+    public void SetOpening(string? directory)
+    {
+        if (_opening == directory)
+        {
+            return;
+        }
+
+        _opening = directory;
+        RecentList.IsEnabled = directory is null;
+        ShowRecent();
+    }
+
+    private static Grid CreateText(RecentProject project, TextBlock path, bool isOpening)
     {
         var text = new StackPanel { Spacing = 2, Children = { new TextBlock { Text = project.Name, TextTrimming = TextTrimming.CharacterEllipsis }, path } };
         Grid.SetColumn(text, 1);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { text } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { text } };
+
+        if (isOpening)
+        {
+            var waiting = new Spinner { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            waiting.Classes.Add("late");
+            Grid.SetColumn(waiting, 2);
+            row.Children.Add(waiting);
+        }
 
         if (project.EngineIcon.Length > 0)
         {
@@ -117,7 +139,7 @@ public sealed partial class StartPane : UserControl
 
             var path = new TextBlock { Text = project.Directory, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
             path.Classes.Add("secondary");
-            var button = CreateButton(CreateText(project, path), () => Choose(project));
+            var button = CreateButton(CreateText(project, path, project.Directory == _opening), () => Choose(project));
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Classes.Add("row");
             RecentList.Children.Add(button);
@@ -131,6 +153,7 @@ public sealed partial class StartPane : UserControl
         _isShowingProjects = false;
         TitleText.Text = title;
         BodyText.Text = text;
+        Waiting.IsVisible = false;
         Actions.Children.Clear();
         RecentList.Children.Clear();
         RecentTitle.IsVisible = false;

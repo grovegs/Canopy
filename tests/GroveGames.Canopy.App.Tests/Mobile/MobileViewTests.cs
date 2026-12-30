@@ -293,19 +293,9 @@ public sealed class MobileViewTests
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    private static ConnectionBar FindBar(Window window)
+    private static double GetTop(Window window, string name)
     {
-        return window.GetLogicalDescendants().OfType<ConnectionBar>().Single(static bar => bar.IsShown());
-    }
-
-    private static ScrollViewer FindMessages(Window window)
-    {
-        return window.GetLogicalDescendants().OfType<ScrollViewer>().Single(static scroller => scroller.Name == "Scroller" && scroller.IsShown());
-    }
-
-    private static Rect GetArea(Window window, Control control)
-    {
-        return new Rect(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+        return window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name && control.IsShown()).TranslatePoint(default, window)!.Value.Y;
     }
 
     private static bool ShowsText(Window window, string part)
@@ -756,17 +746,19 @@ public sealed class MobileViewTests
             await WaitForAsync(() => FindInput(window) is not null);
             FindInput(window)!.Text = "Make it faster";
             Assert.True(Find(window, "Send")!.IsEnabled);
+            window.UpdateLayout();
+            var places = (GetTop(window, "LeaveButton"), GetTop(window, "Scroller"), GetTop(window, "MessageBox"));
             await access.TurnOffAsync();
 
             await WaitForAsync(() => !Find(window, "Send")!.IsEnabled);
             Assert.True(ShowsChat(window));
             Assert.Equal("Make it faster", FindInput(window)!.Text);
-            await WaitForAsync(() => ShowsText(window, "Studio Mac cannot be reached"));
+            await WaitForAsync(() => ShowsText(window, "Not connected"));
             Assert.True(ShowsChat(window));
             Assert.NotNull(Find(window, "Try again"));
             Assert.Null(Find(window, "Remove this computer"));
             window.UpdateLayout();
-            Assert.True(GetArea(window, FindBar(window)).Bottom <= GetArea(window, FindMessages(window)).Top);
+            Assert.Equal(places, (GetTop(window, "LeaveButton"), GetTop(window, "Scroller"), GetTop(window, "MessageBox")));
 
             view.Leave();
             _time.Skip(TimeSpan.FromMinutes(30));
@@ -800,9 +792,10 @@ public sealed class MobileViewTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task TryAgain_Touched_ShowsThatItTries(bool isInChat)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task TryAgain_Touched_ShowsThatItTries(bool isInChat, bool isOnGame)
     {
         return RunAsync(async (window, _, access, _) =>
         {
@@ -810,6 +803,11 @@ public sealed class MobileViewTests
             {
                 Click(FindTab(window)!);
                 await WaitForAsync(() => FindInput(window) is not null);
+            }
+
+            if (isOnGame)
+            {
+                Click(window, "Show the game");
             }
 
             await access.TurnOffAsync();

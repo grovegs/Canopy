@@ -129,6 +129,7 @@ public sealed class MainWindowTests
         private readonly List<string> _calls;
         private readonly Queue<EngineResult> _openResults;
         private TaskCompletionSource<EngineResult> _change;
+        private Task _closing;
         private bool _isUnsaved;
 
         public string Name => "Engine";
@@ -142,6 +143,7 @@ public sealed class MainWindowTests
             _calls = [];
             _openResults = new Queue<EngineResult>();
             _change = new TaskCompletionSource<EngineResult>();
+            _closing = Task.CompletedTask;
         }
 
         public void Crash()
@@ -210,11 +212,17 @@ public sealed class MainWindowTests
             return Task.CompletedTask;
         }
 
-        public Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
+        public void HoldClosing(Task closing)
         {
+            _closing = closing;
+        }
+
+        public async Task<EngineResult> CloseAsync(string directory, string answer, CancellationToken cancellationToken)
+        {
+            await _closing;
             _calls.Add($"close {Path.GetFileName(directory)} {answer}".TrimEnd());
             _isUnsaved &= answer.Length == 0;
-            return Task.FromResult(_isUnsaved ? Ask("A.unity", EngineChoiceKind.Answer, "Close without saving", "discard") : EngineResult.Closed());
+            return _isUnsaved ? Ask("A.unity", EngineChoiceKind.Answer, "Close without saving", "discard") : EngineResult.Closed();
         }
     }
 
@@ -660,6 +668,7 @@ public sealed class MainWindowTests
             window.Close();
             Click(window, "Quit");
             await WaitForAsync(() => IsShown(window, "A.unity"));
+            Assert.False(IsShown(window, "Closing your engines…"));
             Click(window, "Close without saving");
 
             await WaitForAsync(() => isClosed);
@@ -667,6 +676,27 @@ public sealed class MainWindowTests
             window = Open(root, engine, null);
             Assert.Equal(["One"], Tabs(window));
             await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task Quit_SlowEngine_SaysWhatItWaitsFor()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            var closing = new TaskCompletionSource();
+            var isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            await WaitForAsync(() => IsShown(window, "Engine is ready"));
+            engine.HoldClosing(closing.Task);
+
+            window.Close();
+            Click(window, "Quit");
+            Assert.True(IsShown(window, "Closing your engines…"));
+
+            closing.SetResult();
+            await WaitForAsync(() => isClosed);
         });
     }
 

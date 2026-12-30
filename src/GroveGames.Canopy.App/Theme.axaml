@@ -195,6 +195,12 @@
   <Style Selector="Button.round:disabled">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
+  <Style Selector="Button.pill:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+  </Style>
+  <Style Selector="Button.pill:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
   <Style Selector="Button.menu.selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
   </Style>
@@ -221,5 +227,13 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
+  </Style>
+  <Style Selector=":is(Control).late[IsVisible=True]">
+    <Style.Animations>
+      <Animation Delay="0:0:0.7" Duration="0:0:0.2" FillMode="Both">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
   </Style>
 </Styles>

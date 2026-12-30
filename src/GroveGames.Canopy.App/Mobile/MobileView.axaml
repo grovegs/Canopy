@@ -77,7 +77,7 @@
         </StackPanel>
       </Grid>
       <Panel x:Name="Pages" Grid.Row="1" />
-      <Decorator x:Name="ConnectionHost" Grid.Row="1" />
+      <Decorator x:Name="ConnectionHost" Grid.Row="1" Margin="12,4" />
     </Grid>
     <mobile:WelcomePage x:Name="Welcome" IsVisible="False" />
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">

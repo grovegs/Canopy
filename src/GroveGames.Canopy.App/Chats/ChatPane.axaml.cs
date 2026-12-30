@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Chats;
@@ -21,10 +22,10 @@ public sealed partial class ChatPane : UserControl
     private const double MinInputHeight = 120;
     private const double MaxInputShare = 0.4;
     private const double EndDistance = 120;
-    private const double HeaderSpace = 8;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
+    private static readonly WorkspaceNotice s_lost = new("Not connected", "This goes on when the computer is back.", []);
     private static readonly bool s_isPhone = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
 
     private readonly IWorkspace _workspace;
@@ -42,6 +43,9 @@ public sealed partial class ChatPane : UserControl
     private int _firstNew;
     private bool _isSending;
     private bool _isUsable;
+    private bool _isAsking;
+    private RemoteComputer? _lost;
+    private RemoteComputerStatus _lostStatus;
     private bool _isPastingText;
     private bool _isGameElsewhere;
 
@@ -79,6 +83,7 @@ public sealed partial class ChatPane : UserControl
         _mode = new ModeButton(workspace);
         ModeHost.Child = _mode;
         SendButton.Click += OnSendClick;
+        RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => _workspace.Interrupt();
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         SendNowButton.Click += (_, _) => _workspace.SendNow();
@@ -110,23 +115,22 @@ public sealed partial class ChatPane : UserControl
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
     }
 
-    internal void SetUsable(bool isUsable)
+    internal void SetUsable(bool isUsable, RemoteComputer? lost, RemoteComputerStatus lostStatus)
     {
-        if (_isUsable == isUsable)
-        {
-            return;
-        }
-
+        var isBack = _lost is not null && lost is null;
+        _lost = lost;
+        _lostStatus = lostStatus;
         _isUsable = isUsable;
-        SendButton.IsEnabled = StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
+        ShowSending();
+        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = isUsable;
         PermissionButtons.IsEnabled = WaitingPanel.IsEnabled = StartActions.IsEnabled = HistoryList.IsEnabled = _menu.IsEnabled = isUsable;
+        HistoryText.IsVisible &= lost is null;
         ShowState();
-    }
 
-    internal void SetInset(double inset)
-    {
-        var margin = HeaderRow.Margin;
-        HeaderRow.Margin = new Thickness(margin.Left, margin.Top, margin.Right, HeaderSpace + inset);
+        if (isBack && HistoryView.IsVisible)
+        {
+            ShowSaved(true);
+        }
     }
 
     internal void ShowGameButton(bool isShown)
@@ -205,10 +209,9 @@ public sealed partial class ChatPane : UserControl
     {
         var state = _workspace.State;
         var wasShown = ChatView.IsVisible;
-        ShowNotice(state.Agent);
+        ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);
-        Activity.Text = state.Activity;
-        Activity.IsVisible = state.IsWorking && _isUsable;
+        ShowActivity(state);
         StopButton.IsVisible = state.IsWorking;
         ShowMessageBox();
 
@@ -231,6 +234,23 @@ public sealed partial class ChatPane : UserControl
         {
             Input.Focus();
         }
+    }
+
+    private void ShowSending()
+    {
+        SendButton.IsEnabled = _isUsable && !Files.Children.OfType<AttachedFile>().Any(static file => file.Path is null);
+    }
+
+    private void ShowActivity(WorkspaceState state)
+    {
+        var isOffline = _lost is not null && _lostStatus == RemoteComputerStatus.Offline;
+        var isSending = _isAsking && _lost is null && !state.IsWorking;
+        Activity.Text = isOffline ? "Not connected" : _lost is not null ? "Reconnecting…" : state.Activity;
+        SendingText.IsVisible = isSending;
+        Activity.IsVisible = _lost is not null || (state.IsWorking && _isUsable);
+        ConnectionWaiting.IsVisible = _lost is not null && !isOffline;
+        RetryButton.IsVisible = isOffline;
+        GameHost.IsVisible = _lost is null;
     }
 
     private void ShowWaiting(ImmutableArray<WaitingMessage> queue)
@@ -460,12 +480,14 @@ public sealed partial class ChatPane : UserControl
     {
         HistoryView.IsVisible = isShown;
         HistoryList.Children.Clear();
+        HistoryText.IsVisible = HistoryWaiting.IsVisible = false;
 
         if (!isShown)
         {
             return;
         }
 
+        HistoryWaiting.IsVisible = true;
         var saved = await _workspace.GetSavedAsync();
 
         if (!HistoryView.IsVisible)
@@ -474,6 +496,8 @@ public sealed partial class ChatPane : UserControl
         }
 
         HistoryList.Children.Clear();
+        HistoryWaiting.IsVisible = false;
+        HistoryText.IsVisible = saved.IsEmpty && _lost is null;
 
         foreach (var chat in saved)
         {
@@ -514,9 +538,12 @@ public sealed partial class ChatPane : UserControl
             TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
         }
 
-        _isSending = true;
-        var isSent = await _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)], _edited?.Id ?? 0);
-        _isSending = false;
+        _isSending = _isAsking = true;
+        var asking = _workspace.AskAsync(text, [.. files.Select(static file => file.Path!)], _edited?.Id ?? 0);
+        ShowActivity(_workspace.State);
+        var isSent = await asking;
+        _isSending = _isAsking = false;
+        ShowActivity(_workspace.State);
 
         if (isSent)
         {
@@ -528,16 +555,20 @@ public sealed partial class ChatPane : UserControl
             EndEdit();
         }
 
-        if (!isSent && string.IsNullOrEmpty(Input.Text))
+        if (!isSent)
         {
-            Input.Text = text;
+            Input.Text = string.IsNullOrEmpty(Input.Text) ? text : $"{text}\n{Input.Text}";
         }
     }
 
-    private async Task AddFileAsync(string path)
+    private Task AddFileAsync(string path)
     {
         FileError.IsVisible = false;
-        var file = ShowFile(path);
+        return AddFileAsync(path, ShowFile(path));
+    }
+
+    private async Task AddFileAsync(string path, AttachedFile file)
+    {
         var added = await _workspace.AddFileAsync(path, file.Removed);
 
         if (file.Removed.IsCancellationRequested)
@@ -555,10 +586,13 @@ public sealed partial class ChatPane : UserControl
         }
 
         file.SetPath(added);
+        ShowSending();
     }
 
     private async Task AddPickedFileAsync(IStorageFile picked)
     {
+        FileError.IsVisible = false;
+        var file = ShowFile(picked.Name);
         var folder = Directory.CreateTempSubdirectory("canopy-");
 
         try
@@ -568,13 +602,17 @@ public sealed partial class ChatPane : UserControl
             await using (var source = await picked.OpenReadAsync())
             await using (var target = File.Create(path))
             {
-                await source.CopyToAsync(target);
+                await source.CopyToAsync(target, file.Removed);
             }
 
-            await AddFileAsync(path);
+            await AddFileAsync(path, file);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            RemoveFile(file);
             FileError.Text = $"{picked.Name} could not be read.";
             FileError.IsVisible = true;
         }
@@ -591,6 +629,7 @@ public sealed partial class ChatPane : UserControl
         file.RemoveRequested += RemoveFile;
         Files.Children.Add(file);
         Files.IsVisible = true;
+        ShowSending();
         ShowMessageBox();
         return file;
     }
@@ -600,6 +639,7 @@ public sealed partial class ChatPane : UserControl
         file.Cancel();
         Files.Children.Remove(file);
         Files.IsVisible = Files.Children.Count > 0;
+        ShowSending();
         ShowMessageBox();
     }
 
@@ -738,6 +778,8 @@ public sealed partial class ChatPane : UserControl
             ShowFile(path).SetPath(path);
         }
 
+        ShowSending();
+
         Input.CaretIndex = message.Text.Length;
         Input.Focus();
         ShowEdit();
@@ -770,6 +812,7 @@ public sealed partial class ChatPane : UserControl
         _edited = null;
         Files.Children.Clear();
         Files.Children.AddRange(_draftFiles);
+        ShowSending();
         Files.IsVisible = Files.Children.Count > 0;
         _draftFiles = [];
         Input.Text = _draft;

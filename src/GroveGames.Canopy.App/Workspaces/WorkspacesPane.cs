@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Layout;
 using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
@@ -17,7 +18,7 @@ internal sealed class WorkspacesPane : Panel
     private WorkspaceTab? _selected;
     private ulong? _awaited;
     private bool _isShown;
-    private bool _isConnected;
+    private RemoteComputer? _lost;
 
     public Control Strip => _strip;
     public IWorkspace? Selected => _selected?.View.Workspace;
@@ -41,7 +42,6 @@ internal sealed class WorkspacesPane : Panel
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
-        _isConnected = true;
         IsVisible = false;
         Children.Add(_start);
         _start.ProjectChosen += Open;
@@ -63,19 +63,14 @@ internal sealed class WorkspacesPane : Panel
         Select(_selected);
     }
 
-    public void SetConnected(bool isConnected)
+    public void SetLost(RemoteComputer? lost)
     {
-        if (_isConnected == isConnected)
-        {
-            return;
-        }
-
-        _isConnected = isConnected;
-        _start.IsEnabled = isConnected;
+        _lost = lost;
+        _start.IsEnabled = lost is null;
 
         foreach (var tab in _tabs)
         {
-            tab.View.SetConnected(isConnected);
+            tab.View.SetLost(lost);
         }
     }
 
@@ -121,6 +116,7 @@ internal sealed class WorkspacesPane : Panel
         }
 
         _start.IsVisible = selected is null;
+        _start.SetOpening(null);
 
         if (selected is null)
         {
@@ -184,7 +180,7 @@ internal sealed class WorkspacesPane : Panel
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
         workspace.StateChanged += () => StateChanged?.Invoke();
-        tab.View.SetConnected(_isConnected);
+        tab.View.SetLost(_lost);
         _tabs.Add(tab);
         _strip.Children.Add(tab);
         Children.Add(tab.View);
@@ -192,10 +188,18 @@ internal sealed class WorkspacesPane : Panel
 
     private async void Open(RecentProject project)
     {
-        var result = await _workspaces.OpenAsync(project.Directory);
+        var opening = _workspaces.OpenAsync(project.Directory);
+
+        if (!opening.IsCompleted)
+        {
+            _start.SetOpening(project.Directory);
+        }
+
+        var result = await opening;
 
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
+            _start.SetOpening(null);
             _start.ShowAlreadyOpen(project, result.Id);
             return;
         }
@@ -213,6 +217,7 @@ internal sealed class WorkspacesPane : Panel
     {
         if (result.Status == WorkspaceOpenStatus.Failed)
         {
+            _start.SetOpening(null);
             _start.ShowMessage(failure, reason);
         }
         else if (Find(result.Id) is { } tab)

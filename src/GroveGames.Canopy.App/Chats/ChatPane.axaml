@@ -35,9 +35,12 @@
       <Button x:Name="EndButton" Classes="round" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Focusable="False" AutomationProperties.Name="Go to the end" ToolTip.Tip="Go to the end" IsVisible="False">
         <Path Data="M6,1 V13 M1,8 L6,13 L11,8" />
       </Button>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-        <TextBlock x:Name="Activity" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsVisible="False" />
-        <Decorator x:Name="GameHost" Grid.Column="1">
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto">
+        <app:Spinner x:Name="ConnectionWaiting" Margin="20,4,-10,8" VerticalAlignment="Center" IsVisible="False" />
+        <TextBlock x:Name="Activity" Grid.Column="1" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" IsVisible="False" />
+        <TextBlock x:Name="SendingText" Grid.Column="1" Classes="secondary late" Text="Sending…" Margin="20,4,12,8" VerticalAlignment="Center" IsVisible="False" />
+        <Button x:Name="RetryButton" Grid.Column="2" Content="Try again" Margin="0,0,12,8" VerticalAlignment="Center" IsVisible="False" />
+        <Decorator x:Name="GameHost" Grid.Column="3">
           <Button x:Name="GameButton" Classes="quiet" Margin="12,0,12,4" Padding="8,10" AutomationProperties.Name="Show the game" IsVisible="False">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Ellipse x:Name="GameDot" Width="8" Height="8" VerticalAlignment="Center" />
@@ -103,6 +106,8 @@
     <Border x:Name="HistoryView" Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="False">
       <DockPanel>
         <Button x:Name="BackButton" DockPanel.Dock="Top" Classes="quiet" Content="Back" Margin="12,0" />
+        <TextBlock x:Name="HistoryWaiting" DockPanel.Dock="Top" Classes="secondary late" Text="Loading…" Margin="20,16" IsVisible="False" />
+        <TextBlock x:Name="HistoryText" DockPanel.Dock="Top" Classes="secondary" Text="No earlier chats." Margin="20,16" IsVisible="False" />
         <ScrollViewer>
           <StackPanel x:Name="HistoryList" Margin="12,8,12,16" Spacing="4" />
         </ScrollViewer>

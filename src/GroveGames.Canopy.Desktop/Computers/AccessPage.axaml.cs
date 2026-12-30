@@ -135,6 +135,7 @@ public sealed partial class AccessPage : UserControl
 
         ProblemText.IsVisible = false;
         AccessSwitch.IsEnabled = false;
+        SwitchWaiting.IsVisible = true;
 
         try
         {
@@ -154,6 +155,7 @@ public sealed partial class AccessPage : UserControl
         }
 
         AccessSwitch.IsEnabled = true;
+        SwitchWaiting.IsVisible = false;
         HideCode();
         Refresh();
         ShowCode();

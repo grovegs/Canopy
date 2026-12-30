@@ -11,11 +11,9 @@ internal sealed class PaneLayout
     private readonly bool _isTouch;
     private readonly Func<IWorkspace, Action, bool>? _allowSending;
     private double _gameShare;
-    private double _chatInset;
     private PaneMode _mode;
 
     public double GameShare => _gameShare;
-    public double ChatInset => _chatInset;
     public PaneMode Mode => _mode;
 
     public bool IsTouch => _isTouch;
@@ -52,19 +50,6 @@ internal sealed class PaneLayout
         }
 
         _mode = mode;
-        ModeChanged?.Invoke();
-    }
-
-    public void SetChatInset(double inset)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(inset);
-
-        if (_chatInset == inset)
-        {
-            return;
-        }
-
-        _chatInset = inset;
         ModeChanged?.Invoke();
     }
 

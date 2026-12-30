@@ -693,6 +693,7 @@ public sealed class RemoteTabsTests
             access.IsChecked = false;
             await WaitForAsync(() => IsShown(notebook, "Reconnecting…"));
             Assert.True(IsShown(notebook, "first"));
+            Assert.Equal(1, notebook.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.IsShown() && text.Text == "Reconnecting…").Opacity);
             Assert.False(FindButton(notebook, "Stop")!.IsEnabled);
             agent.Session.Raise(AgentEvent.TextReceived("done"));
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -22,7 +21,6 @@ public sealed partial class MobileView : UserControl
     private const double MinWidthForBoth = 640;
     private const double MinHeightForBoth = 480;
     private const double EdgeWidth = 28;
-    private const double HeaderHeight = 56;
     private const double SwipeLength = 80;
     private const int FirstFrames = 2;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
@@ -87,7 +85,6 @@ public sealed partial class MobileView : UserControl
         ComputersHost.Child = _sheet;
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
-        _connection.SizeChanged += (_, _) => FitConnection();
         BackButton.Click += (_, _) => GoBack();
         _layout.BackRequested += () => GoBack();
         _layout.GameRequested += () => ShowGame(true);
@@ -397,26 +394,16 @@ public sealed partial class MobileView : UserControl
     {
         foreach (var (computer, pane) in _panes)
         {
-            pane.SetConnected(computer != _computer || !_connection.IsLost);
+            pane.SetLost(computer == _computer && _connection.IsLost ? computer : null);
         }
 
-        FitConnection();
-    }
-
-    private void FitConnection()
-    {
-        var isOnChat = _layout.Mode == PaneMode.Chat;
-        ConnectionHost.HorizontalAlignment = _layout.Mode == PaneMode.Both ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
-        ConnectionHost.Margin = new Thickness(12, Bar.IsVisible || !isOnChat ? 4 : HeaderHeight, 12, 0);
-        _layout.SetChatInset(isOnChat && _connection.IsLost ? _connection.Bounds.Height : 0);
+        ConnectionHost.IsVisible = _workspace is null;
     }
 
     private void ShowBar()
     {
         var isOnGame = IsOnGame;
         Bar.IsVisible = _isInSettings || isOnGame || (_computer is not null && (_workspace is null || _computerPage.IsVisible));
-        FitConnection();
-
         if (!Bar.IsVisible)
         {
             return;
