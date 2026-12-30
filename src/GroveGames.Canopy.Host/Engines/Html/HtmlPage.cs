@@ -14,6 +14,7 @@ internal sealed class HtmlPage : IGameStream
     private const int MaxWakes = 60;
     private static readonly TimeSpan s_firstTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_secondTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_pictureTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_wakeDelay = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_reloadDelay = TimeSpan.FromMilliseconds(300);
 
@@ -304,12 +305,13 @@ internal sealed class HtmlPage : IGameStream
         {
             using var timeout = new CancellationTokenSource(patience, _timeProvider);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
-            await StartAsync(browser.Channel, linked.Token).ConfigureAwait(false);
+            await StartAsync(browser.Channel, timeout, linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            var hasTabs = _pictures is not null;
             await AbandonAsync(browser).ConfigureAwait(false);
-            return null;
+            return hasTabs ? EngineResult.Failed("The browser did not answer.") : null;
         }
         catch (IOException)
         {
@@ -336,7 +338,7 @@ internal sealed class HtmlPage : IGameStream
         _pictures = null;
     }
 
-    private async Task StartAsync(BrowserChannel channel, CancellationToken cancellationToken)
+    private async Task StartAsync(BrowserChannel channel, CancellationTokenSource timeout, CancellationToken cancellationToken)
     {
         _log.Restart();
         _frames.Clear();
@@ -350,6 +352,7 @@ internal sealed class HtmlPage : IGameStream
 
         var game = await OpenTabAsync(channel, isBackground: false, cancellationToken).ConfigureAwait(false);
         _captureSession = await OpenTabAsync(channel, isBackground: true, cancellationToken).ConfigureAwait(false);
+        timeout.CancelAfter(s_pictureTimeout);
         channel.SetSession(game);
         _pictures = new HtmlPictures(_frames, OnPicture);
         _pictures.Start();
