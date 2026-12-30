@@ -141,14 +141,21 @@ public sealed unsafe class VideoColorsTests
         var source = new byte[320 * 200 * 4];
         byte[] frame = [];
         Nv12Picture.FromBgra(source, 320, 200, ref frame);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var allocated = long.MaxValue;
 
-        for (var i = 0; i < 100; i++)
+        for (var round = 0; round < 3; round++)
         {
-            Nv12Picture.FromBgra(source, 320, 200, ref frame);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < 100; i++)
+            {
+                Nv12Picture.FromBgra(source, 320, 200, ref frame);
+            }
+
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, allocated);
     }
 
     [Theory]

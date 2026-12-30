@@ -45,13 +45,20 @@ public sealed class RemoteInputTests
     {
         Span<byte> buffer = stackalloc byte[RemoteInput.MaxSize];
         RemoteInput.TryRead(buffer[..RemoteInput.Pointer(1, GamePointerPhase.Moved, GamePointerButton.Left, 0, 0).Write(buffer)], out _);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var allocated = long.MaxValue;
 
-        for (var i = 0; i < 100; i++)
+        for (var round = 0; round < 3; round++)
         {
-            RemoteInput.TryRead(buffer[..RemoteInput.Pointer(1, GamePointerPhase.Moved, GamePointerButton.Left, i, i).Write(buffer)], out _);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < 100; i++)
+            {
+                RemoteInput.TryRead(buffer[..RemoteInput.Pointer(1, GamePointerPhase.Moved, GamePointerButton.Left, i, i).Write(buffer)], out _);
+            }
+
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 }

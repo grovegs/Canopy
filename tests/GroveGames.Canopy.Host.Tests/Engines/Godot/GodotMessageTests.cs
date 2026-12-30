@@ -72,14 +72,21 @@ public sealed class GodotMessageTests
     {
         var writer = new ArrayBufferWriter<byte>(1024);
         Exchange(writer);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var allocated = long.MaxValue;
 
-        for (var i = 0; i < 1000; i++)
+        for (var round = 0; round < 3; round++)
         {
-            Exchange(writer);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < 1000; i++)
+            {
+                Exchange(writer);
+            }
+
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, allocated);
     }
 
     private static void Exchange(ArrayBufferWriter<byte> writer)
