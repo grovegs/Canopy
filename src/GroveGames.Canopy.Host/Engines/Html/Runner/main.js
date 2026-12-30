@@ -13,20 +13,17 @@ const allowed = new Set([
 const frame = (width, height) =>
     `data:text/html,${encodeURIComponent(`<body style="margin:0;background:#000;overflow:hidden"><webview src="about:blank" style="position:fixed;width:${width}px;height:${height}px"></webview>`)}`;
 const patience = 2000;
-const framesUntilShown = 5;
 const room = 2048;
 const whenDrawn = `new Promise((drawn) => {
     const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
     document.readyState === "complete" ? draw() : addEventListener("load", draw);
 })`;
-const whenRedrawn = ({ width }, zoom) => `new Promise((drawn) => {
-    let left = ${framesUntilShown};
+const whenFittedInside = ({ width }, zoom) => `new Promise((drawn) => {
     const check = () => {
         const isFitted =
             Math.abs(devicePixelRatio - ${zoom}) < 0.01 &&
             Math.abs(innerWidth * ${zoom} - ${width}) < ${zoom} + 1;
-        left -= isFitted ? 1 : 0;
-        left ? requestAnimationFrame(check) : drawn();
+        isFitted ? drawn() : requestAnimationFrame(check);
     };
     check();
 })`;
@@ -110,13 +107,15 @@ async function resize() {
 
         isFitted = false;
         contents.startPainting();
-        await waitForGame(whenRedrawn(next, zoom));
-        isFitted = true;
-        const painted = new Promise((done) => {
-            whenPainted = done;
+        await waitForGame(whenFittedInside(next, zoom));
+        await ask("Page.captureScreenshot", {
+            format: "jpeg",
+            quality: 1,
+            optimizeForSpeed: true,
         });
-        contents.invalidate();
-        await Promise.race([painted, delay(100)]);
+        await paint(patience);
+        isFitted = true;
+        await paint(100);
     }
 
     isResizing = false;
@@ -127,13 +126,25 @@ async function resize() {
     }
 }
 
-function waitForGame(expression) {
+function paint(limit) {
+    const painted = new Promise((done) => {
+        whenPainted = done;
+    });
+    window.webContents.invalidate();
+    return Promise.race([painted, delay(limit)]);
+}
+
+function ask(method, parameters) {
     return Promise.race([
         game?.debugger
-            .sendCommand("Runtime.evaluate", { awaitPromise: true, expression })
+            .sendCommand(method, parameters)
             .catch(() => delay(patience)),
         delay(patience),
     ]);
+}
+
+function waitForGame(expression) {
+    return ask("Runtime.evaluate", { awaitPromise: true, expression });
 }
 
 function open() {
