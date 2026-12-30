@@ -244,15 +244,15 @@ public sealed class ChatPaneTests
             StateChanged?.Invoke();
         }
 
-        public void ShowBranch(string branch)
+        public void ShowBranch(string branch, string repository = "", ImmutableArray<AgentOption> options = default)
         {
-            _state = CreateState(false, null, [], branch);
+            _state = CreateState(false, null, [], branch, repository, options);
             StateChanged?.Invoke();
         }
 
-        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "")
+        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "", string repository = "", ImmutableArray<AgentOption> options = default)
         {
-            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue);
+            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", "M1,8 H15", default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, options, queue, default, repository);
         }
 
         public IGameStream? OpenGame()
@@ -506,7 +506,7 @@ public sealed class ChatPaneTests
         {
             Click(window, "Install Test");
 
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
         });
     }
 
@@ -560,7 +560,7 @@ public sealed class ChatPaneTests
         {
             Click(window, "Sign in here");
 
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
         });
     }
 
@@ -848,7 +848,7 @@ public sealed class ChatPaneTests
             var enemy = Path.Combine(folder, "enemy.png");
             await File.WriteAllTextAsync(hero, "hero");
             await File.WriteAllTextAsync(enemy, "enemy");
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
 
             await DropAsync(window, hero);
             await DropAsync(window, enemy);
@@ -1605,12 +1605,94 @@ public sealed class ChatPaneTests
     {
         return RunSlowAsync((window, workspace) =>
         {
-            Assert.DoesNotContain(VisibleText(window), static text => text.StartsWith("Worktree", StringComparison.Ordinal));
+            Assert.DoesNotContain(VisibleText(window), static text => text.StartsWith("canopy/", StringComparison.Ordinal));
 
             workspace.ShowBranch("canopy/Game-2");
 
-            Assert.Contains("Worktree Game-2", VisibleText(window));
+            Assert.Contains("canopy/Game-2", VisibleText(window));
             Assert.Contains("New chat", VisibleText(window));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Repository_ProjectHasOne_IsShownInsteadOfTheProject()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            var label = window.GetLogicalDescendants().OfType<ProjectLabel>().Single();
+            Assert.False(label.IsShown());
+
+            workspace.ShowBranch("main", "Fireflies");
+
+            Assert.True(label.IsShown());
+            Assert.Contains("Fireflies", VisibleText(window));
+
+            workspace.ShowBranch(string.Empty);
+
+            Assert.False(label.IsShown());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(400, false, new[] { "Fireflies", "feature/softer-landing" })]
+    [InlineData(190, false, new[] { "Fireflies" })]
+    [InlineData(400, true, new[] { "Fireflies" })]
+    public Task Branch_WithoutRoomForItsFullName_IsOnlyItsIcon(double width, bool isTouch, string[] expected)
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty), isTouch);
+            label.Show("Fireflies", "feature/softer-landing");
+            var window = new Window { Width = width, Height = 100, Content = label };
+            window.Show();
+            window.UpdateLayout();
+
+            var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
+            Assert.Equal(expected, shown.GetLogicalDescendants().OfType<TextBlock>().Where(static text => text.IsShown()).Select(static text => text.Text));
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(700)]
+    [InlineData(400)]
+    [InlineData(300)]
+    public Task Repository_ChatOfAnyWidth_KeepsItsWholeName(double width)
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            window.Width = width;
+            workspace.ShowBranch("feature/a-very-long-name-of-a-branch-for-softer-landing", "Fireflies", [new AgentOption("model", "Model", "big", [new AgentChoice("big", "A model with a long name", string.Empty)]), new AgentOption(AgentOption.ModeId, "Mode", "edits", [new AgentChoice("edits", "Accept edits", string.Empty)])]);
+            window.UpdateLayout();
+
+            var choices = window.GetLogicalDescendants().OfType<ProjectLabel>().Single().GetLogicalDescendants().OfType<FirstFitPanel>().Single();
+            Assert.All(choices.Children, static choice => Assert.True(choice.ClipToBounds));
+            var name = choices.Shown!.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Text == "Fireflies");
+            Assert.True(name.Bounds.Width > 0);
+            Assert.False(name.TextLayout.TextLines[0].HasCollapsed);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Repository_TappedOnAPhone_TellsTheBranch()
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", "Engine", string.Empty), isTouch: true);
+            label.Show("Fireflies", "feature/dust");
+            var window = new Window { Width = 400, Height = 300, Content = label };
+            window.Show();
+            var button = label.GetLogicalDescendants().OfType<Button>().Single();
+            Assert.Contains("feature/dust", AutomationProperties.GetName(button));
+
+            button.Flyout!.ShowAt(button);
+
+            Assert.Equal(["Fireflies", "Engine", "feature/dust"], ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<TextBlock>().Select(static text => text.Text));
+            window.Close();
             return Task.CompletedTask;
         });
     }

@@ -90,7 +90,7 @@ public sealed partial class ChatPane : UserControl
         UsageHost.Child = new UsageButton(workspace, timeProvider ?? TimeProvider.System);
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
-        _project = new ProjectLabel(workspace.Info);
+        _project = new ProjectLabel(workspace.Info, isTouch);
         (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
@@ -163,7 +163,8 @@ public sealed partial class ChatPane : UserControl
         var state = _workspace.State;
         GameButton.IsVisible = _isGameElsewhere && !Input.IsFocused;
         ProjectHost.IsVisible = !Input.IsFocused && !Activity.IsVisible && !SendingText.IsVisible;
-        GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : state.IsGameRunning ? "Game is running" : "Game";
+        GameText.Text = state.IsAsking ? $"{_workspace.Info.EngineName} asks" : "Game";
+        AutomationProperties.SetName(GameButton, state.IsGameRunning ? "Show the game, it is running" : "Show the game");
         GameDot.IsVisible = state.IsAsking || state.IsGameRunning;
         GameDot.Classes.Set("attention", state.IsAsking);
         GameDot.Classes.Set("working", !state.IsAsking);
@@ -217,7 +218,7 @@ public sealed partial class ChatPane : UserControl
     private void ShowState()
     {
         var state = _workspace.State;
-        _project.ShowBranch(state.Branch);
+        _project.Show(state.Repository, state.Branch);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);

@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:GroveGames.Canopy.App"
              xmlns:chats="using:GroveGames.Canopy.App.Chats"
@@ -104,13 +104,13 @@
           </Grid>
         </StackPanel>
       </Border>
-      <DockPanel x:Name="BelowRow" Grid.Row="4" MaxWidth="776" Margin="12,-6,12,8">
-        <DockPanel DockPanel.Dock="Right">
+      <chats:ProjectRow x:Name="BelowRow" Grid.Row="4" MaxWidth="776" Margin="12,-6,12,8">
+        <Decorator x:Name="BelowProjectHost" Margin="8,0" TextElement.FontSize="13" />
+        <DockPanel>
           <Decorator x:Name="BelowModeHost" DockPanel.Dock="Right" />
           <Decorator x:Name="BelowOptionsHost" />
         </DockPanel>
-        <Decorator x:Name="BelowProjectHost" Margin="8,0" TextElement.FontSize="13" />
-      </DockPanel>
+      </chats:ProjectRow>
     </Grid>
 
     <Border x:Name="HistoryView" Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="False">

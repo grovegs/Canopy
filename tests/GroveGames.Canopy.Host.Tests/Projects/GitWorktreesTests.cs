@@ -56,6 +56,8 @@ public sealed class GitWorktreesTests : IDisposable
         Assert.Equal("canopy/Client-2", await GitAsync(copy, "symbolic-ref", "--short", "HEAD"));
         Assert.Equal("canopy/Client-2", GitWorktrees.ReadBranch(copy));
         Assert.Equal(await GitAsync(_repository, "symbolic-ref", "--short", "HEAD"), GitWorktrees.ReadBranch(_repository));
+        Assert.Equal(Path.GetFileName(_repository), GitWorktrees.ReadRepository(Path.Combine(_repository, "Client")));
+        Assert.Equal(Path.GetFileName(_repository), GitWorktrees.ReadRepository(copy));
         Assert.True(GitWorktrees.IsWorktree(copy));
         Assert.False(GitWorktrees.IsWorktree(_repository));
         Assert.Equal(Path.Combine(_root, "data", "worktrees", "Client-3", "Client"), second);
@@ -70,6 +72,27 @@ public sealed class GitWorktreesTests : IDisposable
 
         Assert.Equal("main", GitWorktrees.ReadBranch(repository));
         Assert.False(GitWorktrees.IsWorktree(repository));
+    }
+
+    [Theory]
+    [InlineData("https://github.com/grovegs/Fireflies.git")]
+    [InlineData("https://github.com/grovegs/Fireflies/")]
+    [InlineData("git@github.com:grovegs/Fireflies.git")]
+    [InlineData("server:Fireflies")]
+    public async Task ReadRepository_HasAnOrigin_IsItsNameInTheCopyToo(string url)
+    {
+        var copy = await CreateAsync();
+        await GitAsync(_repository, "remote", "add", "other", "https://github.com/grovegs/Other.git");
+        await GitAsync(_repository, "remote", "add", "origin", url);
+
+        Assert.Equal("Fireflies", GitWorktrees.ReadRepository(_repository));
+        Assert.Equal("Fireflies", GitWorktrees.ReadRepository(copy));
+    }
+
+    [Fact]
+    public void ReadRepository_NoRepository_IsNull()
+    {
+        Assert.Null(GitWorktrees.ReadRepository(_repository));
     }
 
     [Fact]

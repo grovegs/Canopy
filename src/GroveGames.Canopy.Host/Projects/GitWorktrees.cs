@@ -10,6 +10,8 @@ public sealed class GitWorktrees
     private const string BranchPrefix = "canopy/";
     private const string GitFolder = ".git";
     private const string HeadFile = "HEAD";
+    private const string ConfigFile = "config";
+    private const string CommonFolderFile = "commondir";
 
     private readonly string _root;
 
@@ -102,6 +104,28 @@ public sealed class GitWorktrees
         return null;
     }
 
+    public static string? ReadRepository(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        try
+        {
+            if (FindGitFolder(directory) is not { } git)
+            {
+                return null;
+            }
+
+            var link = Path.Combine(git, CommonFolderFile);
+            var common = Path.TrimEndingDirectorySeparator(Path.GetFullPath(File.Exists(link) ? Path.Combine(git, File.ReadAllText(link).Trim()) : git));
+            var folder = Path.GetFileName(common) == GitFolder ? Path.GetDirectoryName(common) : common;
+            return ReadOriginName(Path.Combine(common, ConfigFile)) ?? TrimGitSuffix(Path.GetFileName(folder) ?? string.Empty);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public static bool IsWorktree(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -136,6 +160,39 @@ public sealed class GitWorktrees
         }
 
         return null;
+    }
+
+    private static string? ReadOriginName(string config)
+    {
+        if (!File.Exists(config))
+        {
+            return null;
+        }
+
+        var isOrigin = false;
+
+        foreach (var line in File.ReadLines(config))
+        {
+            var text = line.Trim();
+
+            if (text.StartsWith('['))
+            {
+                isOrigin = text == "[remote \"origin\"]";
+            }
+            else if (isOrigin && text.Split('=', 2, StringSplitOptions.TrimEntries) is ["url", var url])
+            {
+                var path = url.Trim('"').TrimEnd('/', '\\');
+                var name = TrimGitSuffix(path[(path.LastIndexOfAny(['/', '\\', ':']) + 1)..]);
+                return name.Length > 0 ? name : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static string TrimGitSuffix(string name)
+    {
+        return name.EndsWith(GitFolder, StringComparison.Ordinal) ? name[..^GitFolder.Length] : name;
     }
 
     private static async Task<string?> RunAsync(string directory, string[] arguments, CancellationToken cancellationToken)
