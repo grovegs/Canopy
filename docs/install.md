@@ -103,7 +103,9 @@ On the same network the devices connect directly. From anywhere else they go thr
 
 ### The phone app
 
-It comes to the App Store and Google Play soon. Until then you can build it yourself from the `Canopy` folder that you [cloned](#or-build-it-yourself). Build it again when you update Canopy on your computer.
+Get it from the [App Store](https://apps.apple.com/app/id6853216088) for iPhone and iPad, or from [Google Play](https://play.google.com/store/apps/details?id=com.grovegames.canopy) for Android.
+
+You can also build it yourself from the `Canopy` folder that you [cloned](#or-build-it-yourself). Build it again when you update Canopy on your computer.
 
 #### Android
 
