@@ -24,7 +24,6 @@ public sealed partial class WorkspaceView : UserControl
     private readonly ChatPane _chat;
     private readonly ChatMenu _menu;
     private readonly GameSizeMenu _sizes;
-    private readonly GameSizeButton? _sizeButton;
     private readonly PaneLayout _layout;
     private readonly IGameView? _game;
     private WorkspaceNotice? _notice;
@@ -56,12 +55,6 @@ public sealed partial class WorkspaceView : UserControl
         _sizes.SizeChosen += ChooseSize;
         _sizes.AddChosen += AddSize;
         _sizes.RemoveChosen += RemoveSize;
-
-        if (!layout.IsTouch && workspace.Info.EngineName.Length > 0)
-        {
-            _sizeButton = new GameSizeButton(workspace, _sizes, ShowSizes);
-            chat.ShowSizeButton(_sizeButton);
-        }
 
         AddToMenu();
         ChatHost.Child = chat;
@@ -119,9 +112,9 @@ public sealed partial class WorkspaceView : UserControl
     {
         _menu.Add(new ChatMenuItem(RenameIcon, "Rename", () => RenameRequested?.Invoke()));
 
-        if (_layout.IsTouch && _workspace.Info.EngineName.Length > 0)
+        if (_workspace.Info.EngineName.Length > 0)
         {
-            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizePage, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
+            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizes, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
         }
 
         _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));
@@ -130,23 +123,12 @@ public sealed partial class WorkspaceView : UserControl
     private void ShowSizes()
     {
         _sizes.Show(_workspaces.Sizes, _workspace.State.Size);
-    }
-
-    private void ShowSizePage()
-    {
-        ShowSizes();
         _menu.ShowPage("Game size", _sizes);
-    }
-
-    private void CloseSizes()
-    {
-        _menu.Close();
-        _sizeButton?.Flyout!.Hide();
     }
 
     private void ChooseSize(GameSize size)
     {
-        CloseSizes();
+        _menu.Close();
         _workspace.Resize(size);
     }
 
@@ -158,7 +140,7 @@ public sealed partial class WorkspaceView : UserControl
 
     private void RemoveSize(GameSize size)
     {
-        CloseSizes();
+        _menu.Close();
         _workspaces.RemoveSize(size);
     }
 

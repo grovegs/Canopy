@@ -4,7 +4,7 @@
              xmlns:chats="using:GroveGames.Canopy.App.Chats"
              x:Class="GroveGames.Canopy.App.Chats.ChatPane">
   <Grid RowDefinitions="Auto,*" Background="Transparent">
-    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto,Auto" Margin="20,8,12,8">
+    <Grid x:Name="HeaderRow" ColumnDefinitions="Auto,*,Auto" Margin="20,8,12,8">
       <Button x:Name="LeaveButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back to the list" IsVisible="False">
         <Path Data="M7,1 L1,7 L7,13" />
       </Button>
@@ -12,8 +12,7 @@
         <Decorator x:Name="MenuHost" DockPanel.Dock="Right" />
         <TextBlock x:Name="Header" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
-      <Decorator x:Name="SizeHost" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" />
-      <Border x:Name="Corner" Grid.Column="3" Margin="8,0,0,0">
+      <Border x:Name="Corner" Grid.Column="2" Margin="8,0,0,0">
         <StackPanel Orientation="Horizontal">
           <Decorator x:Name="UsageHost" />
           <Decorator x:Name="CornerMenuHost" />

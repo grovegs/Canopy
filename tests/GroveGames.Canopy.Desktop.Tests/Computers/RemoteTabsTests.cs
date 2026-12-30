@@ -441,19 +441,16 @@ public sealed class RemoteTabsTests
 
     private static bool HasSize(Window window, string size)
     {
-        return AutomationProperties.GetName(FindSizeButton(window)) == $"Game size: {size}";
-    }
-
-    private static GameSizeButton FindSizeButton(Window window)
-    {
-        return window.GetLogicalDescendants().OfType<GameSizeButton>().Single(button => button.IsShown());
+        var hasSize = FindMenuItem(window, "Game size").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size);
+        window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown()).Close();
+        return hasSize;
     }
 
     private static GameSizeMenu OpenSizes(Window window)
     {
-        var button = FindSizeButton(window);
-        button.Flyout!.ShowAt(button);
-        return ((Control)((Flyout)button.Flyout).Content!).GetLogicalDescendants().OfType<GameSizeMenu>().Single();
+        ClickMenuItem(window, "Game size");
+        var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown());
+        return ((Control)((Flyout)menu.Flyout!).Content!).GetLogicalDescendants().OfType<GameSizeMenu>().Single();
     }
 
     private static TextBlock? FindSize(GameSizeMenu menu, string label)

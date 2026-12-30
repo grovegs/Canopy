@@ -138,7 +138,7 @@ public sealed partial class ChatPane : UserControl
         _lostStatus = lostStatus;
         _isUsable = isUsable;
         ShowSending();
-        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = SizeHost.IsEnabled = _mode.IsEnabled = _options.IsEnabled = isUsable;
+        StopButton.IsEnabled = AddFileButton.IsEnabled = OptionsPanel.IsEnabled = _mode.IsEnabled = _options.IsEnabled = isUsable;
         _isAnswered &= !isBack;
         _isStopping &= !isBack;
         PermissionButtons.IsEnabled = isUsable && !_isAnswered;
@@ -150,11 +150,6 @@ public sealed partial class ChatPane : UserControl
         {
             ShowSaved(true);
         }
-    }
-
-    internal void ShowSizeButton(Control button)
-    {
-        SizeHost.Child = button;
     }
 
     internal void ShowGameButton(bool isShown)
