@@ -1,7 +1,11 @@
-﻿using System.ComponentModel;
+﻿using System.Buffers.Text;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Processes;
@@ -13,20 +17,28 @@ internal sealed partial class GodotProcess : IAsyncDisposable
     private const string ImportNoise = "ERROR: Parameter \"singleton\" is null.";
 
     private const int MaxErrors = 6;
+    private const int MaxWaiting = 2;
+    private const int SecretSize = 32;
+    private const int FarAway = -20000;
     private static readonly TimeSpan s_closeTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_aliveInterval = TimeSpan.FromSeconds(1);
 
     private readonly Process _process;
     private readonly Socket _listener;
+    private readonly string _secret;
+    private readonly IGodotWindow? _window;
     private readonly GodotChannel.MessageHandler _handler;
     private readonly GameLog _log;
     private readonly TimeProvider _timeProvider;
     private readonly Task _output;
     private readonly List<string> _errors;
     private ITimer? _aliveTimer;
+    private TaskCompletionSource<nint>? _greeting;
     private GodotChannel? _channel;
     private volatile GodotPictures? _pictures;
     private volatile bool _isQuiet;
+
+    private static ReadOnlySpan<byte> Greeting => "canopy:window/"u8;
 
     public string Errors
     {
@@ -39,10 +51,14 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         }
     }
 
-    private GodotProcess(Process process, Socket listener, GodotChannel.MessageHandler handler, GameLog log, TimeProvider timeProvider)
+    public IGodotWindow? Window => _window;
+
+    private GodotProcess(Process process, Socket listener, string secret, IGodotWindow? window, GodotChannel.MessageHandler handler, GameLog log, TimeProvider timeProvider)
     {
         _process = process;
         _listener = listener;
+        _secret = secret;
+        _window = window;
         _handler = handler;
         _log = log;
         _timeProvider = timeProvider;
@@ -50,33 +66,45 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         _output = Task.WhenAll(CopyAsync(process.StandardOutput), CopyAsync(process.StandardError));
     }
 
-    public static GodotProcess Start(string editor, string directory, string runner, string socketPath, GodotChannel.MessageHandler handler, GameLog log, TimeProvider timeProvider)
+    public static GodotProcess Start(string editor, string directory, string runner, string socketPath, GameSize size, GodotChannel.MessageHandler handler, GameLog log, TimeProvider timeProvider)
     {
         File.Delete(socketPath);
-        var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        var usesPort = OperatingSystem.IsWindows();
+        var listener = usesPort ? new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) : new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        IGodotWindow? window = null;
 
         try
         {
-            listener.Bind(new UnixDomainSocketEndPoint(socketPath));
-            listener.Listen(1);
+            listener.Bind(usesPort ? new IPEndPoint(IPAddress.Loopback, 0) : new UnixDomainSocketEndPoint(socketPath));
+            listener.Listen(MaxWaiting);
+            window = CreateWindow();
+            var secret = window is null ? string.Empty : Convert.ToHexString(RandomNumberGenerator.GetBytes(SecretSize));
             var startInfo = CreateStartInfo(editor, [
                 "--path", directory,
-
-                "--embedded",
-                "--remote-debug", "unix://" + socketPath,
-                "--wid", "1",
-                "--editor-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture),
-
+                .. GetWindowArguments(window, size),
+                "--remote-debug", usesPort ? "tcp://" + listener.LocalEndPoint : "unix://" + socketPath,
                 "--ignore-error-breaks",
                 "--skip-breakpoints",
                 "--no-header",
                 "--script", runner,
             ]);
-            return new GodotProcess(Process.Start(startInfo) ?? throw new IOException("Godot did not start."), listener, handler, log, timeProvider);
+
+            if (window is not null)
+            {
+                startInfo.Environment["CANOPY_SECRET"] = secret;
+            }
+
+            if (usesPort)
+            {
+                startInfo.Environment["CANOPY_PORT"] = ((IPEndPoint)listener.LocalEndPoint!).Port.ToString(CultureInfo.InvariantCulture);
+            }
+
+            return new GodotProcess(Process.Start(startInfo) ?? throw new IOException("Godot did not start."), listener, secret, window, handler, log, timeProvider);
         }
         catch (Exception exception) when (exception is Win32Exception or SocketException or IOException)
         {
             listener.Dispose();
+            window?.Dispose();
             throw new IOException(exception.Message, exception);
         }
     }
@@ -114,16 +142,16 @@ internal sealed partial class GodotProcess : IAsyncDisposable
     public async Task<GodotChannel?> ConnectAsync(CancellationToken cancellationToken)
     {
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var accepting = _listener.AcceptAsync(source.Token).AsTask();
+        var connecting = AcceptGameAsync(source.Token);
 
-        if (await Task.WhenAny(accepting, _process.WaitForExitAsync(source.Token)).ConfigureAwait(false) != accepting)
+        if (await Task.WhenAny(connecting, _process.WaitForExitAsync(source.Token)).ConfigureAwait(false) != connecting)
         {
             cancellationToken.ThrowIfCancellationRequested();
             await source.CancelAsync().ConfigureAwait(false);
             return null;
         }
 
-        var channel = new GodotChannel(await accepting.ConfigureAwait(false), _handler);
+        var channel = await connecting.ConfigureAwait(false);
         _channel = channel;
         _aliveTimer = _timeProvider.CreateTimer(_ => channel.Send("canopy:alive"), null, s_aliveInterval, s_aliveInterval);
         return channel;
@@ -133,9 +161,20 @@ internal sealed partial class GodotProcess : IAsyncDisposable
     {
         try
         {
-            var pictures = new GodotPictures(await _listener.AcceptAsync(cancellationToken).ConfigureAwait(false), frames, received);
-            _pictures = pictures;
-            pictures.Start();
+            while (true)
+            {
+                var socket = await _listener.AcceptAsync(cancellationToken).ConfigureAwait(false);
+
+                if (await IsGameAsync(socket, cancellationToken).ConfigureAwait(false))
+                {
+                    var pictures = new GodotPictures(socket, frames, received);
+                    _pictures = pictures;
+                    pictures.Start();
+                    return;
+                }
+
+                socket.Dispose();
+            }
         }
         catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException)
         {
@@ -181,8 +220,105 @@ internal sealed partial class GodotProcess : IAsyncDisposable
         _channel?.Dispose();
         _listener.Dispose();
         _pictures?.Dispose();
+        _window?.Dispose();
         await _output.ConfigureAwait(false);
         _process.Dispose();
+    }
+
+    private static IGodotWindow? CreateWindow()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsGodotWindow();
+        }
+
+        return OperatingSystem.IsLinux() ? new LinuxGodotWindow() : null;
+    }
+
+    private static string[] GetWindowArguments(IGodotWindow? window, GameSize size)
+    {
+        if (window is null)
+        {
+            return ["--embedded", "--wid", "1", "--editor-pid", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)];
+        }
+
+        string[] arguments =
+        [
+            "--wid", window.Owner.ToString(CultureInfo.InvariantCulture),
+            "--position", $"{FarAway},{FarAway}",
+            "--resolution", $"{size.Width}x{size.Height}",
+            "--disable-vsync",
+        ];
+        return OperatingSystem.IsLinux() ? ["--display-driver", "x11", .. arguments] : arguments;
+    }
+
+    private async Task<GodotChannel> AcceptGameAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var socket = await _listener.AcceptAsync(cancellationToken).ConfigureAwait(false);
+
+            if (_window is not { } window)
+            {
+                return new GodotChannel(socket, _handler);
+            }
+
+            var greeting = new TaskCompletionSource<nint>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _greeting = greeting;
+            var channel = new GodotChannel(socket, OnMessage);
+            channel.Start();
+
+            if (await Task.WhenAny(greeting.Task, channel.Closed).WaitAsync(cancellationToken).ConfigureAwait(false) == greeting.Task)
+            {
+                window.Hide(await greeting.Task.ConfigureAwait(false));
+                return channel;
+            }
+
+            channel.Dispose();
+        }
+    }
+
+    private async Task<bool> IsGameAsync(Socket socket, CancellationToken cancellationToken)
+    {
+        if (_secret.Length == 0)
+        {
+            return true;
+        }
+
+        var greeting = new byte[_secret.Length];
+
+        for (var length = 0; length < greeting.Length;)
+        {
+            var count = await socket.ReceiveAsync(greeting.AsMemory(length), cancellationToken).ConfigureAwait(false);
+
+            if (count == 0)
+            {
+                return false;
+            }
+
+            length += count;
+        }
+
+        return CryptographicOperations.FixedTimeEquals(greeting, Encoding.ASCII.GetBytes(_secret));
+    }
+
+    private void OnMessage(GodotMessage message)
+    {
+        if (_greeting is not { } greeting)
+        {
+            _handler(message);
+            return;
+        }
+
+        var name = message.Name;
+
+        if (name.StartsWith(Greeting) && name[Greeting.Length..] is var rest && rest.Length > _secret.Length
+            && CryptographicOperations.FixedTimeEquals(rest[.._secret.Length], Encoding.ASCII.GetBytes(_secret))
+            && Utf8Parser.TryParse(rest[(_secret.Length + 1)..], out long window, out _))
+        {
+            _greeting = null;
+            greeting.TrySetResult((nint)window);
+        }
     }
 
     private static ProcessStartInfo CreateStartInfo(string editor, ReadOnlySpan<string> arguments)

@@ -88,7 +88,8 @@ var _pointer := Vector2.ZERO
 var _commands: Array[Array] = []
 var _reading := 0
 var _size := Vector2i.ZERO
-var _stream := StreamPeerUDS.new()
+var _stream: StreamPeerSocket
+var _mouse_mode := Input.MOUSE_MODE_VISIBLE
 var _sender := Thread.new()
 var _ready := Semaphore.new()
 var _mutex := Mutex.new()
@@ -123,7 +124,15 @@ func _initialize() -> void:
 	EngineDebugger.register_message_capture("canopy", _receive)
 	RenderingServer.frame_post_draw.connect(_on_drawn)
 
-	if _stream.connect_to_host((get_script() as Script).resource_path.get_base_dir().path_join(SOCKET)) != OK:
+	var secret := OS.get_environment("CANOPY_SECRET")
+	var port := OS.get_environment("CANOPY_PORT")
+	OS.unset_environment("CANOPY_SECRET")
+	OS.unset_environment("CANOPY_PORT")
+
+	if not secret.is_empty():
+		EngineDebugger.send_message("canopy:window/%s/%d" % [secret, DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)], [])
+
+	if not _connect_pictures(port) or (not secret.is_empty() and _stream.put_data(secret.to_ascii_buffer()) != OK):
 		push_error("Canopy does not take the picture.")
 		quit(1)
 		return
@@ -147,6 +156,26 @@ func _initialize() -> void:
 	EngineDebugger.send_message("canopy:ready", [])
 
 
+func _connect_pictures(port: String) -> bool:
+	if port.is_empty():
+		var socket := StreamPeerUDS.new()
+		_stream = socket
+		return socket.connect_to_host((get_script() as Script).resource_path.get_base_dir().path_join(SOCKET)) == OK
+
+	var connection := StreamPeerTCP.new()
+	_stream = connection
+
+	if connection.connect_to_host("127.0.0.1", port.to_int()) != OK:
+		return false
+
+	while connection.get_status() == StreamPeerSocket.STATUS_CONNECTING:
+		OS.delay_msec(1)
+		connection.poll()
+
+	connection.set_no_delay(true)
+	return connection.get_status() == StreamPeerSocket.STATUS_CONNECTED
+
+
 # Canopy says something every second. Without it nobody would ever close the game.
 # A long pause is a scene that loads, so a frame counts for little.
 func _process(delta: float) -> bool:
@@ -158,6 +187,10 @@ func _process(delta: float) -> bool:
 
 	for command: Array in commands:
 		_apply(command[0], command[1])
+
+	if _mouse_mode != Input.mouse_mode:
+		_mouse_mode = Input.mouse_mode
+		EngineDebugger.send_message("canopy:mouse", [])
 
 	return _silence > MAX_SILENCE
 

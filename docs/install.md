@@ -74,9 +74,14 @@ If you built Canopy yourself, use `https://github.com/grovegs/Canopy.git?path=sr
 
 The package works only in the Editor and adds nothing to your builds. If your game still uses the old Input Manager, the picture works but your clicks and keys do not arrive: they come through the Input System.
 
-### Godot (macOS)
+### Godot
 
-Install Godot 4.6 or later in the Applications folder, the .NET edition for a C# project. If it is somewhere else, set `CANOPY_GODOT` to its path. Your project needs no changes.
+Install Godot 4.6 or later, the .NET edition for a C# project. Your project needs no changes.
+
+- **macOS:** put it in the Applications folder.
+- **Windows and Linux:** open your project in Godot once, so that Canopy knows where Godot is. On a Wayland desktop you need XWayland, which nearly all have.
+
+If Canopy does not find it, set `CANOPY_GODOT` to its path.
 
 ## 4. Connect another device
 

@@ -14,7 +14,7 @@ Only the newest version gets fixes.
 
 A way around any of these is a vulnerability:
 
-- Nothing can be reached from another device until the user turns on access. An open HTML game sends its picture to Canopy over a local port, which only this computer can reach and which takes nothing without a secret.
+- Nothing can be reached from another device until the user turns on access. An open HTML game, and on Windows an open Godot game, sends its picture to Canopy over a local port, which only this computer can reach and which takes nothing without a secret.
 - Every connection is authenticated before any message is handled, also on the local network. A device needs a link that works once and for 5 minutes, and the user has to allow it.
 - Traffic is encrypted from device to device. Both sides prove their identity with a key of their own.
 - A removed device cannot connect again.

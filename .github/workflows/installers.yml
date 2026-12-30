@@ -124,6 +124,18 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: 🎮 Get Godot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'Godot_v4.8-stable_mono_win64'
+          $folder = Join-Path $env:RUNNER_TEMP 'godot'
+          Invoke-WebRequest "https://github.com/godotengine/godot/releases/download/4.8-stable/$name.zip" -OutFile "$folder.zip"
+          if ((Get-FileHash "$folder.zip").Hash -ne 'b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6') { throw "This is not the Godot we know." }
+          Expand-Archive "$folder.zip" $folder
+          "CANOPY_GODOT=$folder/$name/$name.exe" >> $env:GITHUB_ENV
+          "CANOPY_GODOT_CSHARP=$folder/$name/$name.exe" >> $env:GITHUB_ENV
+
       - name: 🧪 Test
         shell: pwsh
         run: dotnet test --nologo -maxcpucount:1
@@ -191,11 +203,26 @@ jobs:
 
       - name: 🔧 Install Tools
         shell: bash
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev xvfb x11-utils > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev xvfb x11-utils openbox mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+
+      - name: 🎮 Get Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          name=Godot_v4.8-stable_linux.x86_64
+          curl -fsSL -o "${RUNNER_TEMP}/godot.zip" "https://github.com/godotengine/godot/releases/download/4.8-stable/${name}.zip"
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  ${RUNNER_TEMP}/godot.zip" | sha256sum --check --quiet
+          unzip -q "${RUNNER_TEMP}/godot.zip" -d "${RUNNER_TEMP}/godot"
+          echo "CANOPY_GODOT=${RUNNER_TEMP}/godot/${name}" >> "${GITHUB_ENV}"
 
       - name: 🧪 Test
         shell: bash
-        run: dotnet test --nologo -maxcpucount:1
+        run: |
+          Xvfb :9 -screen 0 1920x1080x24 > /dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:9 openbox &
+          DISPLAY=:9 dotnet test --nologo -maxcpucount:1
 
       - name: 📦 Build Installer
         shell: bash
