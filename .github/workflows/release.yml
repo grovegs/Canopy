@@ -109,6 +109,7 @@ jobs:
           ios-certificate: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
           ios-certificate-password: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
           ios-provisioning-profile: ${{ inputs.environment == 'Production' && secrets.IOS_PROVISIONING_PROFILE || secrets.IOS_PROVISIONING_PROFILE_DEV }}
+          ios-uses-non-exempt-encryption: "false"
 
       - name: 🔧 Setup Firebase
         if: inputs.environment == 'Development'
