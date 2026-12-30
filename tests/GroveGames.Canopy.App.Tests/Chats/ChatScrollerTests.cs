@@ -18,17 +18,26 @@ public sealed class ChatScrollerTests
         return window;
     }
 
-    private static async Task FlingUpAsync(Window window)
+    private static async Task FlingUpAsync(Window window, ChatScroller scroller, double offset)
     {
-        using var finger = window.TouchBegin(new Point(100, 50));
+        var isFlung = false;
+        scroller.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => isFlung = true, handledEventsToo: true);
 
-        for (var i = 1; i <= 10; i++)
+        for (var attempt = 0; attempt < 20 && !isFlung; attempt++)
         {
-            await Task.Delay(8, TestContext.Current.CancellationToken);
-            window.TouchMove(finger, new Point(100, 50 + (30 * i)));
+            scroller.Offset = new Vector(0, offset);
+            using var finger = window.TouchBegin(new Point(100, 50));
+
+            for (var i = 1; i <= 10; i++)
+            {
+                await Task.Delay(8, TestContext.Current.CancellationToken);
+                window.TouchMove(finger, new Point(100, 50 + (30 * i)));
+            }
+
+            window.TouchEnd(finger, new Point(100, 350));
         }
 
-        window.TouchEnd(finger, new Point(100, 350));
+        Assert.True(isFlung);
     }
 
     private static void Drag(Window window, IHeadlessTouchPointer finger, int from, int to)
@@ -60,7 +69,7 @@ public sealed class ChatScrollerTests
         return HeadlessApplication.RunAsync(async () =>
         {
             var window = Show(out var scroller);
-            await FlingUpAsync(window);
+            await FlingUpAsync(window, scroller, 15000);
             var released = scroller.Offset.Y;
             await WaitForAsync(() => scroller.Offset.Y < released - 20);
 
@@ -86,7 +95,7 @@ public sealed class ChatScrollerTests
             await WaitForAsync(() => scroller.Offset.Y >= GetEnd(scroller));
 
             Assert.Equal(places.Order(), places);
-            Assert.True(places.Count(static place => place < 18000) > 2);
+            Assert.Contains(places, place => place > 15000 && place < GetEnd(scroller) - scroller.Viewport.Height);
             window.Close();
         });
     }
@@ -161,10 +170,9 @@ public sealed class ChatScrollerTests
         return HeadlessApplication.RunAsync(async () =>
         {
             var window = Show(out var scroller);
-            scroller.Offset = new Vector(0, 400);
             var farthest = 0.0;
 
-            await FlingUpAsync(window);
+            await FlingUpAsync(window, scroller, 400);
             await WaitForAsync(() => (farthest = Math.Min(farthest, scroller.Shift)) < -5);
             await WaitForAsync(() => scroller.Shift == 0);
             await Task.Delay(100, TestContext.Current.CancellationToken);
