@@ -16,6 +16,7 @@ const surfaces = process.env.CANOPY_SURFACES?.split("\n");
 delete process.env.CANOPY_SURFACES;
 let window = null;
 let game = null;
+let isDrawn = false;
 let dialog = null;
 let zoom = 1;
 let newest = null;
@@ -23,6 +24,7 @@ let isWanted = true;
 
 app.setActivationPolicy?.("prohibited");
 Menu.setApplicationMenu(null);
+app.commandLine.appendSwitch("disable-features", "RenderDocument");
 fs.rmSync(path.join(app.getPath("userData"), "Preferences"), { force: true });
 
 const canopy = net.connect({
@@ -98,6 +100,11 @@ function open(width, height) {
         ? require("./surfaces").connect(...surfaces, contents)
         : null;
     contents.on("paint", (event, _area, image) => {
+        if (!isDrawn) {
+            event.texture?.release();
+            return;
+        }
+
         if (event.texture) {
             share(event.texture);
             return;
@@ -124,8 +131,24 @@ function start(contents) {
         dialog = answer;
     });
     game.on("will-prevent-unload", (event) => event.preventDefault());
-    game.on("did-navigate", () => game.setZoomFactor(zoom));
-    game.on("dom-ready", () => window.webContents.invalidate());
+    game.debugger.attach();
+    game.on("did-navigate", async (_event, url) => {
+        game.setZoomFactor(zoom);
+
+        if (isDrawn || url === "about:blank") {
+            return;
+        }
+
+        await game.debugger
+            .sendCommand("Runtime.evaluate", {
+                awaitPromise: true,
+                expression:
+                    "new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))",
+            })
+            .catch(() => {});
+        isDrawn = true;
+        window.webContents.invalidate();
+    });
     game.on("destroyed", () => app.exit());
 }
 
