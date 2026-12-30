@@ -318,7 +318,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
     [Theory]
     [InlineData(1, 300, 200)]
     [InlineData(1.5, 450, 300)]
-    public async Task Frame_OfThePage_HasItsColors(double scale, int width, int height)
+    public async Task FirstFrame_AfterResize_HasTheColorsOfThePage(double scale, int width, int height)
     {
         await File.WriteAllTextAsync(Path.Combine(_directory, "index.html"), """
             <body style="margin:0;background:#e8a060"><script src="game.js"></script>
@@ -328,8 +328,6 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         await OpenAsync();
         _stream.SetView(301, 201, scale);
         var size = new GameSize(width, height);
-        await WaitForFrameAsync(size);
-        await WaitForFrameAsync(size);
         await WaitForFrameAsync(size);
 
         var pixels = new byte[size.Width * size.Height * 4];

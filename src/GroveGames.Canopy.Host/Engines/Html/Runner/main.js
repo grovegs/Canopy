@@ -18,6 +18,15 @@ const whenDrawn = `new Promise((drawn) => {
     const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
     document.readyState === "complete" ? draw() : addEventListener("load", draw);
 })`;
+const whenFittedInside = ({ width }, zoom) => `new Promise((drawn) => {
+    const check = () => {
+        const isFitted =
+            Math.abs(devicePixelRatio - ${zoom}) < 0.01 &&
+            Math.abs(innerWidth * ${zoom} - ${width}) < ${zoom} + 1;
+        isFitted ? drawn() : requestAnimationFrame(check);
+    };
+    check();
+})`;
 const whenFitted = ({ width, height }) => `(async () => {
     const next = () => new Promise((done) => {
         requestAnimationFrame(done);
@@ -43,6 +52,7 @@ let newest = null;
 let isWanted = true;
 let isPaused = false;
 let isResizing = false;
+let isFitted = true;
 let view = null;
 let shown = null;
 let whenPainted = null;
@@ -95,15 +105,46 @@ async function resize() {
             continue;
         }
 
-        const painted = new Promise((done) => {
-            whenPainted = done;
-        });
+        isFitted = false;
         contents.startPainting();
-        contents.invalidate();
-        await Promise.race([painted, delay(100)]);
+        await waitForGame(whenFittedInside(next, zoom));
+        await ask("Page.captureScreenshot", {
+            format: "jpeg",
+            quality: 1,
+            optimizeForSpeed: true,
+        });
+        await paint(patience);
+        isFitted = true;
+        await paint(100);
     }
 
     isResizing = false;
+
+    if (!isPaused) {
+        contents.startPainting();
+        contents.invalidate();
+    }
+}
+
+function paint(limit) {
+    const painted = new Promise((done) => {
+        whenPainted = done;
+    });
+    window.webContents.invalidate();
+    return Promise.race([painted, delay(limit)]);
+}
+
+function ask(method, parameters) {
+    return Promise.race([
+        game?.debugger
+            .sendCommand(method, parameters)
+            .catch(() => delay(patience)),
+        delay(patience),
+    ]);
+}
+
+function waitForGame(expression) {
+    return ask("Runtime.evaluate", { awaitPromise: true, expression });
 }
 
 function open() {
@@ -158,7 +199,7 @@ function open() {
     contents.on("paint", (event, _area, image) => {
         whenPainted?.();
 
-        if (!isDrawn) {
+        if (!isDrawn || !isFitted) {
             event.texture?.release();
             return;
         }
@@ -199,15 +240,7 @@ function start(contents) {
 
         const visit = ++visits;
         isDrawn = false;
-        await Promise.race([
-            game.debugger
-                .sendCommand("Runtime.evaluate", {
-                    awaitPromise: true,
-                    expression: whenDrawn,
-                })
-                .catch(() => delay(patience)),
-            delay(patience),
-        ]);
+        await waitForGame(whenDrawn);
 
         if (visit !== visits) {
             return;
