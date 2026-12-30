@@ -9,6 +9,7 @@ public sealed class WorkspaceState
 {
     private readonly string _title;
     private readonly string _branch;
+    private readonly string _repository;
     private readonly bool _isStarted;
     private readonly bool _isWorking;
     private readonly bool _isAsking;
@@ -29,6 +30,7 @@ public sealed class WorkspaceState
 
     public string Title => _title;
     public string Branch => _branch;
+    public string Repository => _repository;
     public bool IsStarted => _isStarted;
     public bool IsWorking => _isWorking;
 
@@ -57,10 +59,11 @@ public sealed class WorkspaceState
     public bool NeedsAnswer => _isAsking || _permission is not null;
 
     [JsonConstructor]
-    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options, ImmutableArray<WaitingMessage> queue = default, ImmutableArray<AgentMeter> usage = default)
+    public WorkspaceState(string title, string branch, bool isStarted, bool isWorking, bool isAsking, bool isGameRunning, bool hasSaved, bool canChooseAgent, string activity, string agentName, string agentIcon, GameSize size, WorkspaceNotice? agent, WorkspaceNotice engine, WorkspacePermission? permission, WaitingMessage? waiting, ImmutableArray<AgentOption> options, ImmutableArray<WaitingMessage> queue = default, ImmutableArray<AgentMeter> usage = default, string repository = "")
     {
         _title = title ?? string.Empty;
         _branch = branch ?? string.Empty;
+        _repository = repository ?? string.Empty;
         _isStarted = isStarted;
         _isWorking = isWorking;
         _isAsking = isAsking;
@@ -84,6 +87,6 @@ public sealed class WorkspaceState
     {
         ArgumentNullException.ThrowIfNull(notice);
 
-        return new WorkspaceState(_title, _branch, _isStarted, _isWorking, _isAsking, false, _hasSaved, _canChooseAgent, _activity, _agentName, _agentIcon, _size, _agent, notice, _permission, _waiting, _options, _queue, _usage);
+        return new WorkspaceState(_title, _branch, _isStarted, _isWorking, _isAsking, false, _hasSaved, _canChooseAgent, _activity, _agentName, _agentIcon, _size, _agent, notice, _permission, _waiting, _options, _queue, _usage, _repository);
     }
 }

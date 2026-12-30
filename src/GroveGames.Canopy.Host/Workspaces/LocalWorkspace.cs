@@ -33,6 +33,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private CancellationTokenSource? _engineSource;
     private Task _engineTask;
     private string _branch;
+    private string _repository;
     private bool _isAgentAsked;
     private bool _isAsking;
     private bool _isStarted;
@@ -66,7 +67,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         null,
         _chat.Options,
         _chat.Queue,
-        _chat.Usage);
+        _chat.Usage,
+        _repository);
 
     public event Action? StateChanged;
     public event Action<int>? MessagesChanged;
@@ -91,6 +93,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
         _engineTask = Task.CompletedTask;
         _branch = string.Empty;
+        _repository = string.Empty;
         _viewTimer = timeProvider.CreateTimer(_ => _context.Post(_ => ResizeEngine(), null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         var stream = engine?.GetStream(project.Directory);
@@ -164,6 +167,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
         _isStarted = true;
         _branch = GitWorktrees.ReadBranch(_project.Directory) ?? string.Empty;
+        _repository = GitWorktrees.ReadRepository(_project.Directory) ?? string.Empty;
         _link?.Start();
         _ = _chat.StartAsync();
     }
@@ -616,6 +620,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private void OnTurnEnded()
     {
         _branch = GitWorktrees.ReadBranch(_project.Directory) ?? string.Empty;
+        _repository = GitWorktrees.ReadRepository(_project.Directory) ?? string.Empty;
 
         if (_isAgentAsked)
         {

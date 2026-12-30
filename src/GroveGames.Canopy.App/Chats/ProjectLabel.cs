@@ -1,4 +1,5 @@
-﻿using Avalonia.Automation;
+﻿using System.Collections.Immutable;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -12,8 +13,11 @@ internal sealed class ProjectLabel : Decorator
     private const double PartSpacing = 14;
     private const double MaxNameWidth = 160;
 
+    private static readonly ImmutableArray<double> s_branchWidths = [double.PositiveInfinity, 160, 130, 100, 72];
+
     private readonly WorkspaceInfo _info;
     private readonly FirstFitPanel _choices;
+    private string? _repository;
     private string? _branch;
 
     public ProjectLabel(WorkspaceInfo info)
@@ -27,41 +31,49 @@ internal sealed class ProjectLabel : Decorator
         HorizontalAlignment = HorizontalAlignment.Left;
     }
 
-    public void ShowBranch(string branch)
+    public void Show(string repository, string branch)
     {
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(branch);
 
-        if (_branch == branch)
+        if (_repository == repository && _branch == branch)
         {
             return;
         }
 
+        _repository = repository;
         _branch = branch;
         _choices.Children.Clear();
+        var name = repository.Length > 0 ? repository : branch.Length > 0 ? _info.Name : string.Empty;
+        IsVisible = name.Length > 0;
+
+        if (name.Length == 0)
+        {
+            return;
+        }
 
         if (branch.Length > 0)
         {
-            _choices.Children.Add(CreateChoice(_info.Name, CreateBranch(Describe(branch))));
-            _choices.Children.Add(CreateChoice(_info.Name, CreateBranch(string.Empty)));
+            var shortName = GetShortName(branch);
+            _choices.Children.Add(CreateChoice(name, CreateBranch(_info.IsWorktree ? $"Worktree {shortName}" : branch, double.PositiveInfinity)));
+
+            foreach (var width in s_branchWidths)
+            {
+                _choices.Children.Add(CreateChoice(name, CreateBranch(shortName, width)));
+            }
         }
 
-        _choices.Children.Add(CreateChoice(_info.Name, null));
+        _choices.Children.Add(CreateChoice(name, null));
         _choices.Children.Add(CreateChoice(string.Empty, null));
-        var project = _info.EngineName.Length > 0 ? $"{_info.Name}, {_info.EngineName}" : _info.Name;
+        var project = _info.EngineName.Length > 0 ? $"{name}, {_info.EngineName}" : name;
         var details = branch.Length == 0 ? project : _info.IsWorktree ? $"{project}\nA separate copy of the project (git worktree) on the branch {branch}" : $"{project}\nGit branch {branch}";
         ToolTip.SetTip(this, details);
         AutomationProperties.SetName(this, details);
     }
 
-    private string Describe(string branch)
+    private static string GetShortName(string branch)
     {
-        if (!_info.IsWorktree)
-        {
-            return branch;
-        }
-
-        var name = branch[(branch.LastIndexOf('/') + 1)..];
-        return name == _info.Name ? "Worktree" : $"Worktree {name}";
+        return branch[(branch.LastIndexOf('/') + 1)..];
     }
 
     private StackPanel CreateChoice(string name, Control? branch)
@@ -78,9 +90,11 @@ internal sealed class ProjectLabel : Decorator
         return choice;
     }
 
-    private static Control CreateBranch(string text)
+    private static Control CreateBranch(string text, double maxWidth)
     {
-        return CreateLabel(BranchIcon, CreateText(text));
+        var block = CreateText(text);
+        block.MaxWidth = maxWidth;
+        return CreateLabel(BranchIcon, block);
     }
 
     private static TextBlock CreateText(string text)

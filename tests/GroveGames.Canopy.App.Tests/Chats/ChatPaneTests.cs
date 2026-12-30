@@ -244,15 +244,15 @@ public sealed class ChatPaneTests
             StateChanged?.Invoke();
         }
 
-        public void ShowBranch(string branch)
+        public void ShowBranch(string branch, string repository = "")
         {
-            _state = CreateState(false, null, [], branch);
+            _state = CreateState(false, null, [], branch, repository);
             StateChanged?.Invoke();
         }
 
-        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "")
+        private static WorkspaceState CreateState(bool isWorking, WorkspacePermission? permission, ImmutableArray<WaitingMessage> queue, string branch = "", string repository = "")
         {
-            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue);
+            return new WorkspaceState("Game", branch, true, isWorking, false, false, true, false, isWorking ? "Thinking…" : string.Empty, "Test", string.Empty, default, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], queue, default, repository);
         }
 
         public IGameStream? OpenGame()
@@ -506,7 +506,7 @@ public sealed class ChatPaneTests
         {
             Click(window, "Install Test");
 
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
         });
     }
 
@@ -560,7 +560,7 @@ public sealed class ChatPaneTests
         {
             Click(window, "Sign in here");
 
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
         });
     }
 
@@ -848,7 +848,7 @@ public sealed class ChatPaneTests
             var enemy = Path.Combine(folder, "enemy.png");
             await File.WriteAllTextAsync(hero, "hero");
             await File.WriteAllTextAsync(enemy, "enemy");
-            await WaitForAsync(() => VisibleText(window).Contains("game"));
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<TextBox>().Single().IsShown());
 
             await DropAsync(window, hero);
             await DropAsync(window, enemy);
@@ -1612,6 +1612,48 @@ public sealed class ChatPaneTests
 
             Assert.Contains("Worktree Game-2", VisibleText(window));
             Assert.Contains("New chat", VisibleText(window));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Repository_ProjectHasOne_IsShownInsteadOfTheProject()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            var label = window.GetLogicalDescendants().OfType<ProjectLabel>().Single();
+            Assert.False(label.IsShown());
+
+            workspace.ShowBranch("main", "Fireflies");
+
+            Assert.True(label.IsShown());
+            Assert.Contains("Fireflies", VisibleText(window));
+
+            workspace.ShowBranch(string.Empty);
+
+            Assert.False(label.IsShown());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(600, "feature/a-very-long-name-of-a-branch")]
+    [InlineData(190, "a-very-long-name-of-a-branch")]
+    public Task Branch_LittleRoom_IsCutShortButKeepsItsName(double width, string expected)
+    {
+        return HeadlessApplication.RunAsync(() =>
+        {
+            var label = new ProjectLabel(new WorkspaceInfo(1, "Game", "/game", string.Empty, string.Empty));
+            label.Show("Fireflies", "feature/a-very-long-name-of-a-branch");
+            var window = new Window { Width = width, Height = 100, Content = label };
+            window.Show();
+            window.UpdateLayout();
+
+            var shown = label.GetLogicalDescendants().OfType<FirstFitPanel>().Single().Shown!;
+            var branch = shown.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Text!.EndsWith("branch", StringComparison.Ordinal));
+            Assert.Equal(expected, branch.Text);
+            Assert.True(branch.Bounds.Width > 30);
+            window.Close();
             return Task.CompletedTask;
         });
     }
