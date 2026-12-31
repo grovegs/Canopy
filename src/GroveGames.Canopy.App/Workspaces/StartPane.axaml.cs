@@ -62,11 +62,11 @@ public sealed partial class StartPane : UserControl
         ShowRecent();
     }
 
-    public void ShowAlreadyOpen(RecentProject project, ulong id)
+    public void ShowAlreadyOpen(RecentProject project, ulong id, string reason)
     {
         Reset(
             $"{project.Name} is already open",
-            "To work on it in several tabs, it needs a git repository with at least one commit.");
+            reason.Length > 0 ? reason : "To work on it in several tabs, it needs a git repository with at least one commit.");
         AddAction("Go to its tab", true, () => SwitchRequested?.Invoke(id));
         AddAction("Back", false, () => ShowProjects(_recent));
     }

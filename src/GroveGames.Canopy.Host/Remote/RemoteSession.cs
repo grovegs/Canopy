@@ -254,14 +254,14 @@ public sealed class RemoteSession
             }
 
             var result = await _workspaces.OpenAsync(command.Text);
-            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null);
+            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null, text: result.Reason);
         }
 
         switch (command.Kind)
         {
             case RemoteCommandKind.Reopen:
                 var reopened = await _workspaces.ReopenAsync(command.Text);
-                return new RemoteReply(command.Request, true, reopened.Status, reopened.Id, [], null, null);
+                return new RemoteReply(command.Request, true, reopened.Status, reopened.Id, [], null, null, text: reopened.Reason);
             case RemoteCommandKind.Delete:
                 return CreateReply(command, await _workspaces.DeleteAsync(command.Text));
             case RemoteCommandKind.DescribeWork:

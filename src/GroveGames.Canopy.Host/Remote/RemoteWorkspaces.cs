@@ -211,7 +211,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
     private static WorkspaceOpenResult ToResult(RemoteReply? reply)
     {
-        return reply is null ? default : new WorkspaceOpenResult(reply.Status, reply.Tab);
+        return reply is null ? default : new WorkspaceOpenResult(reply.Status, reply.Tab, reply.Text);
     }
 
     private void Send(RemoteCommand command)

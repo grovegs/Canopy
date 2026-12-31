@@ -37,6 +37,20 @@ internal static class GitCommand
         }
     }
 
+    public static async Task<bool> CanRunAsync(string program, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(program);
+
+        try
+        {
+            return (await CommandRunner.RunAsync(new ProcessStartInfo(program, ["--version"]), cancellationToken).ConfigureAwait(false)).ExitCode == 0;
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+    }
+
     public static async Task<string[]?> ListAsync(string directory, string[] arguments, KeyValuePair<string, string>[] environment, CancellationToken cancellationToken)
     {
         return (await RunAsync(directory, arguments, environment, cancellationToken).ConfigureAwait(false))?.Split('\0', StringSplitOptions.RemoveEmptyEntries);

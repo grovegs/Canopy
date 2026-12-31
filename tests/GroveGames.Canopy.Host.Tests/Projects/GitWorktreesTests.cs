@@ -50,6 +50,23 @@ public sealed class GitWorktreesTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeProblem_ProjectThatCannotHaveSeveralTabs_NamesTheReason()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.Contains("git is not installed", await _worktrees.DescribeProblemAsync(_repository, "canopy-no-such-program", token), StringComparison.Ordinal);
+        Assert.Contains("this project has none", await _worktrees.DescribeProblemAsync(_repository, token), StringComparison.Ordinal);
+
+        await GitAsync(_repository, "init", "-q");
+        Assert.Contains("not committed yet", await _worktrees.DescribeProblemAsync(_repository, token), StringComparison.Ordinal);
+
+        await CreateAsync();
+        Assert.Empty(await _worktrees.DescribeProblemAsync(_repository, token));
+
+        await File.WriteAllTextAsync(Path.Combine(_repository, ".git", "HEAD"), "broken", token);
+        Assert.Contains("cannot read the repository", await _worktrees.DescribeProblemAsync(_repository, token), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Create_ProjectInASubfolder_ReturnsThatFolderInTheCopy()
     {
         var copy = await CreateAsync();

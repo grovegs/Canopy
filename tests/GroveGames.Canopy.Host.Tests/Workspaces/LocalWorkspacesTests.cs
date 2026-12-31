@@ -63,6 +63,7 @@ public sealed class LocalWorkspacesTests
         Assert.Empty(workspaces.All[0].Info.TabId);
         Assert.Equal(WorkspaceOpenStatus.AlreadyOpen, second.Status);
         Assert.Equal(first.Id, second.Id);
+        Assert.Contains("this project has none", second.Reason, StringComparison.Ordinal);
     }
 
     [Fact]

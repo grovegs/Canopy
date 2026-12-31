@@ -248,7 +248,7 @@ The user sees three actions and no git words. The label below the chat still sho
 - **Projects used before 0.22** may have a chat in the project folder itself. It is in the list as well and opens there, but Canopy cannot delete it.
 - **Canopy never removes** the project itself, a worktree the user made, or a branch with work that is nowhere else, unless the user chose Delete. Even then it deletes only branches it named itself (`canopy/…`).
 - **Merging and pull requests** are up to the agent, as before. No buttons for them in the first version: some projects allow only pull requests.
-- **Without git** a project works as today, directly in its folder and in one tab.
+- **Without git** a project works as today, directly in its folder and in one tab. A second tab names what is missing: git itself and how to install it on that computer, a repository, or the first commit.
 
 **How long a new tab takes.** Two of our games on a Mac (M2 Pro, Unity 6000.7.0f1, `-batchmode -quit`, one run each unless noted):
 

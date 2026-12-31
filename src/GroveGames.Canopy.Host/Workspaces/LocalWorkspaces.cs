@@ -110,7 +110,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
             if (!await _worktrees.CanBranchAsync(source.Directory, CancellationToken.None))
             {
-                return Find(source) is { } open ? AlreadyOpen(open) : Opened(Add(source.Directory));
+                return Find(source) is { } open ? AlreadyOpen(open, await _worktrees.DescribeProblemAsync(source.Directory, CancellationToken.None)) : Opened(Add(source.Directory));
             }
 
             if (await _worktrees.CreateAsync(source.Directory, CancellationToken.None) is not { } worktree)
@@ -152,9 +152,14 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
                 return !Directory.Exists(tab.Directory) ? default : FindOpen(tab) is { } open ? AlreadyOpen(open) : Opened(Add(tab.Directory));
             }
 
-            if (!Directory.Exists(tab.Project) || await _worktrees.RestoreAsync(tab.Project, tab.Id, tab.Branch, tab.HasChanges, CancellationToken.None) is not { } worktree)
+            if (!Directory.Exists(tab.Project))
             {
                 return default;
+            }
+
+            if (await _worktrees.RestoreAsync(tab.Project, tab.Id, tab.Branch, tab.HasChanges, CancellationToken.None) is not { } worktree)
+            {
+                return new WorkspaceOpenResult(WorkspaceOpenStatus.Failed, 0, await _worktrees.DescribeProblemAsync(tab.Project, CancellationToken.None));
             }
 
             var project = new Project(worktree.Directory, _dataDirectory);
@@ -327,9 +332,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _all.Find(workspace => workspace.Project.Directory == tab.Directory);
     }
 
-    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace)
+    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace, string reason = "")
     {
-        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id);
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id, reason);
     }
 
     private static WorkspaceOpenResult Opened(LocalWorkspace workspace)

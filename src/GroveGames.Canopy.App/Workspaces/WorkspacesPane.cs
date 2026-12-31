@@ -202,7 +202,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
             _start.SetOpening(null);
-            _start.ShowAlreadyOpen(project, result.Id);
+            _start.ShowAlreadyOpen(project, result.Id, result.Reason);
             return;
         }
 
@@ -239,7 +239,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.Failed)
         {
             _start.SetOpening(null);
-            _start.ShowMessage(failure, reason);
+            _start.ShowMessage(failure, result.Reason.Length > 0 ? result.Reason : reason);
         }
         else if (Find(result.Id) is { } tab)
         {

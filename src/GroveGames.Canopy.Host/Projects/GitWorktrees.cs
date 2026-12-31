@@ -39,6 +39,38 @@ public sealed class GitWorktrees
             && await GitCommand.RunAsync(directory, ["rev-parse", "--verify", "--quiet", "HEAD:" + prefix.TrimEnd('/')], cancellationToken).ConfigureAwait(false) is not null;
     }
 
+    public Task<string> DescribeProblemAsync(string directory, CancellationToken cancellationToken)
+    {
+        return DescribeProblemAsync(directory, "git", cancellationToken);
+    }
+
+    internal async Task<string> DescribeProblemAsync(string directory, string program, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentException.ThrowIfNullOrEmpty(program);
+
+        if (await CanBranchAsync(directory, cancellationToken).ConfigureAwait(false))
+        {
+            return string.Empty;
+        }
+
+        if (!await GitCommand.CanRunAsync(program, cancellationToken).ConfigureAwait(false))
+        {
+            return "Several tabs on one project need git, and git is not installed. " + (OperatingSystem.IsMacOS() ? "Run \"xcode-select --install\" in Terminal, then try again."
+                : OperatingSystem.IsWindows() ? "Install it from git-scm.com, then start Canopy again."
+                : "Install it with your package manager, then try again.");
+        }
+
+        if (ReadRepository(directory) is null)
+        {
+            return "Several tabs on one project need a git repository, and this project has none. Ask the agent to create one and commit the project, then try again.";
+        }
+
+        return await GitCommand.RunAsync(directory, ["rev-parse", "--show-prefix"], cancellationToken).ConfigureAwait(false) is null
+            ? "Git cannot read the repository of this project. Run \"git status\" in its folder to see why."
+            : "Several tabs on one project start from its last commit, and this project is not committed yet. Ask the agent to commit it, then try again.";
+    }
+
     public Task<int> CountChangesAsync(string directory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
