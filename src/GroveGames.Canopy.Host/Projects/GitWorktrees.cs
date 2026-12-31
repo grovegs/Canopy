@@ -63,12 +63,16 @@ public sealed class GitWorktrees
 
         if (ReadRepository(directory) is null)
         {
-            return "Several tabs on one project need a git repository, and this project has none. Ask the agent to create one and commit the project, then try again.";
+            return "Several tabs on one project need a git repository, and this project has none.";
         }
 
-        return await GitCommand.RunAsync(directory, ["rev-parse", "--show-prefix"], cancellationToken).ConfigureAwait(false) is null
-            ? "Git cannot read the repository of this project. Run \"git status\" in its folder to see why."
-            : "Several tabs on one project start from its last commit, and this project is not committed yet. Ask the agent to commit it, then try again.";
+        if (await GitCommand.RunAsync(directory, ["rev-parse", "--show-prefix"], cancellationToken).ConfigureAwait(false) is null)
+        {
+            return "Git cannot read the repository of this project. Run \"git status\" in its folder to see why.";
+        }
+
+        const string NotCommitted = "Several tabs on one project start from its last commit, and this project is not committed yet.";
+        return await GitRepository.CanCreateAsync(directory, cancellationToken).ConfigureAwait(false) ? NotCommitted : NotCommitted + " Ask the agent to commit it, then try again.";
     }
 
     public Task<int> CountChangesAsync(string directory, CancellationToken cancellationToken)
@@ -627,7 +631,7 @@ public sealed class GitWorktrees
         return Project.Resolve(Path.Combine(folder, prefix));
     }
 
-    private static void Delete(string folder)
+    internal static void Delete(string folder)
     {
         if (OperatingSystem.IsWindows())
         {

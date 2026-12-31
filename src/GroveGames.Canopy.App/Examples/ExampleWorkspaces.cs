@@ -43,6 +43,11 @@ internal sealed class ExampleWorkspaces : IWorkspaces, IDisposable
         return Task.FromResult(false);
     }
 
+    public Task<string?> CreateRepositoryAsync(string directory)
+    {
+        return Task.FromResult<string?>(null);
+    }
+
     public Task<string> DescribeWorkAsync(string tabId)
     {
         return Task.FromResult(string.Empty);

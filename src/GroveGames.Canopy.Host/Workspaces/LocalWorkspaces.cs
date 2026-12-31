@@ -118,7 +118,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
             if (!await _worktrees.CanBranchAsync(source.Directory, CancellationToken.None))
             {
-                return Find(source) is { } open ? AlreadyOpen(open, await _worktrees.DescribeProblemAsync(source.Directory, CancellationToken.None)) : Opened(Add(source.Directory));
+                return Find(source) is { } open
+                    ? AlreadyOpen(open, await _worktrees.DescribeProblemAsync(source.Directory, CancellationToken.None), await GitRepository.CanCreateAsync(source.Directory, CancellationToken.None))
+                    : Opened(Add(source.Directory));
             }
 
             if (await _worktrees.CreateAsync(source.Directory, CancellationToken.None) is not { } worktree)
@@ -253,6 +255,42 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return true;
     }
 
+    public async Task<string?> CreateRepositoryAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var project = new Project(directory, _dataDirectory);
+        await _gate.WaitAsync();
+
+        try
+        {
+            if (await GitRepository.CanCreateAsync(project.Directory, CancellationToken.None))
+            {
+                var ignored = _engines.Where(engine => engine.Supports(project.Directory)).SelectMany(static engine => engine.IgnoredFiles);
+
+                if (await GitRepository.CreateAsync(project.Directory, ignored, CancellationToken.None) is { Length: > 0 } problem)
+                {
+                    return problem;
+                }
+            }
+            else if (await _worktrees.DescribeProblemAsync(project.Directory, CancellationToken.None) is { Length: > 0 } reason)
+            {
+                return reason;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        foreach (var workspace in _all)
+        {
+            workspace.ShowRepository();
+        }
+
+        return string.Empty;
+    }
+
     public async Task<string> DescribeWorkAsync(string tabId)
     {
         ArgumentException.ThrowIfNullOrEmpty(tabId);
@@ -367,9 +405,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _all.Find(workspace => workspace.Project.Directory == tab.Directory);
     }
 
-    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace, string reason = "")
+    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace, string reason = "", bool canCreateRepository = false)
     {
-        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id, reason);
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id, reason, canCreateRepository);
     }
 
     private static WorkspaceOpenResult Opened(LocalWorkspace workspace)

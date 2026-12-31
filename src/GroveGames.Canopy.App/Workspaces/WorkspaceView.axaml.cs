@@ -36,6 +36,7 @@ public sealed partial class WorkspaceView : UserControl
     public event Action? RenameRequested;
     public event Action? CloseRequested;
     public event Action? DeleteRequested;
+    public event Action? SetupRequested;
 
     internal WorkspaceView(IWorkspace workspace, IWorkspaces workspaces, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame)
     {
@@ -49,6 +50,7 @@ public sealed partial class WorkspaceView : UserControl
         var chat = new ChatPane(workspace, layout.IsTouch, allowed => layout.AllowSending(workspace, allowed));
         chat.GameRequested += layout.RequestGame;
         chat.BackRequested += layout.RequestBack;
+        chat.SetupRequested += () => SetupRequested?.Invoke();
         _chat = chat;
         _workspaces = workspaces;
         _menu = chat.Menu;
@@ -86,6 +88,11 @@ public sealed partial class WorkspaceView : UserControl
     {
         IsVisible = false;
         _game?.SetPaused(true);
+    }
+
+    public void SetSettingUp(bool isSettingUp)
+    {
+        _chat.SetSettingUp(isSettingUp);
     }
 
     public void SetClosing(bool isClosing)

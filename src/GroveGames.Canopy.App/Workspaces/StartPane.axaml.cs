@@ -31,6 +31,7 @@ public sealed partial class StartPane : UserControl
     public event Action<string>? FolderChosen;
     public event Action<RecentTab>? TabChosen;
     public event Action<RecentTab>? DeleteRequested;
+    public event Action<RecentProject>? SetupRequested;
     public event Action<RecentProject>? RemoveRequested;
     public event Action<ulong>? SwitchRequested;
 
@@ -93,12 +94,23 @@ public sealed partial class StartPane : UserControl
         ShowRecent();
     }
 
-    public void ShowAlreadyOpen(RecentProject project, ulong id, string reason)
+    public void ShowAlreadyOpen(RecentProject project, ulong id, string reason, bool canSetUp = false)
     {
-        Reset(
-            $"{project.Name} is already open",
-            reason.Length > 0 ? reason : "To work on it in several tabs, it needs a git repository with at least one commit.");
-        AddAction("Go to its tab", true, () => SwitchRequested?.Invoke(id));
+        var problem = reason.Length > 0 ? reason : "To work on it in several tabs, it needs a git repository with at least one commit.";
+        Reset($"{project.Name} is already open", canSetUp ? $"{problem} {GitSetup.Details}" : problem);
+
+        if (canSetUp)
+        {
+            AddAction("Set up git and open a tab", true, () => SetupRequested?.Invoke(project));
+        }
+
+        AddAction("Go to its tab", !canSetUp, () => SwitchRequested?.Invoke(id));
+    }
+
+    public void SetSettingUp()
+    {
+        Reset(GitSetup.WorkingLabel, "A large project can take a minute.");
+        CloseButton.IsVisible = false;
     }
 
     public void ShowMessage(string title, string text)

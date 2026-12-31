@@ -61,6 +61,7 @@ public sealed partial class ChatPane : UserControl
 
     public event Action? GameRequested;
     public event Action? BackRequested;
+    public event Action? SetupRequested;
 
     public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null, TimeProvider? timeProvider = null)
     {
@@ -91,6 +92,7 @@ public sealed partial class ChatPane : UserControl
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
         _project = new ProjectLabel(workspace.Info, isTouch);
+        _project.SetupRequested += () => SetupRequested?.Invoke();
         (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
@@ -150,6 +152,11 @@ public sealed partial class ChatPane : UserControl
         {
             ShowSaved(true);
         }
+    }
+
+    internal void SetSettingUp(bool isSettingUp)
+    {
+        _project.SetSettingUp(isSettingUp);
     }
 
     internal void ShowGameButton(bool isShown)

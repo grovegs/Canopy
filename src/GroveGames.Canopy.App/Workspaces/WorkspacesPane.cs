@@ -54,6 +54,7 @@ internal sealed class WorkspacesPane : Panel
         _start.TabChosen += Reopen;
         _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
         _start.RemoveRequested += AskToRemove;
+        _start.SetupRequested += SetUpAndOpen;
         _start.SwitchRequested += id => Select(Find(id));
         workspaces.Changed += ShowTabs;
         ShowTabs();
@@ -192,6 +193,7 @@ internal sealed class WorkspacesPane : Panel
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
+        tab.View.SetupRequested += () => AskToSetUp(tab.View);
         tab.View.DeleteRequested += () => AskToDelete(workspace.Info.TabId, workspace.State.Title);
         workspace.StateChanged += () => StateChanged?.Invoke();
         tab.View.SetLost(_lost);
@@ -214,7 +216,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
             _start.SetOpening(null);
-            _start.ShowAlreadyOpen(project, result.Id, result.Reason);
+            _start.ShowAlreadyOpen(project, result.Id, result.Reason, result.CanCreateRepository);
             return;
         }
 
@@ -237,6 +239,47 @@ internal sealed class WorkspacesPane : Panel
         }
 
         _start.ShowFound(directory, found);
+    }
+
+    private void AskToSetUp(WorkspaceView view)
+    {
+        ConfirmRequested?.Invoke($"Set up git for {view.Workspace.Info.Name}?", $"{GitSetup.Benefit} {GitSetup.Details}", "Set up", () => SetUp(view));
+    }
+
+    private async void SetUp(WorkspaceView view)
+    {
+        view.SetSettingUp(true);
+        var problem = await CreateRepositoryAsync(view.Workspace.Info.Directory);
+        view.SetSettingUp(false);
+
+        if (problem.Length > 0)
+        {
+            ConfirmRequested?.Invoke("Git was not set up", problem, "Try again", () => SetUp(view));
+        }
+    }
+
+    private async void SetUpAndOpen(RecentProject project)
+    {
+        _start.SetSettingUp();
+        var problem = await CreateRepositoryAsync(project.Directory);
+
+        if (!_start.IsVisible)
+        {
+            return;
+        }
+
+        if (problem.Length > 0)
+        {
+            _start.ShowMessage("Git was not set up", problem);
+            return;
+        }
+
+        Open(project);
+    }
+
+    private async Task<string> CreateRepositoryAsync(string directory)
+    {
+        return await _workspaces.CreateRepositoryAsync(directory) ?? $"The connection is lost, or {_computerName} needs a newer Canopy.";
     }
 
     private async void Reopen(RecentTab tab)

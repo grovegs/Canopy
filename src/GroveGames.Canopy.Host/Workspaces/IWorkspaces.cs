@@ -27,4 +27,6 @@ public interface IWorkspaces
     Task<string> DescribeWorkAsync(string tabId);
 
     Task<bool> RemoveFromListAsync(string directory);
+
+    Task<string?> CreateRepositoryAsync(string directory);
 }

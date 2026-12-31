@@ -31,4 +31,5 @@ internal enum RemoteCommandKind
     Delete,
     DescribeWork,
     RemoveFromList,
+    CreateRepository,
 }

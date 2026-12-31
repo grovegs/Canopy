@@ -254,7 +254,7 @@ public sealed class RemoteSession
             }
 
             var result = await _workspaces.OpenAsync(command.Text);
-            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null, text: result.Reason);
+            return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null, text: result.Reason, canCreateRepository: result.CanCreateRepository);
         }
 
         switch (command.Kind)
@@ -266,6 +266,8 @@ public sealed class RemoteSession
                 return CreateReply(command, await _workspaces.DeleteAsync(command.Text));
             case RemoteCommandKind.RemoveFromList:
                 return CreateReply(command, await _workspaces.RemoveFromListAsync(command.Text));
+            case RemoteCommandKind.CreateRepository when _workspaces.Recent.Any(project => project.Directory == command.Text):
+                return new RemoteReply(command.Request, true, default, 0, [], null, null, text: await _workspaces.CreateRepositoryAsync(command.Text) ?? string.Empty);
             case RemoteCommandKind.DescribeWork:
                 return new RemoteReply(command.Request, true, default, 0, [], null, null, text: await _workspaces.DescribeWorkAsync(command.Text));
         }

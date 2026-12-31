@@ -174,6 +174,7 @@ public sealed class MobileViewTests
         public string Name => "Engine";
         public string Icon => "M0,0 L16,16";
         public ImmutableArray<EngineCommand> Commands => [];
+        public ImmutableArray<string> IgnoredFiles => [];
 
         public bool Supports(string directory)
         {

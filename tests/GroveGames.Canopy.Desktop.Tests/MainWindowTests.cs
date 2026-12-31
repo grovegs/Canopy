@@ -142,6 +142,7 @@ public sealed class MainWindowTests
 
         public string Name => "Engine";
         public ImmutableArray<EngineCommand> Commands => [new EngineCommand("play", "Run the game")];
+        public ImmutableArray<string> IgnoredFiles => ["Cache/"];
         public string Icon => "M0,0 L16,16";
         public List<string> Calls => _calls;
         public Queue<EngineResult> OpenResults => _openResults;
@@ -289,6 +290,14 @@ public sealed class MainWindowTests
         var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory);
         window.Show();
         return window;
+    }
+
+    private static void MakeWritable(string root)
+    {
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
     }
 
     private static async Task CloseAsync(Window window)
@@ -724,6 +733,47 @@ public sealed class MainWindowTests
             Assert.Equal(["One"], Tabs(window));
             Assert.False(IsShown(window, "already open"));
             await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task SetUpGit_FromASecondTab_CreatesTheRepositoryAndOpensTheTab()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var game = Path.Combine(root, "One");
+            await File.WriteAllTextAsync(Path.Combine(game, "a.txt"), "a", TestContext.Current.CancellationToken);
+            var window = Open(root, engine, game);
+            Click(window, "New tab");
+            Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "One is already open"));
+
+            Click(window, "Set up git and open a tab");
+            await WaitForAsync(() => Tabs(window).Count == 2);
+
+            Assert.Contains("Cache/", await File.ReadAllTextAsync(Path.Combine(game, ".gitignore"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            await CloseAsync(window);
+            MakeWritable(root);
+        });
+    }
+
+    [Fact]
+    public Task SetUpGit_BelowTheChat_AsksFirst()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var game = Path.Combine(root, "One");
+            var window = Open(root, engine, game);
+            Click(window, "Set up git");
+            Assert.True(IsShown(window, "Set up git for One?"));
+            Assert.False(Path.Exists(Path.Combine(game, ".git")));
+
+            Click(window, "Set up");
+            await WaitForAsync(() => !IsShown(window, "Set up git") && !IsShown(window, "Setting up git…"));
+
+            Assert.True(File.Exists(Path.Combine(game, ".git", "HEAD")));
+            await CloseAsync(window);
+            MakeWritable(root);
         });
     }
 

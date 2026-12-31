@@ -9,6 +9,7 @@ public interface IEngine
 
     string Icon { get; }
     ImmutableArray<EngineCommand> Commands { get; }
+    ImmutableArray<string> IgnoredFiles { get; }
     bool Supports(string directory);
     string GetInstructions(string directory);
 

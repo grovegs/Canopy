@@ -1631,8 +1631,18 @@ public sealed class ChatPaneTests
 
             workspace.ShowBranch(string.Empty);
 
-            Assert.Contains("No git", VisibleText(window));
-            Assert.Contains("several tabs", AutomationProperties.GetName(label));
+            var requests = 0;
+            label.SetupRequested += () => requests++;
+            Click(window, "Set up git");
+            Assert.Equal(1, requests);
+
+            label.SetSettingUp(true);
+            Assert.False(FindButton(window, "Setting up git…").IsEffectivelyEnabled);
+            label.SetSettingUp(false);
+
+            workspace.ShowBranch("main", "Fireflies");
+            Assert.Contains("Fireflies", VisibleText(window));
+            Assert.DoesNotContain("Set up git", VisibleText(window));
             return Task.CompletedTask;
         });
     }

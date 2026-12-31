@@ -240,6 +240,7 @@ public sealed class RemoteTabsTests
 
         public string Name => "Engine";
         public ImmutableArray<EngineCommand> Commands => [new EngineCommand("play", "Run the game")];
+        public ImmutableArray<string> IgnoredFiles => ["Cache/"];
         public string Icon => "M0,0 L16,16";
         public TestGame Game => _game;
         public GameSize Size => _size;
