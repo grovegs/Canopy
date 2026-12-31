@@ -8,9 +8,13 @@ namespace GroveGames.Canopy.Host.Engines.Html;
 
 internal sealed class BrowserProgram
 {
+    private const string LockName = ".lock";
+
     private static readonly string s_program = OperatingSystem.IsMacOS() ? Path.Combine("Electron.app", "Contents", "MacOS", "Electron")
         : OperatingSystem.IsWindows() ? "electron.exe"
         : "electron";
+
+    private static readonly TimeSpan s_retryTime = TimeSpan.FromMilliseconds(200);
 
     private readonly string _directory;
     private readonly HttpClient _http;
@@ -50,6 +54,8 @@ internal sealed class BrowserProgram
 
         try
         {
+            await using var only = await WaitForOthersAsync(cancellationToken).ConfigureAwait(false);
+
             if (Find() is { } program)
             {
                 return program;
@@ -78,6 +84,24 @@ internal sealed class BrowserProgram
         finally
         {
             _lock.Release();
+        }
+    }
+
+    private async Task<FileStream> WaitForOthersAsync(CancellationToken cancellationToken)
+    {
+        PrivateFiles.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, LockName);
+
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                await Task.Delay(s_retryTime, _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

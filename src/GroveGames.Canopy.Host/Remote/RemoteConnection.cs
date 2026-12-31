@@ -67,7 +67,7 @@ public sealed class RemoteConnection : IAsyncDisposable
 
             await _stream.WriteAsync(_sendBuffer.AsMemory(0, size), CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is WebSocketException or ObjectDisposedException or NotSupportedException)
+        catch (Exception exception) when (exception is not IOException && IsClosed(exception))
         {
             throw new IOException("The connection is closed.", exception);
         }
@@ -93,7 +93,7 @@ public sealed class RemoteConnection : IAsyncDisposable
             await _stream.ReadExactlyAsync(_receiveBuffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
             return _receiveBuffer.AsMemory(0, length);
         }
-        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or NotSupportedException)
+        catch (Exception exception) when (IsClosed(exception))
         {
             return default;
         }
@@ -110,7 +110,7 @@ public sealed class RemoteConnection : IAsyncDisposable
         {
             await _stream.DisposeAsync().ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or WebSocketException or ObjectDisposedException or NotSupportedException)
+        catch (Exception exception) when (IsClosed(exception))
         {
         }
 
@@ -122,6 +122,11 @@ public sealed class RemoteConnection : IAsyncDisposable
         _name = name;
         _takesVideo = takesVideo;
         _maxMessage = MaxMessage;
+    }
+
+    private static bool IsClosed(Exception exception)
+    {
+        return exception is IOException or WebSocketException or InvalidOperationException or NotSupportedException;
     }
 
     private static void EnsureSize(ref byte[] buffer, int size)

@@ -82,7 +82,19 @@ public sealed class BrowserProgramTests : IDisposable
         Assert.Equal(programs[0], programs[1]);
         Assert.Equal(programs[0], _program.Find());
         Assert.Equal(1, _handler.Requests);
-        Assert.Equal([Path.Combine(_directory, BrowserRelease.Version)], Directory.EnumerateFileSystemEntries(_directory));
+        Assert.Equal([Path.Combine(_directory, ".lock"), Path.Combine(_directory, BrowserRelease.Version)], Directory.EnumerateFileSystemEntries(_directory).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Add_FromSeveralAppsAtOnce_DownloadsOnce()
+    {
+        var release = new BrowserRelease("test", _hash, 1);
+        var apps = Enumerable.Range(0, 4).Select(_ => new BrowserProgram(_directory, new HttpClient(_handler), TimeProvider.System));
+
+        var programs = await Task.WhenAll(apps.Select(app => Task.Run(() => app.AddAsync(release, Token), Token)));
+
+        Assert.Equal(_program.Find(), Assert.Single(programs.Distinct()));
+        Assert.Equal(1, _handler.Requests);
     }
 
     [Fact]
@@ -91,6 +103,6 @@ public sealed class BrowserProgramTests : IDisposable
         await Assert.ThrowsAsync<InvalidDataException>(() => _program.AddAsync(new BrowserRelease("test", new string('0', 64), 1), Token));
 
         Assert.Null(_program.Find());
-        Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
+        Assert.Equal([Path.Combine(_directory, ".lock")], Directory.EnumerateFileSystemEntries(_directory));
     }
 }
