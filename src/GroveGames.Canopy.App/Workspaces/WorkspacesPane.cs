@@ -92,9 +92,9 @@ internal sealed class WorkspacesPane : Panel
         Select(workspace is null ? null : Find(workspace.Info.Id));
     }
 
-    public bool GoBack()
+    public bool CloseHistory()
     {
-        return _dialog.Close();
+        return _isShown && _selected?.View.CloseHistory() == true;
     }
 
     public bool HandleShortcut(Key key)

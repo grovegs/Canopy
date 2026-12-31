@@ -359,7 +359,7 @@ public sealed class RemoteTabsTests
         await WaitForAsync(() => IsShown(mac, "Copied."));
         var link = await mac.Clipboard!.TryGetTextAsync();
         ChooseInMenu(notebook, "Connect to another computer…");
-        notebook.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        notebook.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox" && box.IsShown()).Text = link;
         Click(notebook, "Connect");
         await WaitForAsync(() => IsShown(mac, "Allow “"));
         Click(mac, "Allow");

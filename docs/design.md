@@ -130,6 +130,15 @@ Mobile shows the same game and chat in a layout of its own. It has no computer o
 
 ---
 
+### Windows and sheets
+
+One rule for each kind of thing, so nothing has to be learned twice:
+
+- **A question or a message** opens over what is there and dims all of it, tabs too. On a computer it is a dialog, on a phone a sheet from the bottom, because a dialog in the middle is hard to reach with a thumb. **Cancel** closes it, a message has only **OK**. Escape, the back gesture and a click beside it do the same as Cancel. The green button is on the right on a computer and on top on a phone. The only one that needs a real answer is whether another device may connect, so a click beside it does nothing there.
+- **A place to look around**, such as the settings or the history of a chat, has a small × in the corner on a computer and the arrow at the top on a phone. Escape and the back gesture close it too.
+- **×** on a tab closes it, on a closed tab it deletes the tab. A bin removes a project from the list. Whatever cannot be undone asks first.
+- **Words:** a project is what you open, the game is what runs, a tab is one piece of work on a project. Folder is only the place on the disk.
+
 ## 3. Architecture
 
 ```
@@ -244,7 +253,7 @@ The user sees three actions and no git words. What they add and open is a **proj
 - **In doubt the folder stays:** when the record fails, a merge or rebase is not finished, there is another git repository inside, or more than 1 GB of new files is not ignored. The list says so, the tab opens in that folder again, and Canopy tries again at the next start. Folders that belong to no tab after a crash go the same way.
 - **Quitting** keeps the folders of open tabs, because the tabs come back.
 - **The list** is on the page of a new tab. Below each project is first **New tab**, because people did not see that the name of the project opens one, and then the tabs that were closed, each with the icon of a branch, newest first, named after the chat. The search finds them too. A tab without a chat, changes or commits is gone when it closes.
-- **Add project** takes any folder and finds the project in it, because the file an engine opens is often deep inside, and Unity has none that people know. One project opens at once. Several are shown to choose from, with their place in the folder and the usual search. Without any, the page says so and the folder can still be opened for the agent. Every such question and message opens over the list, which stays where it is (`StartDialog`): as a dialog on a computer and as a sheet from the bottom on a phone, like the other questions. A dialog closes with a small ×, Escape or a click beside it, a sheet with **Cancel**, the back gesture of Android or a tap beside it. Canopy asks each engine `Supports` for the folder and up to four levels below, does not look inside a project it found, and leaves out hidden folders, `node_modules` and what git ignores. An HTML game counts only through its `index.html`, so a folder with fifty pages below one is one project. It stops at 100 projects or 5000 folders.
+- **Add project** takes any folder and finds the project in it, because the file an engine opens is often deep inside, and Unity has none that people know. One project opens at once. Several are shown to choose from, with their place in the folder and the usual search. Without any, the page says so and the folder can still be opened for the agent. Every such question and message opens over the list, which stays where it is (`StartDialog`): as a dialog on a computer and as a sheet from the bottom on a phone, like the other questions. They follow the rules in "Windows and sheets". Canopy asks each engine `Supports` for the folder and up to four levels below, does not look inside a project it found, and leaves out hidden folders, `node_modules` and what git ignores. An HTML game counts only through its `index.html`, so a folder with fifty pages below one is one project. It stops at 100 projects or 5000 folders.
 - **Remove from list** takes a project without an open tab off the page of a new tab and deletes its side files, so finished projects take no space. The project folder, the work of its closed tabs and their chats stay, and are back when the folder is opened again. In the list a project has a bin and each of its closed tabs an ×, as open tabs do. Both ask once and say what goes and what stays. A project whose folder is gone loses its side files at the next start.
 - **Opening again** makes the folder from the branch and puts the changes back. If the branch is gone or in use elsewhere, the tab gets a new one with the same commits.
 - **Projects used before 0.22** may have a chat in the project folder itself. It is in the list as well and opens there, but Canopy cannot delete it.

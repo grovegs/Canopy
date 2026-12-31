@@ -42,7 +42,6 @@ public sealed partial class MainWindow : Window
     private readonly ComputerPage _computerPage;
     private readonly ConnectionBar _connection;
     private RemoteComputer? _computer;
-    private Control? _page;
     private TaskCompletionSource<bool>? _allowing;
     private Action? _confirmed;
     private AboutWindow? _about;
@@ -70,11 +69,13 @@ public sealed partial class MainWindow : Window
         _updater = updater;
         _menu = new ComputersMenu();
         _settingsPage = new SettingsPage(_access, _updater, _video);
-        _connectPage = new ConnectPage(_computers) { IsVisible = false };
+        _connectPage = new ConnectPage(_computers);
+        _connectPage.UseDialog();
         _computerPage = new ComputerPage { IsVisible = false };
         _connection = new ConnectionBar(timeProvider);
         InitializeComponent();
-        Pages.Children.AddRange([_here, _connectPage, _computerPage]);
+        ConnectHost.Child = _connectPage;
+        Pages.Children.AddRange([_here, _computerPage]);
         Dialogs.Children.Add(_here.Dialog);
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
@@ -91,14 +92,16 @@ public sealed partial class MainWindow : Window
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         SettingsPanel.PointerPressed += OnSettingsPanelPressed;
+        ConnectPanel.PointerPressed += OnConnectPanelPressed;
+        ConfirmPanel.PointerPressed += OnConfirmPanelPressed;
         _menu.ComputerChosen += ShowComputer;
         _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
         SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
-        _menu.ConnectChosen += () => ShowPage(_connectPage);
+        _menu.ConnectChosen += ShowConnect;
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
         _settingsPage.Closed += LeaveSettings;
         _settingsPage.UpdateChosen += OfferUpdate;
-        _connectPage.Closed += LeavePage;
+        _connectPage.Closed += () => ConnectPanel.IsVisible = false;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += RemoveComputer;
         AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
@@ -323,19 +326,11 @@ public sealed partial class MainWindow : Window
         ShowRemote();
     }
 
-    private void ShowPage(Control page)
+    private void ShowConnect()
     {
-        HidePages();
-        HideTabs();
-        _page = page;
-        page.IsVisible = true;
-
-        if (page == _connectPage)
-        {
-            _connectPage.Open();
-        }
-
-        ShowRemote();
+        ShowMenu(false);
+        ConnectPanel.IsVisible = true;
+        _connectPage.Open();
     }
 
     private void LeavePage()
@@ -374,15 +369,9 @@ public sealed partial class MainWindow : Window
     {
         ShowMenu(false);
 
-        if (_page == _connectPage)
+        if (ConnectPanel.IsVisible)
         {
-            _connectPage.Stop();
-        }
-
-        if (_page is { } page)
-        {
-            page.IsVisible = false;
-            _page = null;
+            _connectPage.Close();
         }
     }
 
@@ -421,7 +410,7 @@ public sealed partial class MainWindow : Window
 
         _connection.Show(isKnown ? _computer : null);
         ShowConnection();
-        var isReady = _computer is null ? _page is null : isKnown;
+        var isReady = _computer is null || isKnown;
         _computerPage.IsVisible = _computer is not null && !isReady;
         TabsScroller.IsVisible = isReady;
         NewTabButton.IsVisible = isReady;
@@ -549,6 +538,22 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnConnectPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ConnectPanel)
+        {
+            _connectPage.Close();
+        }
+    }
+
+    private void OnConfirmPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ConfirmPanel)
+        {
+            EndConfirm(false);
+        }
+    }
+
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && MenuPanel.IsVisible)
@@ -572,13 +577,20 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && !SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible && Shown.GoBack())
+        if (e.Key == Key.Escape && ConnectPanel.IsVisible && !AllowPanel.IsVisible)
+        {
+            _connectPage.Close();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && !SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible && (Shown.Dialog.Close() || Shown.CloseHistory()))
         {
             e.Handled = true;
             return;
         }
 
-        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || Shown.Dialog.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
+        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || Shown.Dialog.IsVisible || ConnectPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }

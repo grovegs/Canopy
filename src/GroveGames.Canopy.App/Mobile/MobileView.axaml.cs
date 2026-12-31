@@ -94,6 +94,7 @@ public sealed partial class MobileView : UserControl
         KeepNameButton.Click += (_, _) => EndRename(false);
         NameBox.KeyDown += OnNameKeyDown;
         RenamePanel.PointerPressed += OnRenamePanelPressed;
+        ConfirmPanel.PointerPressed += OnConfirmPanelPressed;
         ConfirmPrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
         _settings.PageRequested += OpenPage;
         Welcome.SettingsChosen += ShowSettings;
@@ -173,7 +174,7 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
-        if (_panes.Values.Any(static pane => pane.GoBack()))
+        if (Dialogs.Children.OfType<StartDialog>().Any(static dialog => dialog.Close()))
         {
             return true;
         }
@@ -186,6 +187,11 @@ public sealed partial class MobileView : UserControl
         if (IsOnGame)
         {
             ShowGame(false);
+            return true;
+        }
+
+        if (Pages.Children.OfType<WorkspacesPane>().Any(static pane => pane.CloseHistory()))
+        {
             return true;
         }
 
@@ -624,6 +630,14 @@ public sealed partial class MobileView : UserControl
         if (e.Source == ComputersPanel)
         {
             ShowComputers(false);
+        }
+    }
+
+    private void OnConfirmPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ConfirmPanel)
+        {
+            EndConfirm(false);
         }
     }
 

@@ -154,6 +154,17 @@ public sealed partial class ChatPane : UserControl
         }
     }
 
+    internal bool CloseHistory()
+    {
+        if (!HistoryView.IsVisible)
+        {
+            return false;
+        }
+
+        ShowSaved(false);
+        return true;
+    }
+
     internal void SetSettingUp(bool isSettingUp)
     {
         _project.SetSettingUp(isSettingUp);
@@ -181,6 +192,7 @@ public sealed partial class ChatPane : UserControl
     {
         BelowRow.IsVisible = false;
         LeaveButton.IsVisible = true;
+        CloseHistoryButton.IsVisible = false;
         LeaveButton.Click += (_, _) => BackRequested?.Invoke();
         GameButton.Click += (_, _) => GameRequested?.Invoke();
         HeaderRow.Margin = new Thickness(12, 8);

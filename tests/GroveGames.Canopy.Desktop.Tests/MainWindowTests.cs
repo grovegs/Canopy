@@ -352,7 +352,7 @@ public sealed class MainWindowTests
     private static void Connect(Window window, string link)
     {
         ChooseInMenu(window, "Connect to another computer…");
-        window.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox" && box.IsShown()).Text = link;
         Click(window, "Connect");
     }
 
@@ -725,7 +725,7 @@ public sealed class MainWindowTests
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
 
-            Click(window, "Close");
+            Click(window, "Cancel");
             Assert.False(IsShown(window, "One is already open"));
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
@@ -763,6 +763,23 @@ public sealed class MainWindowTests
             Assert.Contains("github/gitignore/blob/main/Unity.gitignore", await File.ReadAllTextAsync(Path.Combine(game, ".gitignore"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
             await CloseAsync(window);
             MakeWritable(root);
+        });
+    }
+
+    [Fact]
+    public Task Connect_ToAnotherComputer_IsAskedOverTheTab()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            ChooseInMenu(window, "Connect to another computer…");
+            Assert.True(IsShown(window, "Engine is ready"));
+            Assert.True(window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox").IsShown());
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.False(window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox").IsShown());
+            Assert.Equal(["One"], Tabs(window));
+            await CloseAsync(window);
         });
     }
 

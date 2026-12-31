@@ -90,6 +90,11 @@ public sealed partial class WorkspaceView : UserControl
         _game?.SetPaused(true);
     }
 
+    public bool CloseHistory()
+    {
+        return _chat.CloseHistory();
+    }
+
     public void SetSettingUp(bool isSettingUp)
     {
         _chat.SetSettingUp(isSettingUp);

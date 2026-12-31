@@ -33,7 +33,6 @@ internal sealed partial class StartDialog : UserControl
         _filter = new GameFilter();
         _filter.Changed += ShowList;
         FilterHost.Child = _filter;
-        CloseButton.Click += (_, _) => Close();
         Shade.PointerPressed += OnShadePressed;
 
         if (isTouch)
@@ -72,6 +71,7 @@ internal sealed partial class StartDialog : UserControl
         _filter.Show([.. found.Select(static project => project.EngineName)]);
         FilterHost.IsVisible = _filter.IsVisible;
         ListScroller.IsVisible = true;
+        AddCancel();
         ShowList();
     }
 
@@ -109,7 +109,6 @@ internal sealed partial class StartDialog : UserControl
     {
         Open(GitSetup.WorkingLabel, "A large project can take a minute.");
         _isBusy = true;
-        CloseButton.IsVisible = false;
     }
 
     public bool Close()
@@ -142,7 +141,6 @@ internal sealed partial class StartDialog : UserControl
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();
-        CloseButton.IsVisible = !_isTouch;
         FilterHost.IsVisible = false;
         ListScroller.IsVisible = false;
         NothingText.IsVisible = false;
@@ -175,10 +173,7 @@ internal sealed partial class StartDialog : UserControl
 
     private void AddCancel()
     {
-        if (_isTouch)
-        {
-            AddAction("Cancel", false, () => Close());
-        }
+        AddAction("Cancel", false, () => Close());
     }
 
     private void AddAction(string label, bool isPrimary, Action action)

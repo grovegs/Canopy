@@ -1545,6 +1545,11 @@ public sealed class ChatPaneTests
             workspace.Saved.SetResult([]);
 
             await WaitForAsync(() => VisibleText(window).Contains("No earlier chats."));
+
+            var chat = window.GetLogicalDescendants().OfType<ChatPane>().Single();
+            Assert.True(chat.CloseHistory());
+            Assert.DoesNotContain("No earlier chats.", VisibleText(window));
+            Assert.False(chat.CloseHistory());
         });
     }
 

@@ -4,15 +4,10 @@
   <Border x:Name="Shade" Background="#B0000000" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
     <Border x:Name="Card" Classes="dialog" Margin="16" MaxHeight="560">
       <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-        <DockPanel>
-          <Button x:Name="CloseButton" DockPanel.Dock="Right" Classes="quiet" Padding="8" Margin="8,-8,-8,-8" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close">
-            <Path Classes="icon" Data="M1,1 L11,11 M11,1 L1,11" StrokeThickness="1.5" StrokeLineCap="Round" />
-          </Button>
-          <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
-        </DockPanel>
+        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
         <TextBlock x:Name="BodyText" Grid.Row="1" Classes="secondary" TextWrapping="Wrap" Margin="0,12,0,0" />
         <Decorator x:Name="FilterHost" Grid.Row="2" Margin="0,12,0,0" />
-        <ScrollViewer x:Name="ListScroller" Grid.Row="3" Margin="-12,8,-12,-12">
+        <ScrollViewer x:Name="ListScroller" Grid.Row="3" Margin="-12,8,-12,0">
           <StackPanel Spacing="2">
             <StackPanel x:Name="List" Spacing="2" />
             <TextBlock x:Name="NothingText" Classes="secondary" Text="No project matches." Margin="12,8" IsVisible="False" />
