@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Collections.Immutable;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using GroveGames.Canopy.App.Games;
@@ -13,6 +14,7 @@ internal sealed class WorkspacesPane : Panel
     private readonly PaneLayout _layout;
     private readonly string _computerName;
     private readonly Func<IWorkspace, IGameView?>? _openLocalGame;
+    private readonly Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? _findProjects;
     private readonly StartPane _start;
     private readonly StackPanel _strip;
     private readonly List<WorkspaceTab> _tabs;
@@ -31,7 +33,7 @@ internal sealed class WorkspacesPane : Panel
     public event Action<string, string, string, Action>? ConfirmRequested;
     public event Action<IWorkspace>? RenameRequested;
 
-    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null)
+    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null, Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? findProjects = null)
     {
         ArgumentNullException.ThrowIfNull(workspaces);
         ArgumentNullException.ThrowIfNull(computerName);
@@ -41,12 +43,14 @@ internal sealed class WorkspacesPane : Panel
         _layout = layout;
         _computerName = computerName;
         _openLocalGame = openLocalGame;
+        _findProjects = findProjects;
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
         IsVisible = false;
         Children.Add(_start);
         _start.ProjectChosen += Open;
+        _start.FolderChosen += Find;
         _start.TabChosen += Reopen;
         _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
         _start.RemoveRequested += AskToRemove;
@@ -210,6 +214,24 @@ internal sealed class WorkspacesPane : Panel
         }
 
         ShowOpened(result, $"{project.Name} did not open", "Its folder is gone, or the connection is lost.");
+    }
+
+    private async void Find(string directory)
+    {
+        var found = _findProjects is null ? [] : await _findProjects(directory, CancellationToken.None);
+
+        if (!_start.IsVisible)
+        {
+            return;
+        }
+
+        if (found.Length == 1)
+        {
+            Open(found[0]);
+            return;
+        }
+
+        _start.ShowFound(directory, found);
     }
 
     private async void Reopen(RecentTab tab)

@@ -62,7 +62,7 @@ public sealed partial class MainWindow : Window
         _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
         _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
-        _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame);
+        _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame, _workspaces.FindProjectsAsync);
         _panes = [];
         var context = SynchronizationContext.Current ?? new SynchronizationContext();
         _access = new RemoteAccess(dataDirectory, ThisComputer.Name, remoteEndPoint, AllowDeviceAsync, connection => ServeAsync(connection, context), IPAddress.IsLoopback(remoteEndPoint.Address) ? null : new Tunnel(dataDirectory, timeProvider), timeProvider);

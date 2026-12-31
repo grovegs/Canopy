@@ -94,6 +94,14 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         Save();
     }
 
+    public async Task<ImmutableArray<RecentProject>> FindProjectsAsync(string directory, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var found = await ProjectSearch.FindAsync(Project.Resolve(directory), path => FindEngine(path) is not null, cancellationToken);
+        return [.. found.Select(CreateRecent)];
+    }
+
     public async Task<WorkspaceOpenResult> OpenAsync(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);

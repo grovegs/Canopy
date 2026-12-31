@@ -10,7 +10,6 @@ namespace GroveGames.Canopy.App.Chats;
 
 internal sealed class ProjectLabel : Decorator
 {
-    private const string BranchIcon = "M4,5 V11 M12,5 V6 Q12,8 10,8 H4 M4,1 A2,2 0 1 1 4,5 A2,2 0 1 1 4,1 M4,11 A2,2 0 1 1 4,15 A2,2 0 1 1 4,11 M12,1 A2,2 0 1 1 12,5 A2,2 0 1 1 12,1";
     private const string NoGitText = "No git";
     private const string NoGitDetails = "This project does not use git. With git it can have several tabs at once, and changes can be undone. Ask the agent to set it up.";
     private const double PartSpacing = 14;
@@ -80,7 +79,7 @@ internal sealed class ProjectLabel : Decorator
         if (branch.Length > 0 && _button is null)
         {
             _choices.Children.Add(CreateChoice(name, CreateBranch(branch, double.PositiveInfinity)));
-            _choices.Children.Add(CreateChoice(name, Icons.CreateLabel(CreateIcon(BranchIcon), new TextBlock { IsVisible = false })));
+            _choices.Children.Add(CreateChoice(name, Icons.CreateLabel(CreateIcon(Icons.Branch), new TextBlock { IsVisible = false })));
         }
 
         _shortest = _choices.Children.Count > 0 ? _choices.Children[^1] : null;
@@ -95,8 +94,8 @@ internal sealed class ProjectLabel : Decorator
 
     private void ShowNoGit()
     {
-        _choices.Children.Add(CreateLabel(BranchIcon, CreateText(NoGitText)));
-        _choices.Children.Add(CreateLabel(BranchIcon, new TextBlock { IsVisible = false }));
+        _choices.Children.Add(CreateLabel(Icons.Branch, CreateText(NoGitText)));
+        _choices.Children.Add(CreateLabel(Icons.Branch, new TextBlock { IsVisible = false }));
         _shortest = _choices.Children[^1];
         SetDetails(NoGitDetails);
         _menu.Children.Add(new TextBlock { Text = NoGitText, FontWeight = FontWeight.Medium });
@@ -169,7 +168,7 @@ internal sealed class ProjectLabel : Decorator
     {
         var block = CreateText(text);
         block.MaxWidth = maxWidth;
-        return CreateLabel(BranchIcon, block);
+        return CreateLabel(Icons.Branch, block);
     }
 
     private static TextBlock CreateText(string text)

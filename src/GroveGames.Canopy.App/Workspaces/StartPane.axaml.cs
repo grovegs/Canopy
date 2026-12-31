@@ -19,12 +19,15 @@ public sealed partial class StartPane : UserControl
     private readonly HashSet<string> _expanded;
     private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
+    private ImmutableArray<RecentProject> _found;
     private bool _isShowingProjects;
+    private string? _searched;
     private string? _opening;
 
     public bool IsShowingProjects => _isShowingProjects;
 
     public event Action<RecentProject>? ProjectChosen;
+    public event Action<string>? FolderChosen;
     public event Action<RecentTab>? TabChosen;
     public event Action<RecentTab>? DeleteRequested;
     public event Action<RecentProject>? RemoveRequested;
@@ -36,6 +39,7 @@ public sealed partial class StartPane : UserControl
 
         _computerName = computerName;
         _recent = [];
+        _found = [];
         _expanded = [];
         InitializeComponent();
         _filter = new GameFilter();
@@ -61,6 +65,29 @@ public sealed partial class StartPane : UserControl
         ProjectsTitle.IsVisible = recent.Length > 0;
 
         _filter.Show([.. recent.SelectMany(static project => Enumerable.Repeat(project.EngineName, 1 + project.Tabs.Length))]);
+        ShowRecent();
+    }
+
+    public void ShowFound(string directory, ImmutableArray<RecentProject> found)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var folder = CreateProject(directory);
+
+        if (found.IsEmpty)
+        {
+            Reset($"No project in {folder.Name}", "Canopy found none here or in the folders inside. The agent can still work there, for example to start a new game.");
+            AddAction("Open it anyway", true, () => ProjectChosen?.Invoke(folder));
+            AddAction("Back", false, () => ShowProjects(_recent));
+            return;
+        }
+
+        Reset("Which project?", $"There are {found.Length} in {folder.Name}.");
+        AddAction("Back", false, () => ShowProjects(_recent));
+        _searched = directory;
+        _found = found;
+        _filter.Clear();
+        _filter.Show([.. found.Select(static project => project.EngineName)]);
         ShowRecent();
     }
 
@@ -125,6 +152,12 @@ public sealed partial class StartPane : UserControl
 
     private void ShowRecent()
     {
+        if (_searched is not null)
+        {
+            ShowFound(_searched);
+            return;
+        }
+
         if (!_isShowingProjects)
         {
             return;
@@ -142,11 +175,7 @@ public sealed partial class StartPane : UserControl
                 continue;
             }
 
-            var path = new TextBlock { Text = project.Directory, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
-            path.Classes.Add("secondary");
-            var button = CreateButton(CreateText(project, path, project.Directory == _opening), () => Choose(project));
-            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            button.Classes.Add("row");
+            var button = CreateProjectButton(project, project.Directory);
             RecentList.Children.Add(CreateRow(button, Icons.Bin, 14, "Remove from list", $"Remove {project.Name} from list", () => RemoveRequested?.Invoke(project)));
 
             if (isMatch)
@@ -158,6 +187,33 @@ public sealed partial class StartPane : UserControl
         }
 
         NothingText.IsVisible = _recent.Length > 0 && RecentList.Children.Count == 0;
+    }
+
+    private void ShowFound(string directory)
+    {
+        RecentList.Children.Clear();
+
+        foreach (var project in _found)
+        {
+            var place = Path.GetRelativePath(directory, project.Directory);
+
+            if (_filter.Matches(project.EngineName, place))
+            {
+                RecentList.Children.Add(CreateProjectButton(project, place));
+            }
+        }
+
+        NothingText.IsVisible = RecentList.Children.Count == 0;
+    }
+
+    private Button CreateProjectButton(RecentProject project, string place)
+    {
+        var path = new TextBlock { Text = place, FontSize = 11, TextTrimming = TextTrimming.PrefixCharacterEllipsis };
+        path.Classes.Add("secondary");
+        var button = CreateButton(CreateText(project, path, project.Directory == _opening), () => Choose(project));
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Classes.Add("row");
+        return button;
     }
 
     private void AddTabs(RecentProject project, ImmutableArray<RecentTab> tabs)
@@ -186,13 +242,18 @@ public sealed partial class StartPane : UserControl
 
     private Button CreateNewTab(RecentProject project)
     {
-        var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Icons.Plus), Width = 10, Height = 10, Margin = new Thickness(TabIndent - 19, 0, 9, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.2, VerticalAlignment = VerticalAlignment.Center };
-        icon.Classes.Add("icon");
-        var button = CreateButton(new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = "New tab", FontSize = 13 } } }, () => Choose(project));
+        var button = CreateButton(new Panel { Children = { CreateTabIcon(Icons.Plus, 10), new TextBlock { Text = "New tab", FontSize = 13, Margin = new Thickness(TabIndent, 0, 0, 0) } } }, () => Choose(project));
         button.HorizontalContentAlignment = HorizontalAlignment.Left;
         button.Classes.Add("row");
         AutomationProperties.SetName(button, $"New tab in {project.Name}");
         return button;
+    }
+
+    private static Avalonia.Controls.Shapes.Path CreateTabIcon(string data, double size)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(data), Width = size, Height = size, Margin = new Thickness(TabIndent - 13 - (size / 2), 0, 0, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.2, StrokeJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        icon.Classes.Add("icon");
+        return icon;
     }
 
     private Control CreateTab(RecentTab tab)
@@ -201,6 +262,11 @@ public sealed partial class StartPane : UserControl
         details.Classes.Add("secondary");
         var text = new StackPanel { Margin = new Thickness(TabIndent, 0, 0, 0), Spacing = 1, Children = { new TextBlock { Text = tab.Title.Length > 0 ? tab.Title : "New chat", FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text } };
+
+        if (tab.CanDelete)
+        {
+            content.Children.Add(CreateTabIcon(Icons.Branch, 12));
+        }
 
         if (tab.Id == _opening)
         {
@@ -232,6 +298,7 @@ public sealed partial class StartPane : UserControl
     private void Reset(string title, string text)
     {
         _isShowingProjects = false;
+        _searched = null;
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();
@@ -265,7 +332,12 @@ public sealed partial class StartPane : UserControl
 
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {
-            ProjectChosen?.Invoke(new RecentProject(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), path, string.Empty, string.Empty));
+            FolderChosen?.Invoke(path);
         }
+    }
+
+    private static RecentProject CreateProject(string directory)
+    {
+        return new RecentProject(Path.GetFileName(Path.TrimEndingDirectorySeparator(directory)), directory, string.Empty, string.Empty);
     }
 }
