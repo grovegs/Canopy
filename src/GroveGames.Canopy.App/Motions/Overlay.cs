@@ -6,6 +6,8 @@ namespace GroveGames.Canopy.App.Motions;
 
 internal sealed class Overlay
 {
+    public const double SmallMenuScale = 0.6;
+
     private const double SmallScale = 0.96;
     private static readonly TimeSpan s_opening = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan s_closing = TimeSpan.FromMilliseconds(150);
@@ -100,7 +102,11 @@ internal sealed class Overlay
 
         if (_kind == OverlayKind.Dialog)
         {
-            motion.Resize(_content, isOpening ? SmallScale : 1, isOpening ? 1 : SmallScale, duration);
+            motion.Resize(_content, new Rect(_content.Bounds.Size).Center, isOpening ? SmallScale : 1, isOpening ? 1 : SmallScale, duration);
+        }
+        else if (_kind == OverlayKind.Menu && _content != _panel)
+        {
+            motion.Resize(_content, default, isOpening ? SmallMenuScale : 1, isOpening ? 1 : SmallMenuScale, duration);
         }
         else if (isSliding)
         {

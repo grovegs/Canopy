@@ -72,11 +72,11 @@ public sealed class Motion
         Animate(visual, "Translation", from, to, duration);
     }
 
-    internal void Resize(Visual visual, double from, double to, TimeSpan duration)
+    internal void Resize(Visual visual, Point origin, double from, double to, TimeSpan duration)
     {
         if (ElementComposition.GetElementVisual(visual) is { } target)
         {
-            target.CenterPoint = new Vector3D(visual.Bounds.Width / 2, visual.Bounds.Height / 2, 0);
+            target.CenterPoint = new Vector3D(origin.X, origin.Y, 0);
             Animate(visual, "Scale", new Vector3D(from, from, 1), new Vector3D(to, to, 1), duration);
         }
     }

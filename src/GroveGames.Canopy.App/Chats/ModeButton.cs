@@ -1,6 +1,7 @@
 ﻿using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -24,7 +25,7 @@ internal sealed class ModeButton : Button
         _workspace = workspace;
         _items = new StackPanel { Spacing = 2, Width = 280 };
         _text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = MaxNameWidth };
-        _flyout = new Flyout { Content = _items, Placement = PlacementMode.TopEdgeAlignedLeft };
+        _flyout = new GrowingFlyout { Content = _items, Placement = PlacementMode.TopEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
         Content = hasIcon ? Icons.CreateLabel(Icons.Create(Icons.Shield), _text) : _text;
