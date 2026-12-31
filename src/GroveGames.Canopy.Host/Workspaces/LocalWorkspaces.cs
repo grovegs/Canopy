@@ -9,6 +9,8 @@ namespace GroveGames.Canopy.Host.Workspaces;
 public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 {
     private const int MaxRecent = 50;
+    private const string ClosedFolder = "tabs";
+    private const string LooseFolder = "loose";
 
     private readonly ImmutableArray<IAgent> _agents;
     private readonly ImmutableArray<IEngine> _engines;
@@ -18,9 +20,13 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private readonly OpenTabsFile _file;
     private readonly GameSizes _sizes;
     private readonly GitWorktrees _worktrees;
+    private readonly ProjectTabs _tabs;
+    private readonly SemaphoreSlim _gate;
+    private readonly HashSet<string> _deleting;
     private readonly List<LocalWorkspace> _all;
     private readonly List<string> _recent;
     private Task<bool> _closeTask;
+    private Task _tidyTask;
     private int _selected;
     private bool _isWaitingToClose;
     private bool _isQuitting;
@@ -47,10 +53,14 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _timeProvider = timeProvider;
         _file = new OpenTabsFile(dataDirectory);
         _sizes = new GameSizes(dataDirectory);
-        _worktrees = new GitWorktrees(dataDirectory);
+        _worktrees = new GitWorktrees(dataDirectory, timeProvider);
+        _tabs = new ProjectTabs(dataDirectory);
+        _gate = new SemaphoreSlim(1, 1);
+        _deleting = [];
         _all = [];
         _recent = [];
         _closeTask = Task.FromResult(true);
+        _tidyTask = Task.CompletedTask;
     }
 
     public IWorkspace? Restore(string? directory)
@@ -62,14 +72,17 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         {
             if (Directory.Exists(path))
             {
-                Add(new Project(path, _dataDirectory));
+                Add(path);
             }
         }
+
+        RememberOldChats();
+        _tidyTask = TidyAsync();
 
         if (directory is not null)
         {
             var project = new Project(directory, _dataDirectory);
-            return Find(project) ?? Add(project);
+            return Find(project) ?? Add(project.Directory);
         }
 
         return _all.Count > 0 ? _all[Math.Clamp(saved.Selected, 0, _all.Count - 1)] : null;
@@ -81,34 +94,154 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         Save();
     }
 
-    public Task<WorkspaceOpenResult> OpenAsync(string directory)
+    public async Task<WorkspaceOpenResult> OpenAsync(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        var project = new Project(directory, _dataDirectory);
+        var source = new Project(directory, _dataDirectory);
+        await _gate.WaitAsync();
 
-        if (Find(project) is { } open)
+        try
         {
-            return Task.FromResult(new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, open.Info.Id));
-        }
+            if (_worktrees.IsInside(source.Directory))
+            {
+                return Find(source) is { } copy ? AlreadyOpen(copy) : await OpenOldCopyAsync(source);
+            }
 
-        return Task.FromResult(new WorkspaceOpenResult(WorkspaceOpenStatus.Opened, Add(project).Info.Id));
+            if (!await _worktrees.CanBranchAsync(source.Directory, CancellationToken.None))
+            {
+                return Find(source) is { } open ? AlreadyOpen(open) : Opened(Add(source.Directory));
+            }
+
+            if (await _worktrees.CreateAsync(source.Directory, CancellationToken.None) is not { } worktree)
+            {
+                return default;
+            }
+
+            var tab = new ProjectTab(Guid.NewGuid().ToString("N"), source.Directory, worktree.Folder, worktree.Directory, worktree.Branch, string.Empty, false, _timeProvider.GetUtcNow());
+            var project = new Project(worktree.Directory, _dataDirectory);
+            PutOldDataAside(project);
+            _sizes.Choose(project.Key, _sizes.GetChosen(source.Key));
+            CopyFiles(source.AgentSettingsPath, project.AgentSettingsPath);
+            FreePlace(worktree);
+            _tabs.Set(tab);
+            var changes = await _worktrees.CountChangesAsync(source.Directory, CancellationToken.None);
+            return Opened(Add(worktree.Directory, changes == 0 ? string.Empty : $"{Describe(changes, "changed file")} in the project folder {(changes == 1 ? "is" : "are")} not committed, so this tab starts without {(changes == 1 ? "it" : "them")}."));
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    public async Task<WorkspaceOpenResult> OpenCopyAsync(string directory)
+    public async Task<WorkspaceOpenResult> ReopenAsync(string tabId)
     {
-        ArgumentException.ThrowIfNullOrEmpty(directory);
+        ArgumentException.ThrowIfNullOrEmpty(tabId);
 
-        var copy = await _worktrees.CreateAsync(directory, CancellationToken.None);
+        await _gate.WaitAsync();
 
-        if (copy is null)
+        try
         {
-            return default;
+            if (_tabs.Find(tabId) is not { } tab)
+            {
+                return default;
+            }
+
+            if (tab.Folder.Length > 0 || !tab.HasBranch)
+            {
+                return !Directory.Exists(tab.Directory) ? default : FindOpen(tab) is { } open ? AlreadyOpen(open) : Opened(Add(tab.Directory));
+            }
+
+            if (!Directory.Exists(tab.Project) || await _worktrees.RestoreAsync(tab.Project, tab.Id, tab.Branch, tab.HasChanges, CancellationToken.None) is not { } worktree)
+            {
+                return default;
+            }
+
+            var project = new Project(worktree.Directory, _dataDirectory);
+            var closed = GetClosedFolder(tab.Id);
+            SideFiles.ReturnLoose(Path.Combine(closed, LooseFolder), worktree.Folder);
+            PutOldDataAside(project);
+            TryMove(closed, project.DataDirectory);
+            _sizes.Choose(project.Key, _sizes.GetChosen(new Project(tab.Project, _dataDirectory).Key));
+            FreePlace(worktree);
+            _tabs.Set(tab.Open(worktree));
+            return Opened(Add(worktree.Directory));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<bool> DeleteAsync(string tabId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(tabId);
+
+        if (_tabs.Find(tabId) is not { HasBranch: true } tab)
+        {
+            return false;
         }
 
-        var project = new Project(copy, _dataDirectory);
-        _sizes.Choose(project.Key, _sizes.GetChosen(new Project(directory, _dataDirectory).Key));
-        return new WorkspaceOpenResult(WorkspaceOpenStatus.Opened, Add(project).Info.Id);
+        if (FindOpen(tab) is { } workspace)
+        {
+            _isQuitting = false;
+            _deleting.Add(tabId);
+
+            if (await CloseAsync(workspace, string.Empty))
+            {
+                await _tidyTask;
+                return _tabs.Find(tabId) is null;
+            }
+
+            if (!workspace.State.IsAsking)
+            {
+                _deleting.Remove(tabId);
+            }
+
+            return false;
+        }
+
+        await _gate.WaitAsync();
+
+        try
+        {
+            return _tabs.Find(tabId) is { } closed && FindOpen(closed) is null && await DeleteNowAsync(closed);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<string> DescribeWorkAsync(string tabId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(tabId);
+
+        if (_tabs.Find(tabId) is not { HasBranch: true } tab || !Directory.Exists(tab.Project))
+        {
+            return string.Empty;
+        }
+
+        var isHere = Directory.Exists(tab.Folder);
+        var branch = isHere ? GitWorktrees.ReadBranch(tab.Folder) ?? tab.Branch : tab.Branch;
+        var changes = isHere ? await _worktrees.CountChangesAsync(tab.Folder, CancellationToken.None) : tab.HasChanges ? await _worktrees.CountSavedChangesAsync(tab.Project, tab.Id, CancellationToken.None) : 0;
+        var commits = GitWorktrees.IsOwnBranch(branch) ? await _worktrees.CountCommitsAsync(tab.Project, branch, CancellationToken.None) : 0;
+        var parts = new List<string>();
+
+        if (changes > 0)
+        {
+            parts.Add(Describe(changes, "changed file"));
+        }
+
+        if (commits > 0)
+        {
+            parts.Add(Describe(commits, "commit") + " that exist" + (commits == 1 ? "s" : string.Empty) + " nowhere else");
+        }
+
+        parts.Add("this chat");
+        var list = parts.Count == 1 ? "This chat" : string.Join(", ", parts[..^1]) + " and " + parts[^1];
+        var rest = GitWorktrees.IsOwnBranch(branch) ? "If the branch is on GitHub, that copy stays." : $"The branch {branch} stays.";
+        return $"{list} will be deleted. You cannot get {(parts.Count == 1 ? "it" : "them")} back. {rest}";
     }
 
     public void AddSize(GameSize size)
@@ -140,6 +273,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(workspace);
 
         _isQuitting = false;
+        _deleting.Remove(workspace.Info.TabId);
         return _all.Find(candidate => candidate == workspace) is { } open ? CloseAsync(open, string.Empty) : Task.FromResult(true);
     }
 
@@ -148,6 +282,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(answer);
 
         _isQuitting = true;
+        _deleting.Clear();
         _isWaitingToClose = true;
         await _closeTask;
         var workspaces = _all.ToArray();
@@ -174,6 +309,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Task.WhenAll(_all.Select(static workspace => workspace.DisposeAsync().AsTask()));
+        await _tidyTask;
     }
 
     private LocalWorkspace? Find(Project project)
@@ -186,23 +322,86 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _engines.FirstOrDefault(engine => engine.Supports(directory));
     }
 
+    private LocalWorkspace? FindOpen(ProjectTab tab)
+    {
+        return _all.Find(workspace => workspace.Project.Directory == tab.Directory);
+    }
+
+    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace)
+    {
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id);
+    }
+
+    private static WorkspaceOpenResult Opened(LocalWorkspace workspace)
+    {
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.Opened, workspace.Info.Id);
+    }
+
+    private static string Describe(int count, string noun)
+    {
+        return count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+    }
+
     private RecentProject CreateRecent(string directory)
     {
         var project = new Project(directory, _dataDirectory);
         var engine = FindEngine(project.Directory);
-        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty);
+        var tabs = _tabs.All.Where(tab => tab.Project == project.Directory && FindOpen(tab) is null)
+            .OrderByDescending(static tab => tab.ChangedAt)
+            .Select(static tab => new RecentTab(tab.Id, tab.Title, tab.ChangedAt, tab.HasBranch, tab.HasBranch && tab.Folder.Length > 0));
+        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs]);
     }
 
-    private LocalWorkspace Add(Project project)
+    private async Task<WorkspaceOpenResult> OpenOldCopyAsync(Project copy)
     {
-        var engine = FindEngine(project.Directory);
+        if (!Directory.Exists(copy.Directory))
+        {
+            return default;
+        }
 
+        if (_tabs.FindByDirectory(copy.Directory) is null && await _worktrees.AdoptAsync(copy.Directory, CancellationToken.None) is { } adopted)
+        {
+            _tabs.Set(adopted);
+        }
+
+        _recent.Remove(copy.Directory);
+        return Opened(Add(copy.Directory));
+    }
+
+    private void RememberOldChats()
+    {
+        foreach (var directory in _recent.Where(Directory.Exists))
+        {
+            var project = new Project(directory, _dataDirectory);
+
+            if (_tabs.FindByDirectory(project.Directory) is not null || _worktrees.IsInside(project.Directory) || !File.Exists(project.ChatPath) || GitWorktrees.ReadRepository(project.Directory) is null)
+            {
+                continue;
+            }
+
+            var chat = new ChatLog(project.ChatPath);
+            chat.Load();
+
+            if (chat.Title.Length > 0)
+            {
+                _tabs.Set(new ProjectTab(Guid.NewGuid().ToString("N"), project.Directory, string.Empty, project.Directory, string.Empty, chat.Title, false, File.GetLastWriteTimeUtc(project.ChatPath)));
+            }
+        }
+    }
+
+    private LocalWorkspace Add(string directory, string notice = "")
+    {
+        var tab = _tabs.FindByDirectory(Project.Resolve(directory)) is { HasBranch: true } branched ? branched : null;
+        var source = tab is null ? null : new Project(tab.Project, _dataDirectory);
+        var project = new Project(directory, _dataDirectory, source?.Name);
+        var engine = FindEngine(project.Directory);
         var link = engine?.GetStream(project.Directory) is null or ILinkedStream ? _createLink(project) : null;
-        var workspace = new LocalWorkspace(project, _agents, engine, link, _sizes, _timeProvider);
+        var workspace = new LocalWorkspace(project, _agents, engine, link, _sizes, _timeProvider, tab?.Id ?? string.Empty, notice);
         workspace.CloseRequested += OnCloseAnswered;
         _all.Add(workspace);
-        _recent.Remove(project.Directory);
-        _recent.Insert(0, project.Directory);
+        var recent = source?.Directory ?? project.Directory;
+        _recent.Remove(recent);
+        _recent.Insert(0, recent);
 
         if (_recent.Count > MaxRecent)
         {
@@ -210,6 +409,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         }
 
         Changed?.Invoke();
+        Save();
         return workspace;
     }
 
@@ -244,10 +444,262 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
         await workspace.DisposeAsync();
         _all.Remove(workspace);
+        var tab = _tabs.FindByDirectory(workspace.Project.Directory);
+        var isDeleting = tab is not null && _deleting.Remove(tab.Id);
+
+        if (tab is not null)
+        {
+            tab = tab.Rename(workspace.HasChat ? workspace.State.Title : string.Empty, _timeProvider.GetUtcNow());
+
+            if (tab.HasBranch || workspace.HasChat)
+            {
+                _tabs.Set(tab);
+            }
+            else
+            {
+                _tabs.Remove(tab.Id);
+            }
+        }
+        else if (workspace.HasChat && GitWorktrees.ReadRepository(workspace.Project.Directory) is not null)
+        {
+            RememberOldChats();
+        }
+
         Changed?.Invoke();
         Save();
-        await _worktrees.RemoveIfUnchangedAsync(workspace.Project.Directory, CancellationToken.None);
+
+        if (tab is { HasBranch: true })
+        {
+            _tidyTask = PutAwayAsync(_tidyTask, tab, isDeleting);
+        }
+
         return true;
+    }
+
+    private async Task PutAwayAsync(Task earlier, ProjectTab tab, bool isDeleting)
+    {
+        await earlier;
+        await _gate.WaitAsync();
+
+        try
+        {
+            if (FindOpen(tab) is not null)
+            {
+                return;
+            }
+
+            if (Directory.Exists(tab.Folder))
+            {
+                KeepChoices(tab);
+            }
+
+            if (isDeleting)
+            {
+                await DeleteNowAsync(tab);
+            }
+            else
+            {
+                await PutAwayAsync(tab);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        _ = Task.Run(_worktrees.EmptyRemoved);
+    }
+
+    private async Task PutAwayAsync(ProjectTab tab)
+    {
+        if (await _worktrees.SaveAsync(tab.Folder, tab.Id, CancellationToken.None) is not { } work)
+        {
+            return;
+        }
+
+        _tabs.Set(tab.Save(work));
+
+        if (!await RemoveFolderAsync(tab))
+        {
+            return;
+        }
+
+        var closed = tab.Save(work).PutAway();
+
+        if (work.IsEmpty && tab.Title.Length == 0 && !Directory.Exists(Path.Combine(GetClosedFolder(tab.Id), "recovered")))
+        {
+            await ForgetAsync(closed);
+        }
+        else
+        {
+            _tabs.Set(closed);
+        }
+
+        Changed?.Invoke();
+    }
+
+    private async Task<bool> DeleteNowAsync(ProjectTab tab)
+    {
+        if (tab.Folder.Length > 0 && Directory.Exists(tab.Folder))
+        {
+            var branch = GitWorktrees.ReadBranch(tab.Folder) ?? tab.Branch;
+
+            if (!await RemoveFolderAsync(tab))
+            {
+                return false;
+            }
+
+            if (branch != tab.Branch)
+            {
+                await _worktrees.DeleteBranchAsync(tab.Project, tab.Id, branch, CancellationToken.None);
+            }
+        }
+
+        await ForgetAsync(tab);
+        Changed?.Invoke();
+        _ = Task.Run(_worktrees.EmptyRemoved);
+        return true;
+    }
+
+    private async Task ForgetAsync(ProjectTab tab)
+    {
+        await _worktrees.DeleteBranchAsync(tab.Project, tab.Id, tab.Branch, CancellationToken.None);
+        _tabs.Remove(tab.Id);
+        var closed = GetClosedFolder(tab.Id);
+
+        try
+        {
+            if (Directory.Exists(closed))
+            {
+                Directory.Delete(closed, recursive: true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private async Task<bool> RemoveFolderAsync(ProjectTab tab)
+    {
+        var data = new Project(tab.Directory, _dataDirectory).DataDirectory;
+        var closed = GetClosedFolder(tab.Id);
+
+        if (!TryMove(data, closed))
+        {
+            return false;
+        }
+
+        if (await _worktrees.RemoveAsync(tab.Project, tab.Folder, Path.Combine(closed, LooseFolder), CancellationToken.None))
+        {
+            return true;
+        }
+
+        TryMove(closed, data);
+        return false;
+    }
+
+    private async Task TidyAsync()
+    {
+        await _gate.WaitAsync();
+
+        try
+        {
+            _worktrees.FindRemoved();
+
+            foreach (var tab in _tabs.All)
+            {
+                if (!tab.HasBranch || tab.Folder.Length == 0 || FindOpen(tab) is not null)
+                {
+                    continue;
+                }
+
+                if (Directory.Exists(tab.Folder))
+                {
+                    await PutAwayAsync(tab);
+                }
+                else
+                {
+                    _tabs.Set(tab.PutAway());
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        _ = Task.Run(_worktrees.EmptyRemoved);
+    }
+
+    private void FreePlace(Worktree worktree)
+    {
+        foreach (var tab in _tabs.All.Where(tab => tab.Folder == worktree.Folder))
+        {
+            _tabs.Set(tab.PutAway());
+        }
+    }
+
+    private void KeepChoices(ProjectTab tab)
+    {
+        var project = new Project(tab.Directory, _dataDirectory);
+        var source = new Project(tab.Project, _dataDirectory);
+        _sizes.Choose(source.Key, _sizes.GetChosen(project.Key));
+        CopyFiles(project.AgentSettingsPath, source.AgentSettingsPath);
+    }
+
+    private void PutOldDataAside(Project project)
+    {
+        TryMove(project.DataDirectory, GetClosedFolder("old-" + Guid.NewGuid().ToString("N")));
+    }
+
+    private string GetClosedFolder(string tabId)
+    {
+        return Path.Combine(_dataDirectory, ClosedFolder, tabId);
+    }
+
+    private static void CopyFiles(string from, string to)
+    {
+        if (!Directory.Exists(from))
+        {
+            return;
+        }
+
+        PrivateFiles.CreateDirectory(to);
+
+        foreach (var path in Directory.EnumerateFiles(from))
+        {
+            try
+            {
+                File.Copy(path, Path.Combine(to, Path.GetFileName(path)), overwrite: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static bool TryMove(string from, string to)
+    {
+        try
+        {
+            if (Directory.Exists(from))
+            {
+                PrivateFiles.CreateDirectory(Path.GetDirectoryName(to)!);
+                Directory.Move(from, to);
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private void Save()

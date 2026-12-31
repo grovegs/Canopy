@@ -136,7 +136,7 @@ With a free Apple account the app works for 7 days, then you install it again. T
 
 ## Removing Canopy
 
-Delete the app. Settings, conversations and git worktrees are in `~/.canopy`. A worktree may hold work that is nowhere else, so look into `~/.canopy/worktrees` before you delete that folder.
+Delete the app. Settings, conversations and git worktrees are in `~/.canopy`. The folder of an open tab may hold work that is nowhere else, so close your tabs in Canopy before you delete that folder. The work of closed tabs is in your own repository, on branches that start with `canopy/` and in `refs/canopy/`.
 
 ## Something does not work
 

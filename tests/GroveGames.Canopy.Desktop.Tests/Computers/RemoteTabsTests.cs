@@ -22,6 +22,7 @@ using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Processes;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Video;
 
@@ -667,8 +668,6 @@ public sealed class RemoteTabsTests
             await SelectTabAsync(notebook);
             await WaitForAsync(() => FindTab(notebook)!.View.Workspace.State.IsStarted);
             Click(FindTab(notebook)!, "Close tab");
-            Assert.True(IsShown(notebook, "Close One?"));
-            Click(notebook, "Close");
             await WaitForAsync(() => IsShown(notebook, "Save first?") && IsShown(mac, "Save first?"));
 
             Click(notebook, "Discard");
@@ -770,7 +769,55 @@ public sealed class RemoteTabsTests
             await WaitForAsync(() => FindTab(mac)!.View.Workspace.State.Title == "Goblins");
 
             ClickMenuItem(mac, "Close tab");
-            await WaitForAsync(() => IsShown(mac, "Close Goblins?"));
+            await WaitForAsync(() => IsShown(mac, "Save first?"));
+            Click(mac, "Discard");
+            await WaitForAsync(() => FindTab(mac) is null);
         });
+    }
+
+    [Fact]
+    public Task Tab_OfAProjectWithGit_ClosesOpensAgainAndIsDeletedFromTheOtherComputer()
+    {
+        return RunAsync(async (mac, notebook, _, _) =>
+        {
+            await SelectTabAsync(notebook);
+            var game = FindTab(mac)!.View.Workspace.Info.Directory;
+            await GitAsync(game, "init", "-q");
+            await GitAsync(game, "add", ".");
+            await GitAsync(game, "commit", "-q", "--allow-empty", "-m", "first");
+            ClickMenuItem(mac, "Close tab");
+            await WaitForAsync(() => IsShown(mac, "Save first?"));
+            Click(mac, "Discard");
+            await WaitForAsync(() => FindTab(notebook) is null);
+
+            ClickItem(notebook, "One");
+            await WaitForAsync(() => FindTab(notebook) is { } tab && tab.View.IsShown() && tab.View.Workspace.State.IsStarted);
+            var remote = FindTab(notebook)!.View.Workspace;
+            Assert.NotEmpty(remote.Info.TabId);
+            remote.Rename("Goblins");
+            await File.WriteAllTextAsync(Path.Combine(remote.Info.Directory, "goblin.txt"), "x", TestContext.Current.CancellationToken);
+            await WaitForAsync(() => remote.State.Title == "Goblins");
+            ClickMenuItem(notebook, "Close tab");
+            await WaitForAsync(() => IsShown(notebook, "Save first?"));
+            Click(notebook, "Discard");
+            await WaitForAsync(() => FindTab(mac) is null && FindTab(notebook) is null && !Directory.Exists(remote.Info.Directory));
+
+            ClickItem(notebook, "Goblins");
+            await WaitForAsync(() => FindTab(notebook) is { } tab && tab.View.IsShown() && tab.View.Workspace.State.IsStarted);
+            Assert.True(File.Exists(Path.Combine(FindTab(notebook)!.View.Workspace.Info.Directory, "goblin.txt")));
+
+            ClickMenuItem(notebook, "Delete");
+            await WaitForAsync(() => IsShown(notebook, "1 changed file and this chat will be deleted."));
+            Click(notebook, "Delete");
+            await WaitForAsync(() => IsShown(notebook, "Save first?"));
+            Click(notebook, "Discard");
+            await WaitForAsync(() => FindTab(mac) is null && FindTab(notebook) is null && !IsShown(notebook, "Goblins"));
+        });
+    }
+
+    private static async Task GitAsync(string directory, params string[] arguments)
+    {
+        var result = await CommandRunner.RunAsync(new ProcessStartInfo("git", ["-C", directory, "-c", "user.name=t", "-c", "user.email=t@example.com", .. arguments]), TestContext.Current.CancellationToken);
+        Assert.Equal(0, result.ExitCode);
     }
 }

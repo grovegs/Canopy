@@ -253,8 +253,19 @@ public sealed class RemoteSession
                 return CreateReply(command, false);
             }
 
-            var result = command.Kind == RemoteCommandKind.Open ? await _workspaces.OpenAsync(command.Text) : await _workspaces.OpenCopyAsync(command.Text);
+            var result = await _workspaces.OpenAsync(command.Text);
             return new RemoteReply(command.Request, true, result.Status, result.Id, [], null, null);
+        }
+
+        switch (command.Kind)
+        {
+            case RemoteCommandKind.Reopen:
+                var reopened = await _workspaces.ReopenAsync(command.Text);
+                return new RemoteReply(command.Request, true, reopened.Status, reopened.Id, [], null, null);
+            case RemoteCommandKind.Delete:
+                return CreateReply(command, await _workspaces.DeleteAsync(command.Text));
+            case RemoteCommandKind.DescribeWork:
+                return new RemoteReply(command.Request, true, default, 0, [], null, null, text: await _workspaces.DescribeWorkAsync(command.Text));
         }
 
         if (command.Kind is RemoteCommandKind.AddSize or RemoteCommandKind.RemoveSize)

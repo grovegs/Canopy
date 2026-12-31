@@ -28,9 +28,19 @@ internal sealed class ExampleWorkspaces : IWorkspaces, IDisposable
         return Task.FromResult(new WorkspaceOpenResult(WorkspaceOpenStatus.Failed, 0));
     }
 
-    public Task<WorkspaceOpenResult> OpenCopyAsync(string directory)
+    public Task<WorkspaceOpenResult> ReopenAsync(string tabId)
     {
-        return OpenAsync(directory);
+        return OpenAsync(tabId);
+    }
+
+    public Task<bool> DeleteAsync(string tabId)
+    {
+        return Task.FromResult(false);
+    }
+
+    public Task<string> DescribeWorkAsync(string tabId)
+    {
+        return Task.FromResult(string.Empty);
     }
 
     public void AddSize(GameSize size)

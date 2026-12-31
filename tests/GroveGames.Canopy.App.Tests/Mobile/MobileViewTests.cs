@@ -720,7 +720,6 @@ public sealed class MobileViewTests
             var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(static menu => menu.IsShown());
 
             Click(FindMenuItem(menu, "Close tab"));
-            Click(window, "Close");
             Assert.NotNull(Find(window, "Open a game"));
             Assert.False(FindTab(window)!.IsEnabled);
             Assert.True(ShowsText(window, "Closing…"));
@@ -762,7 +761,6 @@ public sealed class MobileViewTests
             await WaitForAsync(() => workspaces.All[1].State.IsStarted && FindInput(window) is not null);
 
             Click(FindMenuItem(window.GetLogicalDescendants().OfType<ChatMenu>().Single(static menu => menu.IsShown()), "Close tab"));
-            Click(window, "Close");
 
             await WaitForAsync(() => ShowsText(window, "Needs an answer"));
             Assert.True(Find(window, Unsaved)!.IsEnabled);

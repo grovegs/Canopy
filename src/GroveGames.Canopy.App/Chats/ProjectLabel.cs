@@ -78,7 +78,7 @@ internal sealed class ProjectLabel : Decorator
         _choices.Children.Add(CreateName(name));
         _shortest ??= _choices.Children[^1];
         var project = _info.EngineName.Length > 0 ? $"{name}, {_info.EngineName}" : name;
-        var details = branch.Length == 0 ? project : _info.IsWorktree ? $"{project}\nA separate copy of the project (git worktree) on the branch {branch}" : $"{project}\nGit branch {branch}";
+        var details = branch.Length == 0 ? project : _info.IsWorktree ? $"{project}\nThis tab has its own copy of the project, on the branch {branch}" : $"{project}\nGit branch {branch}";
 
         if (_button is null)
         {
@@ -109,7 +109,7 @@ internal sealed class ProjectLabel : Decorator
 
         if (_info.IsWorktree)
         {
-            var note = CreateText("A separate copy of the project (git worktree)");
+            var note = CreateText("This tab has its own copy of the project");
             note.FontSize = 12;
             note.TextWrapping = TextWrapping.Wrap;
             _menu.Children.Add(note);

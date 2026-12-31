@@ -10,6 +10,7 @@ public sealed class WorkspaceInfo
     private readonly string _engineName;
     private readonly string _engineIcon;
     private readonly bool _isWorktree;
+    private readonly string _tabId;
 
     public ulong Id => _id;
     public string Name => _name;
@@ -20,8 +21,10 @@ public sealed class WorkspaceInfo
 
     public bool IsWorktree => _isWorktree;
 
+    public string TabId => _tabId;
+
     [JsonConstructor]
-    public WorkspaceInfo(ulong id, string name, string directory, string engineName, string engineIcon, bool isWorktree = false)
+    public WorkspaceInfo(ulong id, string name, string directory, string engineName, string engineIcon, bool isWorktree = false, string tabId = "")
     {
         _id = id;
         _name = name ?? string.Empty;
@@ -29,5 +32,6 @@ public sealed class WorkspaceInfo
         _engineName = engineName ?? string.Empty;
         _engineIcon = engineIcon ?? string.Empty;
         _isWorktree = isWorktree;
+        _tabId = tabId ?? string.Empty;
     }
 }

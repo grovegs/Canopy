@@ -37,7 +37,7 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 
 - **The real game, live.** You see the running game, not a recording, and your clicks, taps and keys go straight into it.
 - **A quiet chat.** You see the conversation and what needs your permission. No logs and no tool output.
-- **A tab for every job.** Work on several games at once, or twice on the same one: the second tab gets its own git worktree. A tab tells you when it needs you.
+- **A tab for every job.** Work on several games at once, or several times on the same one: each tab has its own git branch. Close it when you like, and open it again with its changes and its chat. A tab tells you when it needs you.
 - **No engine to look after.** Canopy opens the engine with the tab and closes it again. The agent runs the game, stops it and recompiles.
 - **Your agent, your account.** Canopy runs the command-line agent you installed, as it is. It never sees your credentials and never skips a permission.
 - **From your other devices, and only yours.** Pair a phone with a QR code, or another computer with a link. The connection is encrypted from device to device, and nothing listens until you turn it on. On the same network it is direct, and from elsewhere it goes through a free Cloudflare tunnel that sees only encrypted data.

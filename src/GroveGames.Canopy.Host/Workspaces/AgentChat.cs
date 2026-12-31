@@ -171,6 +171,13 @@ internal sealed class AgentChat : IAsyncDisposable
         return true;
     }
 
+    public void AddNotice(string text)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+
+        AddMessage(ChatMessageKind.Notice, text);
+    }
+
     public void StartCommand(string command)
     {
         ArgumentNullException.ThrowIfNull(command);

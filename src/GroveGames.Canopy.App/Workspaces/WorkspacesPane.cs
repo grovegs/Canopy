@@ -45,7 +45,8 @@ internal sealed class WorkspacesPane : Panel
         IsVisible = false;
         Children.Add(_start);
         _start.ProjectChosen += Open;
-        _start.CopyRequested += OpenCopy;
+        _start.TabChosen += Reopen;
+        _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
         _start.SwitchRequested += id => Select(Find(id));
         workspaces.Changed += ShowTabs;
         ShowTabs();
@@ -179,6 +180,7 @@ internal sealed class WorkspacesPane : Panel
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
+        tab.View.DeleteRequested += () => AskToDelete(workspace.Info.TabId, workspace.State.Title);
         workspace.StateChanged += () => StateChanged?.Invoke();
         tab.View.SetLost(_lost);
         _tabs.Add(tab);
@@ -207,10 +209,29 @@ internal sealed class WorkspacesPane : Panel
         ShowOpened(result, $"{project.Name} did not open", "Its folder is gone, or the connection is lost.");
     }
 
-    private async void OpenCopy(RecentProject project)
+    private async void Reopen(RecentTab tab)
     {
-        _start.ShowProgress($"Copying {project.Name}…");
-        ShowOpened(await _workspaces.OpenCopyAsync(project.Directory), "Canopy could not make a copy", "This needs a git repository with at least one commit.");
+        _start.SetOpening(tab.Id);
+        ShowOpened(await _workspaces.ReopenAsync(tab.Id), $"{tab.Title} did not open", "Its project is gone, or the connection is lost. Nothing was deleted.");
+    }
+
+    private async void AskToDelete(string tabId, string title)
+    {
+        var details = await _workspaces.DescribeWorkAsync(tabId);
+        ConfirmRequested?.Invoke($"Delete {title}?", details.Length > 0 ? details : "Its changes and this chat will be deleted. You cannot get them back.", "Delete", () => Delete(tabId));
+    }
+
+    private async void Delete(string tabId)
+    {
+        if (await _workspaces.DeleteAsync(tabId))
+        {
+            return;
+        }
+
+        if (_workspaces.All.FirstOrDefault(workspace => workspace.Info.TabId == tabId) is { } open)
+        {
+            Select(open);
+        }
     }
 
     private void ShowOpened(WorkspaceOpenResult result, string failure, string reason)
@@ -246,14 +267,13 @@ internal sealed class WorkspacesPane : Panel
         var workspace = tab.View.Workspace;
         var state = workspace.State;
 
-        if (!state.IsStarted)
+        if (!state.IsWorking)
         {
             Close(workspace);
             return;
         }
 
-        var details = workspace.Info.EngineName.Length > 0 ? $"{workspace.Info.EngineName} closes with it. The conversation is kept." : "The conversation is kept.";
-        ConfirmRequested?.Invoke($"Close {state.Title}?", state.IsWorking ? $"The agent is still working and will stop. {details}" : details, "Close", () => Close(workspace));
+        ConfirmRequested?.Invoke($"Close {state.Title}?", "The agent is still working and will stop. Its changes and the chat are kept.", "Stop and close", () => Close(workspace));
     }
 
     private async void Close(IWorkspace workspace)

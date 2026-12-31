@@ -100,6 +100,36 @@ public sealed class StartPaneTests
         });
     }
 
+    [Fact]
+    public Task Tabs_ClosedOnes_AreBelowTheirProject()
+    {
+        RecentTab[] tabs = [.. Enumerable.Range(1, 5).Select(static number => new RecentTab($"id{number}", $"Work {number}", default, number > 1, false))];
+
+        return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8", [.. tabs]), .. s_games[1..]], (pane, search) =>
+        {
+            RecentTab chosen = default;
+            RecentTab deleted = default;
+            pane.TabChosen += tab => chosen = tab;
+            pane.DeleteRequested += tab => deleted = tab;
+            Assert.Equal(["Kingdom", "Work 1", "Work 2", "Work 3", "Show all 5", "Tower"], GetGames(pane)[..6]);
+
+            ClickRow(pane, "Show all 5");
+            Assert.Equal(["Kingdom", "Work 1", "Work 2", "Work 3", "Work 4", "Work 5", "Tower"], GetGames(pane)[..7]);
+
+            search.Text = "work 4";
+            Assert.Equal(["Kingdom", "Work 4"], GetGames(pane));
+
+            ClickRow(pane, "Work 4");
+            Assert.Equal("id4", chosen.Id);
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button) == "Delete Work 4").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("id4", deleted.Id);
+
+            search.Text = "work 1";
+            GetGames(pane);
+            Assert.DoesNotContain(pane.GetVisualDescendants().OfType<Button>(), static button => Avalonia.Automation.AutomationProperties.GetName(button)?.StartsWith("Delete", StringComparison.Ordinal) == true);
+        });
+    }
+
     private static Task RunAsync(ImmutableArray<RecentProject> games, Action<StartPane, TextBox> test)
     {
         return HeadlessApplication.RunAsync(() =>
@@ -118,7 +148,12 @@ public sealed class StartPaneTests
     {
         Dispatcher.UIThread.RunJobs();
         pane.UpdateLayout();
-        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().First().Text!)];
+        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text).OfType<string>()];
+    }
+
+    private static void ClickRow(StartPane pane, string text)
+    {
+        pane.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("row") && button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text == text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static void Click(StartPane pane, string label)
