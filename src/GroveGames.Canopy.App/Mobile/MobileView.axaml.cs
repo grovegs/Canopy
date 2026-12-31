@@ -184,6 +184,11 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
+        if (_panes.Values.Any(static pane => pane.GoBack()))
+        {
+            return true;
+        }
+
         GoHome();
         return true;
     }

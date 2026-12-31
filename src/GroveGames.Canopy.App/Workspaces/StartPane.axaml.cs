@@ -20,6 +20,7 @@ public sealed partial class StartPane : UserControl
     private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
     private ImmutableArray<RecentProject> _found;
+    private readonly bool _isTouch;
     private bool _isShowingProjects;
     private string? _searched;
     private string? _opening;
@@ -33,15 +34,17 @@ public sealed partial class StartPane : UserControl
     public event Action<RecentProject>? RemoveRequested;
     public event Action<ulong>? SwitchRequested;
 
-    public StartPane(string computerName)
+    public StartPane(string computerName, bool isTouch = false)
     {
         ArgumentNullException.ThrowIfNull(computerName);
 
         _computerName = computerName;
+        _isTouch = isTouch;
         _recent = [];
         _found = [];
         _expanded = [];
         InitializeComponent();
+        CloseButton.Click += (_, _) => GoBack();
         _filter = new GameFilter();
         _filter.Changed += ShowRecent;
         FilterHost.Child = _filter;
@@ -62,6 +65,7 @@ public sealed partial class StartPane : UserControl
         }
 
         _isShowingProjects = true;
+        CloseButton.IsVisible = false;
         ProjectsTitle.IsVisible = recent.Length > 0;
 
         _filter.Show([.. recent.SelectMany(static project => Enumerable.Repeat(project.EngineName, 1 + project.Tabs.Length))]);
@@ -78,12 +82,10 @@ public sealed partial class StartPane : UserControl
         {
             Reset($"No project in {folder.Name}", "Canopy found none here or in the folders inside. The agent can still work there, for example to start a new game.");
             AddAction("Open it anyway", true, () => ProjectChosen?.Invoke(folder));
-            AddAction("Back", false, () => ShowProjects(_recent));
             return;
         }
 
         Reset("Which project?", $"There are {found.Length} in {folder.Name}.");
-        AddAction("Back", false, () => ShowProjects(_recent));
         _searched = directory;
         _found = found;
         _filter.Clear();
@@ -97,13 +99,24 @@ public sealed partial class StartPane : UserControl
             $"{project.Name} is already open",
             reason.Length > 0 ? reason : "To work on it in several tabs, it needs a git repository with at least one commit.");
         AddAction("Go to its tab", true, () => SwitchRequested?.Invoke(id));
-        AddAction("Back", false, () => ShowProjects(_recent));
     }
 
     public void ShowMessage(string title, string text)
     {
         Reset(title, text);
-        AddAction("Back", true, () => ShowProjects(_recent));
+    }
+
+    public bool GoBack()
+    {
+        if (_isShowingProjects)
+        {
+            return false;
+        }
+
+        _searched = null;
+        _filter.Clear();
+        ShowProjects(_recent);
+        return true;
     }
 
     public void SetOpening(string? opening)
@@ -299,6 +312,7 @@ public sealed partial class StartPane : UserControl
     {
         _isShowingProjects = false;
         _searched = null;
+        CloseButton.IsVisible = !_isTouch;
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();

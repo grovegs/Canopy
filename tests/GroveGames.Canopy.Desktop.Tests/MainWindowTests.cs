@@ -712,7 +712,12 @@ public sealed class MainWindowTests
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
 
-            Click(window, "Back");
+            Click(window, "Close");
+            Assert.True(IsShown(window, "Each tab has its own"));
+            Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "One is already open"));
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(IsShown(window, "Each tab has its own"));
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
             Click(window, "Go to its tab");

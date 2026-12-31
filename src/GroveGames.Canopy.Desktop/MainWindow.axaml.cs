@@ -569,6 +569,12 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.Escape && !SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible && Shown.GoBack())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;

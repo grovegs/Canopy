@@ -97,7 +97,7 @@ public sealed partial class ChatPane : UserControl
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
-        BackButton.Click += (_, _) => ShowSaved(false);
+        CloseHistoryButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));

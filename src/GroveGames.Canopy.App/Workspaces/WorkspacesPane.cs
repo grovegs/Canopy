@@ -44,7 +44,7 @@ internal sealed class WorkspacesPane : Panel
         _computerName = computerName;
         _openLocalGame = openLocalGame;
         _findProjects = findProjects;
-        _start = new StartPane(computerName);
+        _start = new StartPane(computerName, layout.IsTouch);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
         IsVisible = false;
@@ -85,6 +85,11 @@ internal sealed class WorkspacesPane : Panel
     public void Select(IWorkspace? workspace)
     {
         Select(workspace is null ? null : Find(workspace.Info.Id));
+    }
+
+    public bool GoBack()
+    {
+        return _isShown && _start.IsVisible && _start.GoBack();
     }
 
     public bool HandleShortcut(Key key)
