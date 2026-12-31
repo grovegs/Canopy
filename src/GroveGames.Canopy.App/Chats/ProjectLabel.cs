@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Workspaces;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -42,7 +43,7 @@ internal sealed class ProjectLabel : Decorator
 
         if (isTouch)
         {
-            _button = new Button { Content = _choices, Padding = new Thickness(8, 10), Margin = new Thickness(-8, -6), Flyout = new Flyout { Content = _menu, Placement = PlacementMode.TopEdgeAlignedLeft } };
+            _button = new Button { Content = _choices, Padding = new Thickness(8, 10), Margin = new Thickness(-8, -6), Flyout = new GrowingFlyout { Content = _menu, Placement = PlacementMode.TopEdgeAlignedLeft } };
             _button.Classes.Add("quiet");
         }
 

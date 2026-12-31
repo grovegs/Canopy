@@ -5,6 +5,8 @@ namespace GroveGames.Canopy.App.Workspaces;
 
 internal sealed class PaneLayout
 {
+    public const double BarHeight = 56;
+
     private const double DefaultGameShare = 0.6;
 
     private readonly string _path;

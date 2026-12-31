@@ -22,6 +22,7 @@ internal sealed class WorkspacesPane : Panel
     private WorkspaceTab? _selected;
     private ulong? _awaited;
     private bool _isShown;
+    private bool _isHeld;
     private RemoteComputer? _lost;
 
     public Control Strip => _strip;
@@ -30,6 +31,7 @@ internal sealed class WorkspacesPane : Panel
 
     public event Action? SelectionChanged;
     public event Action? StateChanged;
+    public event Action? SelectedClosed;
     public event Action? CloseStarted;
 
     public event Action<string, string, string, Action, bool>? ConfirmRequested;
@@ -73,7 +75,19 @@ internal sealed class WorkspacesPane : Panel
 
         _isShown = isShown;
         IsVisible = isShown;
+
+        if (_isHeld && !isShown)
+        {
+            _isHeld = false;
+            ShowTabs();
+        }
+
         Select(_selected);
+    }
+
+    public void Hold()
+    {
+        _isHeld = _isShown;
     }
 
     public void SetLost(RemoteComputer? lost)
@@ -156,6 +170,21 @@ internal sealed class WorkspacesPane : Panel
 
     private void ShowTabs()
     {
+        if (_isHeld)
+        {
+            return;
+        }
+
+        if (_isShown && _layout.IsTouch && _selected is not null && !_workspaces.All.Contains(_selected.View.Workspace))
+        {
+            SelectedClosed?.Invoke();
+
+            if (_isHeld || !_isShown)
+            {
+                return;
+            }
+        }
+
         var index = _selected is null ? 0 : _tabs.IndexOf(_selected);
 
         foreach (var tab in _tabs.ToArray())
@@ -268,7 +297,7 @@ internal sealed class WorkspacesPane : Panel
         _dialog.ShowSettingUp();
         var problem = await CreateRepositoryAsync(project.Directory);
 
-        if (!_dialog.IsVisible)
+        if (!_dialog.IsOpen)
         {
             return;
         }

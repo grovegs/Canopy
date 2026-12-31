@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -33,7 +34,7 @@ internal sealed class AgentOptionsButton : Button
         _icon = new Path { Name = "AgentIcon", Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center };
         _icon.Classes.Add("icon");
         _names = new FirstFitPanel();
-        _flyout = new Flyout { Content = new ScrollViewer { Content = _items, MaxHeight = MaxMenuHeight }, Placement = PlacementMode.TopEdgeAlignedLeft };
+        _flyout = new GrowingFlyout { Content = new ScrollViewer { Content = _items, MaxHeight = MaxMenuHeight }, Placement = PlacementMode.TopEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
         Content = new DockPanel { Children = { _icon, _names } };

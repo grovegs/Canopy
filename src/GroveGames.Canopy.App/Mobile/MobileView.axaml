@@ -66,8 +66,10 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Grid x:Name="Screen" RowDefinitions="Auto,*">
-      <Grid x:Name="Bar" ColumnDefinitions="Auto,*" Margin="12,8" IsVisible="False">
+    <Grid x:Name="Screen">
+      <Panel x:Name="Pages" />
+      <Decorator x:Name="ConnectionHost" Margin="12,60,12,4" />
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*" Height="40" Margin="12,8" VerticalAlignment="Top" IsVisible="False">
         <Button x:Name="BackButton" Classes="round" Margin="0,0,12,0" AutomationProperties.Name="Back">
           <Path Data="M7,1 L1,7 L7,13" />
         </Button>
@@ -76,8 +78,6 @@
           <TextBlock x:Name="BarDetails" Classes="secondary" FontSize="13" TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </Grid>
-      <Panel x:Name="Pages" Grid.Row="1" />
-      <Decorator x:Name="ConnectionHost" Grid.Row="1" Margin="12,4" />
     </Grid>
     <mobile:WelcomePage x:Name="Welcome" IsVisible="False" />
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
@@ -109,7 +109,7 @@
     </Border>
     <Panel x:Name="Dialogs" />
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
-      <Border Classes="question">
+      <Border x:Name="ConfirmCard" Classes="question">
         <StackPanel Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="18" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />

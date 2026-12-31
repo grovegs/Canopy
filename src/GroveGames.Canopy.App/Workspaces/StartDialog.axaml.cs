@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Workspaces;
@@ -13,9 +14,12 @@ internal sealed partial class StartDialog : UserControl
 
     private readonly bool _isTouch;
     private readonly GameFilter _filter;
+    private readonly Overlay _overlay;
     private ImmutableArray<RecentProject> _found;
     private string _searched;
     private bool _isBusy;
+
+    public bool IsOpen => _overlay.IsOpen;
 
     public event Action<RecentProject>? ProjectChosen;
     public event Action<RecentProject>? SetupRequested;
@@ -27,6 +31,7 @@ internal sealed partial class StartDialog : UserControl
         _found = [];
         _searched = string.Empty;
         InitializeComponent();
+        _overlay = new Overlay(this, Card, OverlayKind.Dialog);
         Actions.IsVisible = !isTouch;
         PhoneActions.IsVisible = isTouch;
         IsVisible = false;
@@ -106,7 +111,7 @@ internal sealed partial class StartDialog : UserControl
 
     public bool Close()
     {
-        if (!IsVisible || _isBusy)
+        if (!IsOpen || _isBusy)
         {
             return false;
         }
@@ -118,14 +123,14 @@ internal sealed partial class StartDialog : UserControl
     public void Hide()
     {
         _isBusy = false;
-        _found = [];
-        List.Children.Clear();
-        IsVisible = false;
+        _overlay.Close();
     }
 
     private void Open(string title, string text)
     {
-        Hide();
+        _isBusy = false;
+        _found = [];
+        List.Children.Clear();
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();
@@ -134,7 +139,7 @@ internal sealed partial class StartDialog : UserControl
         FilterHost.IsVisible = false;
         ListScroller.IsVisible = false;
         NothingText.IsVisible = false;
-        IsVisible = true;
+        _overlay.Open();
         Shade.Focus();
     }
 

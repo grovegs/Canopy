@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -41,7 +42,7 @@ internal sealed class UsageButton : Button
         _left.Classes.Add("usage");
         _number = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _items = new StackPanel { Spacing = 14, Width = MenuWidth, Margin = new Thickness(8, 4) };
-        var flyout = new Flyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
+        var flyout = new GrowingFlyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
         flyout.Opening += (_, _) => ShowItems();
         Flyout = flyout;
         Content = new Panel { Children = { ring, _left, _number } };

@@ -13,6 +13,7 @@ using Avalonia.LogicalTree;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Mobile;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Games;
@@ -985,6 +986,75 @@ public sealed class MobileViewTests
 
             await WaitForAsync(() => FindTab(window) is null);
             Assert.NotNull(Find(window, "Connect to your computer"));
+        });
+    }
+
+    [Fact]
+    public Task GoBack_WithMotion_ShowsTheChatUntilTheListIsThere()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(FindTab(window)!);
+            Assert.True(ShowsChat(window));
+            Assert.NotNull(FindHome(window));
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
+
+            Assert.True(view.GoBack());
+
+            Assert.True(ShowsChat(window));
+            Assert.NotNull(FindHome(window));
+            Assert.False(view.GoBack());
+            await WaitForFramesAsync(window, () => !ShowsChat(window));
+            Assert.NotNull(FindHome(window));
+        });
+    }
+
+    [Fact]
+    public Task GoBack_FromTheGameWithMotion_LeavesOnlyTheChat()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(FindTab(window)!);
+            await WaitForFramesAsync(window, () => FindInput(window) is not null);
+            Click(window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "GameButton" && button.IsShown()));
+            await WaitForFramesAsync(window, () => !ShowsChat(window));
+
+            view.GoBack();
+
+            await WaitForFramesAsync(window, () => ShowsChat(window) && !ShowsGame(window));
+            Assert.False(window.GetLogicalDescendants().OfType<Control>().Single(static control => control.Name == "Bar").IsVisible);
+        });
+    }
+
+    [Fact]
+    public Task CloseTab_WithMotion_GoesBackToTheList()
+    {
+        return RunAsync(async (window, view, _, workspaces) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(FindTab(window)!);
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
+
+            await workspaces.CloseAsync(workspaces.All[0]);
+
+            await WaitForFramesAsync(window, () => FindHome(window) is not null && !ShowsChat(window));
+            Assert.Empty(window.GetLogicalDescendants().OfType<ChatPane>());
+        });
+    }
+
+    private static HomePage? FindHome(Window window)
+    {
+        return window.GetLogicalDescendants().OfType<HomePage>().SingleOrDefault(static page => page.IsShown());
+    }
+
+    private static Task WaitForFramesAsync(Window window, Func<bool> condition)
+    {
+        return WaitForAsync(() =>
+        {
+            window.CaptureRenderedFrame();
+            return condition();
         });
     }
 }

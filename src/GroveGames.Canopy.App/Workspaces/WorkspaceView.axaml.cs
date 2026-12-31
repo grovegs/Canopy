@@ -1,7 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -25,6 +27,8 @@ public sealed partial class WorkspaceView : UserControl
     private readonly ChatMenu _menu;
     private readonly GameSizeMenu _sizes;
     private readonly PaneLayout _layout;
+    private readonly PageSlide _slide;
+    private PaneMode _mode;
     private readonly IGameView? _game;
     private WorkspaceNotice? _notice;
     private RemoteComputer? _lost;
@@ -46,6 +50,7 @@ public sealed partial class WorkspaceView : UserControl
 
         _workspace = workspace;
         _layout = layout;
+        _slide = new PageSlide();
         InitializeComponent();
         var chat = new ChatPane(workspace, layout.IsTouch, allowed => layout.AllowSending(workspace, allowed));
         chat.GameRequested += layout.RequestGame;
@@ -72,7 +77,7 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         Splitter.DragCompleted += OnBorderDragged;
-        layout.ModeChanged += ShowMode;
+        layout.ModeChanged += TurnMode;
         workspace.StateChanged += ShowState;
         ShowState();
     }
@@ -86,6 +91,7 @@ public sealed partial class WorkspaceView : UserControl
 
     public void Hide()
     {
+        _slide.Cancel();
         IsVisible = false;
         _game?.SetPaused(true);
     }
@@ -162,6 +168,28 @@ public sealed partial class WorkspaceView : UserControl
         _workspaces.RemoveSize(size);
     }
 
+    private void TurnMode()
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        _slide.Cancel();
+        var (last, mode) = (_mode, _layout.Mode);
+
+        if (last != mode && last != PaneMode.Both && mode != PaneMode.Both)
+        {
+            var isForward = mode == PaneMode.Game;
+            Control[] leaving = [isForward ? ChatHost : GameArea];
+            Control[] arriving = [isForward ? GameArea : ChatHost];
+            arriving[0].IsVisible = true;
+            _slide.Start(this, leaving, arriving, isForward, ShowMode);
+        }
+
+        ShowMode();
+    }
+
     private void ShowMode()
     {
         if (!IsVisible)
@@ -169,15 +197,20 @@ public sealed partial class WorkspaceView : UserControl
             return;
         }
 
+        _mode = _layout.Mode;
         var (hasGame, hasChat) = (_layout.Mode != PaneMode.Chat, _layout.Mode != PaneMode.Game);
         var hasBoth = hasGame && hasChat;
-        GameArea.IsVisible = hasGame;
+        Grid.SetColumnSpan(GameArea, hasBoth ? 1 : 3);
+        Grid.SetColumn(ChatHost, hasBoth ? 2 : 0);
+        Grid.SetColumnSpan(ChatHost, hasBoth ? 1 : 3);
+        GameArea.Margin = new Thickness(0, _layout.IsTouch && !hasBoth ? PaneLayout.BarHeight : 0, 0, 0);
+        GameArea.IsVisible = hasGame || _slide.IsLeaving(GameArea);
         Splitter.IsVisible = hasBoth;
-        ChatHost.IsVisible = hasChat;
+        ChatHost.IsVisible = hasChat || _slide.IsLeaving(ChatHost);
         _chat.ShowGameButton(!hasGame);
         SetColumn(0, hasBoth ? _layout.GameShare : hasGame ? 1 : 0, hasBoth ? MinGameWidth : 0);
         SetColumn(2, hasBoth ? 1 - _layout.GameShare : hasChat ? 1 : 0, hasBoth ? MinChatWidth : 0);
-        _game?.SetPaused(!hasGame);
+        _game?.SetPaused(!GameArea.IsVisible);
         ShowState();
     }
 

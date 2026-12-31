@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Games;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Games;
@@ -37,6 +38,11 @@ public sealed partial class MainWindow : Window
     private readonly Updater _updater;
     private readonly VideoLibrary? _video;
     private readonly ComputersMenu _menu;
+    private readonly Overlay _menuOverlay;
+    private readonly Overlay _settingsOverlay;
+    private readonly Overlay _connectOverlay;
+    private readonly Overlay _confirmOverlay;
+    private readonly Overlay _allowOverlay;
     private readonly SettingsPage _settingsPage;
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
@@ -74,6 +80,11 @@ public sealed partial class MainWindow : Window
         _computerPage = new ComputerPage { IsVisible = false };
         _connection = new ConnectionBar(timeProvider);
         InitializeComponent();
+        _menuOverlay = new Overlay(MenuPanel, MenuHost, OverlayKind.Menu);
+        _settingsOverlay = new Overlay(SettingsPanel, SettingsHost, OverlayKind.Dialog);
+        _connectOverlay = new Overlay(ConnectPanel, ConnectHost, OverlayKind.Dialog);
+        _confirmOverlay = new Overlay(ConfirmPanel, ConfirmCard, OverlayKind.Dialog);
+        _allowOverlay = new Overlay(AllowPanel, AllowCard, OverlayKind.Dialog);
         ConnectHost.Child = _connectPage;
         Pages.Children.AddRange([_here, _computerPage]);
         Dialogs.Children.Add(_here.Dialog);
@@ -88,7 +99,7 @@ public sealed partial class MainWindow : Window
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         NewTabButton.Click += (_, _) => Shown.Select(null);
-        ComputerButton.Click += (_, _) => ShowMenu(!MenuPanel.IsVisible);
+        ComputerButton.Click += (_, _) => ShowMenu(!_menuOverlay.IsOpen);
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
         SettingsPanel.PointerPressed += OnSettingsPanelPressed;
@@ -101,7 +112,7 @@ public sealed partial class MainWindow : Window
         _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer), isLoss: true);
         _settingsPage.Closed += LeaveSettings;
         _settingsPage.UpdateChosen += OfferUpdate;
-        _connectPage.Closed += () => ConnectPanel.IsVisible = false;
+        _connectPage.Closed += () => _connectOverlay.Close();
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += RemoveComputer;
         AllowButton.Click += (_, _) => _allowing?.TrySetResult(true);
@@ -239,7 +250,7 @@ public sealed partial class MainWindow : Window
         ConfirmButton.Classes.Set("accent", !isLoss);
         ConfirmButton.Classes.Set("danger", isLoss);
         ConfirmButton.IsDefault = !isLoss;
-        ConfirmPanel.IsVisible = true;
+        _confirmOverlay.Open();
         (isLoss ? CancelButton : ConfirmButton).Focus();
     }
 
@@ -247,7 +258,7 @@ public sealed partial class MainWindow : Window
     {
         var confirmed = _confirmed;
         _confirmed = null;
-        ConfirmPanel.IsVisible = false;
+        _confirmOverlay.Close();
 
         if (isConfirmed)
         {
@@ -307,7 +318,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowMenu(bool isShown)
     {
-        MenuPanel.IsVisible = isShown;
+        _menuOverlay.Show(isShown);
 
         if (isShown)
         {
@@ -332,7 +343,7 @@ public sealed partial class MainWindow : Window
     private void ShowConnect()
     {
         ShowMenu(false);
-        ConnectPanel.IsVisible = true;
+        _connectOverlay.Open();
         _connectPage.Open();
     }
 
@@ -347,13 +358,13 @@ public sealed partial class MainWindow : Window
     private void OpenSettings()
     {
         ShowMenu(false);
-        SettingsPanel.IsVisible = true;
+        _settingsOverlay.Open();
         SettingsPanel.Focus();
     }
 
     private void LeaveSettings()
     {
-        SettingsPanel.IsVisible = false;
+        _settingsOverlay.Close();
     }
 
     private void HideTabs()
@@ -372,7 +383,7 @@ public sealed partial class MainWindow : Window
     {
         ShowMenu(false);
 
-        if (ConnectPanel.IsVisible)
+        if (_connectOverlay.IsOpen)
         {
             _connectPage.Close();
         }
@@ -386,12 +397,12 @@ public sealed partial class MainWindow : Window
         ShowWaiting();
         ShowComputerTabs();
 
-        if (MenuPanel.IsVisible)
+        if (_menuOverlay.IsOpen)
         {
             ShowMenu(true);
         }
 
-        if (SettingsPanel.IsVisible)
+        if (_settingsOverlay.IsOpen)
         {
             _settingsPage.Refresh();
         }
@@ -509,12 +520,12 @@ public sealed partial class MainWindow : Window
             using var registration = cancellationToken.Register(() => allowing.TrySetResult(false));
             AllowText.Text = $"Allow “{name}”?";
             AllowDetails.Text = $"It opened your link and wants to use {ThisComputer.LabelInText}. It can then do everything your agents can do here.";
-            AllowPanel.IsVisible = true;
+            _allowOverlay.Open();
 
             AllowPanel.Focus();
             BringToFront();
             var isAllowed = await allowing.Task;
-            AllowPanel.IsVisible = false;
+            _allowOverlay.Close();
             _allowing = null;
             return isAllowed;
         });
@@ -559,14 +570,14 @@ public sealed partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && MenuPanel.IsVisible)
+        if (e.Key == Key.Escape && _menuOverlay.IsOpen)
         {
             ShowMenu(false);
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.Escape && SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible)
+        if (e.Key == Key.Escape && _settingsOverlay.IsOpen && !_confirmOverlay.IsOpen && !_allowOverlay.IsOpen)
         {
             LeaveSettings();
             e.Handled = true;
@@ -580,20 +591,20 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && ConnectPanel.IsVisible && !AllowPanel.IsVisible)
+        if (e.Key == Key.Escape && _connectOverlay.IsOpen && !_allowOverlay.IsOpen)
         {
             _connectPage.Close();
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.Escape && !SettingsPanel.IsVisible && !ConfirmPanel.IsVisible && !AllowPanel.IsVisible && (Shown.Dialog.Close() || Shown.CloseHistory()))
+        if (e.Key == Key.Escape && !_settingsOverlay.IsOpen && !_confirmOverlay.IsOpen && !_allowOverlay.IsOpen && (Shown.Dialog.Close() || Shown.CloseHistory()))
         {
             e.Handled = true;
             return;
         }
 
-        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || Shown.Dialog.IsVisible || ConnectPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
+        if (_settingsOverlay.IsOpen || _confirmOverlay.IsOpen || _allowOverlay.IsOpen || Shown.Dialog.IsOpen || _connectOverlay.IsOpen || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }

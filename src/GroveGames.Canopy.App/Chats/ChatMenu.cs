@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 
 namespace GroveGames.Canopy.App.Chats;
 
@@ -23,7 +24,7 @@ internal sealed class ChatMenu : Button
     {
         _items = [];
         _rows = new StackPanel { Spacing = 2, Width = MenuWidth };
-        _flyout = new Flyout { Content = _rows, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        _flyout = new GrowingFlyout { Content = _rows, Placement = PlacementMode.BottomEdgeAlignedLeft };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;
         Content = CreateDrawing(Dots, 3.2);

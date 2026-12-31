@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.App;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Settings;
@@ -992,6 +993,29 @@ public sealed class MainWindowTests
             Assert.False(IsShown(mac, "Devices"));
             await CloseAsync(notebook);
             await CloseAsync(mac);
+        });
+    }
+
+    [Fact]
+    public Task Settings_WithMotion_AreGoneAtTheEnd()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, null);
+            Motion.SetCurrent(window, new Motion(TimeProvider.System, static () => true));
+            var panel = window.GetLogicalDescendants().OfType<Border>().Single(static border => border.Name == "SettingsPanel");
+            Click(window, "Settings");
+            Assert.True(panel.IsVisible);
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+
+            Assert.False(panel.IsHitTestVisible);
+            await WaitForAsync(() =>
+            {
+                window.CaptureRenderedFrame();
+                return !panel.IsVisible;
+            });
+            await CloseAsync(window);
         });
     }
 }

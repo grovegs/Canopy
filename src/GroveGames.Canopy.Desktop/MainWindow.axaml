@@ -44,7 +44,7 @@
       <Border x:Name="ConnectHost" Classes="dialog" />
     </Border>
     <Border x:Name="ConfirmPanel" Grid.RowSpan="2" Background="#B0000000" IsVisible="False">
-      <Border Classes="dialog">
+      <Border x:Name="ConfirmCard" Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
@@ -64,7 +64,7 @@
       </Border>
     </Border>
     <Border x:Name="AllowPanel" Grid.RowSpan="2" Focusable="True" Background="#B0000000" IsVisible="False">
-      <Border Classes="dialog">
+      <Border x:Name="AllowCard" Classes="dialog">
         <StackPanel Spacing="12">
           <TextBlock x:Name="AllowText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="AllowDetails" Classes="secondary" TextWrapping="Wrap" />

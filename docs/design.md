@@ -139,6 +139,7 @@ One rule for each kind of thing, so nothing has to be learned twice:
 - **A place to look around**, such as the settings or the history of a chat, has a small × in the corner on a computer and the arrow at the top on a phone. Escape and the back gesture close it too.
 - **Colors:** green is the way forward. Red letters are for what cannot be brought back, such as deleting a tab, and Enter does not choose it. Cancel never has a color, because it is the safe answer; on a computer it has no background either.
 - **×** on a tab closes it, on a closed tab it deletes the tab. A bin removes a project from the list. Whatever cannot be undone asks first.
+- **Motion** shows where something came from. On a phone a page that is opened comes in from the right and leaves to the right, and the one below it moves along: the list, the chat and settings, the game. A sheet comes up from the bottom and goes down again. The history slides over the chat. Questions and dialogs fade in and out on every device. A menu grows out of the button that opened it. Tabs on a computer change at once. The animations run in the compositor (`Motions/`), so a chat that takes long to lay out does not make them jump, and none takes longer than 0.35 seconds. Where the system asks for less motion there is none.
 - **Words:** a project is what you open, the game is what runs, a tab is one piece of work on a project. Folder is only the place on the disk.
 
 ## 3. Architecture

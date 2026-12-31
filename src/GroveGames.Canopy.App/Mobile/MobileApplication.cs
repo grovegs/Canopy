@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Mobile;
@@ -23,6 +24,11 @@ public abstract class MobileApplication : Application
         _dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "canopy");
     }
 
+    protected virtual bool AllowsMotion()
+    {
+        return true;
+    }
+
     public override void Initialize()
     {
         Name = "Canopy";
@@ -36,6 +42,7 @@ public abstract class MobileApplication : Application
         var computers = new RemoteComputers(_dataDirectory, _deviceName, null, TimeProvider.System);
         computers.Start();
         var view = new MobileView(computers, _dataDirectory, TimeProvider.System);
+        Motion.SetCurrent(view, new Motion(TimeProvider.System, AllowsMotion));
         view.Drawn += () => Drawn?.Invoke();
         _view = view;
 
