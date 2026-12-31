@@ -43,7 +43,7 @@ internal sealed class UsageButton : Button
         _left = new Arc { StartAngle = -FullTurn / 4 };
         _left.Classes.Add("usage");
         _number = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        _items = new StackPanel { Spacing = 14, Width = MenuWidth, Margin = new Thickness(8, 4) };
+        _items = new StackPanel { Spacing = 14, Width = MenuWidth, Margin = new Thickness(8) };
         _flyout = new GrowingFlyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
         _flyout.Opening += (_, _) => ShowItems();
         Flyout = _flyout;

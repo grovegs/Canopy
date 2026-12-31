@@ -124,7 +124,7 @@
         <TextBlock x:Name="HistoryWaiting" DockPanel.Dock="Top" Classes="secondary late" Text="Loading…" Margin="20,16" IsVisible="False" />
         <TextBlock x:Name="HistoryText" DockPanel.Dock="Top" Classes="secondary" Text="No earlier chats." Margin="20,16" IsVisible="False" />
         <ScrollViewer>
-          <StackPanel x:Name="HistoryList" Margin="12,8,12,16" Spacing="4" />
+          <StackPanel x:Name="HistoryList" Margin="8,8,8,16" Spacing="2" />
         </ScrollViewer>
       </DockPanel>
     </Border>

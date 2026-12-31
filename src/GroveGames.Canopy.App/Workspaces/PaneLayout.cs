@@ -7,6 +7,7 @@ internal sealed class PaneLayout
 {
     public const double BarHeight = 56;
     public const double TouchButtonSize = 40;
+    public const double TouchEdge = 12;
 
     private const double DefaultGameShare = 0.6;
 

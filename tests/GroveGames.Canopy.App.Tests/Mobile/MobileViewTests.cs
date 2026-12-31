@@ -1097,6 +1097,27 @@ public sealed class MobileViewTests
         });
     }
 
+    [Fact]
+    public Task Menus_OnPhone_StayAwayFromTheEdges()
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => FindInput(window) is not null);
+            FindInput(window)!.Focus();
+            await WaitForAsync(() => window.GetLogicalDescendants().OfType<ModeButton>().Any(static button => button.IsShown()));
+
+            foreach (var button in window.GetLogicalDescendants().OfType<Button>().Where(static button => button.IsShown() && button.Flyout is GrowingFlyout).ToArray())
+            {
+                button.Flyout!.ShowAt(button);
+                await WaitForFramesAsync(window, () => window.GetVisualDescendants().OfType<FlyoutPresenter>().SingleOrDefault() is { } menu
+                    && menu.TranslatePoint(default, window) is { X: >= 12 } place
+                    && place.X + menu.Bounds.Width <= window.ClientSize.Width - 12);
+                button.Flyout.Hide();
+            }
+        });
+    }
+
     private static double FindLeft(Control control, Window window)
     {
         window.UpdateLayout();

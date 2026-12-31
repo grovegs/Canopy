@@ -20,13 +20,14 @@ internal sealed class GameSizeMenu : UserControl
     {
         _items = new StackPanel { Spacing = 2 };
         _text = new TextBox { PlaceholderText = "1080x1920" };
-        _error = new TextBlock { Text = "Write a size from 64 to 8192, such as 1080x1920.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8, 0, 8, 7), IsVisible = false };
+        _error = new TextBlock { Text = "Write a size from 64 to 8192, such as 1080x1920.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8, 0, 8, 8), IsVisible = false };
         _error.Classes.Add("secondary");
-        var add = new Button { Content = "Add" };
+        var add = new Button { Content = "Add", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        add.Classes.Add("beside");
         add.Click += (_, _) => Add();
         _text.KeyDown += OnKeyDown;
         Grid.SetColumn(add, 1);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6, Margin = new Thickness(8, 2, 8, 7), Children = { _text, add } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(8, 4, 8, 8), Children = { _text, add } };
         Content = new StackPanel { Spacing = 6, Children = { _items, new Separator(), row, _error } };
     }
 
@@ -39,7 +40,7 @@ internal sealed class GameSizeMenu : UserControl
     {
         _error.IsVisible = false;
         _items.Children.Clear();
-        _items.Children.Add(MenuRow.Create(Describe(default), "Fits the window", selected.IsEmpty, () => SizeChosen?.Invoke(default)));
+        _items.Children.Add(MenuRow.Create(Describe(default), string.Empty, selected.IsEmpty, () => SizeChosen?.Invoke(default), description: "Fits the window"));
 
         foreach (var size in sizes)
         {

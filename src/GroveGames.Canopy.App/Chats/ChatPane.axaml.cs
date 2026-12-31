@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using GroveGames.Canopy.App.Motions;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -219,6 +220,8 @@ public sealed partial class ChatPane : UserControl
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.Post(ShowMessageBox);
+        ((GrowingFlyout)_options.Flyout!).OpenAboveInside(PaneLayout.TouchEdge);
+        ((GrowingFlyout)_mode.Flyout!).OpenAboveInside(PaneLayout.TouchEdge);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
         _mode.Flyout!.Closed += (_, _) => ShowMessageBox();
     }
@@ -563,9 +566,8 @@ public sealed partial class ChatPane : UserControl
             var button = new Button
             {
                 Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 2, Children = { title, date } }, waiting } },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
+            button.Classes.Add("row");
             button.Click += (_, _) =>
             {
                 waiting.IsVisible = true;

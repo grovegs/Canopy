@@ -128,7 +128,7 @@ internal sealed class AgentOptionsButton : Button
                 continue;
             }
 
-            var title = new TextBlock { Text = option.Name, Margin = new Thickness(8, _items.Children.Count > 0 ? 10 : 2, 8, 2), FontSize = 12 };
+            var title = new TextBlock { Text = option.Name, Margin = new Thickness(8, _items.Children.Count > 0 ? 12 : 6, 8, 4), FontSize = 12 };
             title.Classes.Add("secondary");
             _items.Children.Add(title);
 
