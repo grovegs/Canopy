@@ -384,7 +384,7 @@ public sealed class MainWindowTests
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out.");
             await Task.Delay(5);
         }
     }

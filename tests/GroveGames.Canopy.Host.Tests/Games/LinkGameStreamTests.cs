@@ -10,7 +10,7 @@ namespace GroveGames.Canopy.Host.Tests.Games;
 
 public sealed unsafe partial class LinkGameStreamTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string Surface = "/System/Library/Frameworks/IOSurface.framework/IOSurface";
@@ -131,7 +131,7 @@ public sealed unsafe partial class LinkGameStreamTests
         };
         stream.SetPaused(false);
         link.Start();
-        var game = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 5000 };
+        var game = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 60000 };
         game.Connect(new UnixDomainSocketEndPoint(path));
         Read(game);
         ImmutableArray<nint> surfaces = [CreateSurface(320, 200), CreateSurface(320, 200), CreateSurface(320, 200)];

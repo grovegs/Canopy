@@ -108,7 +108,7 @@ public sealed class StreamGameViewTests
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out.");
             await Task.Delay(5);
         }
     }

@@ -18,6 +18,8 @@ internal sealed class ChatScroller : ScrollViewer
     private const double Resistance = 0.55;
     private const double FastestBounce = 3000;
 
+    private readonly TimeProvider _timeProvider;
+    private readonly Action<Action<TimeSpan>>? _requestFrame;
     private readonly TranslateTransform _shift;
     private int _fling;
     private int _stoppedFling;
@@ -42,7 +44,16 @@ internal sealed class ChatScroller : ScrollViewer
     private double End => Math.Max(0, Extent.Height - Viewport.Height);
 
     public ChatScroller()
+        : this(TimeProvider.System, null)
     {
+    }
+
+    internal ChatScroller(TimeProvider timeProvider, Action<Action<TimeSpan>>? requestFrame)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _timeProvider = timeProvider;
+        _requestFrame = requestFrame;
         _shift = new TranslateTransform();
         AddHandler(ScrollGestureInertiaStartingEvent, OnFlingStarting, handledEventsToo: true);
         AddHandler(ScrollGestureEvent, OnScrollGesture, handledEventsToo: true);
@@ -58,10 +69,9 @@ internal sealed class ChatScroller : ScrollViewer
         _glideFrom = Offset.Y;
         _glideTime = Math.Clamp((End - Offset.Y) / GlideSpeed, ShortestGlide, LongestGlide);
 
-        if (!_isGliding && TopLevel.GetTopLevel(this) is { } top)
+        if (!_isGliding)
         {
-            _isGliding = true;
-            top.RequestAnimationFrame(Glide);
+            _isGliding = RequestFrame(Glide);
         }
     }
 
@@ -108,14 +118,7 @@ internal sealed class ChatScroller : ScrollViewer
         _held = End - ((End - _glideFrom) * left * left * left);
         Offset = Offset.WithY(_held);
 
-        if (left > 0 && TopLevel.GetTopLevel(this) is { } top)
-        {
-            top.RequestAnimationFrame(Glide);
-        }
-        else
-        {
-            _isGliding = false;
-        }
+        _isGliding = left > 0 && RequestFrame(Glide);
     }
 
     private void Bounce(double speed)
@@ -125,10 +128,9 @@ internal sealed class ChatScroller : ScrollViewer
         _bounceFrom = Shift;
         _bounceSpeed = Math.Clamp(speed, -FastestBounce, FastestBounce);
 
-        if (!_isBouncing && TopLevel.GetTopLevel(this) is { } top)
+        if (!_isBouncing)
         {
-            _isBouncing = true;
-            top.RequestAnimationFrame(MoveBack);
+            _isBouncing = RequestFrame(MoveBack);
         }
     }
 
@@ -143,7 +145,7 @@ internal sealed class ChatScroller : ScrollViewer
         var elapsed = (time - _bounceStart.Value).TotalSeconds;
         var shift = (_bounceFrom + ((_bounceSpeed + (Stiffness * _bounceFrom)) * elapsed)) * Math.Exp(-Stiffness * elapsed);
 
-        if ((elapsed > 1 / Stiffness && Math.Abs(shift) < 0.5) || TopLevel.GetTopLevel(this) is not { } top)
+        if ((elapsed > 1 / Stiffness && Math.Abs(shift) < 0.5) || !RequestFrame(MoveBack))
         {
             _isBouncing = false;
             _shift.Y = 0;
@@ -151,7 +153,23 @@ internal sealed class ChatScroller : ScrollViewer
         }
 
         _shift.Y = -shift;
-        top.RequestAnimationFrame(MoveBack);
+    }
+
+    private bool RequestFrame(Action<TimeSpan> frame)
+    {
+        if (_requestFrame is not null)
+        {
+            _requestFrame(frame);
+            return true;
+        }
+
+        if (TopLevel.GetTopLevel(this) is not { } top)
+        {
+            return false;
+        }
+
+        top.RequestAnimationFrame(frame);
+        return true;
     }
 
     private void StopFling()
@@ -177,7 +195,7 @@ internal sealed class ChatScroller : ScrollViewer
     {
         _fling = e.Id;
         _flingSpeed = e.Inertia.Y;
-        _flingStart = TimeProvider.System.GetTimestamp();
+        _flingStart = _timeProvider.GetTimestamp();
 
         if (_pull != 0)
         {
@@ -220,7 +238,7 @@ internal sealed class ChatScroller : ScrollViewer
             {
                 e.ShouldEndScrollGesture = true;
                 StopFling();
-                Bounce(_flingSpeed * Math.Pow(ScrollGestureRecognizer.InertialResistance, TimeProvider.System.GetElapsedTime(_flingStart).TotalSeconds));
+                Bounce(_flingSpeed * Math.Pow(ScrollGestureRecognizer.InertialResistance, _timeProvider.GetElapsedTime(_flingStart).TotalSeconds));
                 return;
             }
 

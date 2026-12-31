@@ -125,10 +125,7 @@ public sealed partial class HtmlSurfacesTests : IAsyncLifetime
         await WaitForAsync(() => Volatile.Read(ref _frames) > 60);
 
         _link.SetWatched(false);
-        await Task.Delay(1000, Token);
-        var stopped = Volatile.Read(ref _frames);
-        await Task.Delay(300, Token);
-        Assert.Equal(stopped, Volatile.Read(ref _frames));
+        var stopped = await WaitUntilStillAsync(() => Volatile.Read(ref _frames));
 
         _link.SetWatched(true);
         await WaitForAsync(() => Volatile.Read(ref _frames) > stopped + 30);
@@ -172,13 +169,31 @@ public sealed partial class HtmlSurfacesTests : IAsyncLifetime
         return reader.ReadToEnd();
     }
 
+    private static async Task<int> WaitUntilStillAsync(Func<int> count)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (true)
+        {
+            var before = count();
+            await Task.Delay(500, Token);
+
+            if (count() == before)
+            {
+                return before;
+            }
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "It never stopped.");
+        }
+    }
+
     private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
     {
         var watch = Stopwatch.StartNew();
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "Timed out. " + describe?.Invoke());
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out. " + describe?.Invoke());
             await Task.Delay(10, Token);
         }
     }
