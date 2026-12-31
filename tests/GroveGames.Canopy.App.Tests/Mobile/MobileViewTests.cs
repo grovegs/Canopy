@@ -327,6 +327,7 @@ public sealed class MobileViewTests
 
     private static double GetTop(Window window, string name)
     {
+        window.UpdateLayout();
         return window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name && control.IsShown()).TranslatePoint(default, window)!.Value.Y;
     }
 
@@ -1061,13 +1062,11 @@ public sealed class MobileViewTests
             Assert.Equal(20, FindLeft(home, window));
 
             view.OpenLink("canopy://pair?");
-            window.CaptureRenderedFrame();
             Assert.Equal(20, FindLeft(Find(window, "Connect")!, window));
             Assert.Equal(12, FindLeft(Find(window, "Close")!, window));
             view.GoBack();
 
             Click(window, "Open a project");
-            window.CaptureRenderedFrame();
             Assert.Equal(20, FindLeft(window.GetLogicalDescendants().OfType<TextBlock>().First(static text => text.Name == "ProjectsTitle" && text.IsShown()), window));
             Assert.Equal(12, FindLeft(Find(window, "Back")!, window));
             await Task.CompletedTask;
@@ -1076,6 +1075,7 @@ public sealed class MobileViewTests
 
     private static double FindLeft(Control control, Window window)
     {
+        window.UpdateLayout();
         return control.TranslatePoint(default, window)!.Value.X;
     }
 
