@@ -320,6 +320,11 @@ public sealed class RemoteTabsTests
             await test(mac, notebook, agent, engine);
             await CloseAsync(notebook);
             await CloseAsync(mac);
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
             Directory.Delete(root, recursive: true);
         });
     }
