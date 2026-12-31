@@ -30,6 +30,16 @@ public static class SharedPicturesTry
             };
         }
 
+        var started = DateTime.UtcNow;
+        EditorApplication.update += () =>
+        {
+            if ((DateTime.UtcNow - started).TotalSeconds > 60)
+            {
+                System.IO.File.AppendAllText(Environment.GetEnvironmentVariable("CANOPY_TRY_RESULT"), "no end of frame: playing " + EditorApplication.isPlaying + " frames " + UnityEngine.Time.frameCount + " drawn " + UnityEngine.Time.renderedFrameCount + " " + UnityEngine.SystemInfo.graphicsDeviceType + "\n");
+                EditorApplication.Exit(2);
+            }
+        };
+
         EditorApplication.EnterPlaymode();
         PlayModeWindow.SetCustomRenderingResolution(uint.Parse(size[0], CultureInfo.InvariantCulture), uint.Parse(size[1], CultureInfo.InvariantCulture), "Canopy");
     }
