@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GroveGames.Canopy.Desktop.Computers.ComputersMenu">
-  <Border Classes="card" Width="320" Padding="6" HorizontalAlignment="Left" VerticalAlignment="Top">
+  <Border Classes="card" Width="320" Padding="4" CornerRadius="{DynamicResource OverlayCornerRadius}" HorizontalAlignment="Left" VerticalAlignment="Top">
     <StackPanel x:Name="Items" Spacing="2" />
   </Border>
 </UserControl>

@@ -34,11 +34,30 @@
     <Style Selector="TextBox:not(.chat)">
       <Setter Property="MinHeight" Value="52" />
       <Setter Property="Padding" Value="16,0" />
-      <Setter Property="CornerRadius" Value="24" />
+      <Setter Property="CornerRadius" Value="26" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.menu">
       <Setter Property="Padding" Value="8,12" />
+      <Setter Property="CornerRadius" Value="16" />
+    </Style>
+    <Style Selector="FlyoutPresenter">
+      <Setter Property="CornerRadius" Value="28" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="FlyoutPresenter Button.beside">
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="26" />
+    </Style>
+    <Style Selector="Decorator.mark">
+      <Setter Property="Width" Value="34" />
+    </Style>
+    <Style Selector="Border.question">
+      <Setter Property="Margin" Value="20" />
+      <Setter Property="CornerRadius" Value="28" />
+    </Style>
+    <Style Selector="Border.code, Border.file">
+      <Setter Property="CornerRadius" Value="12" />
     </Style>
     <Style Selector="SelectableTextBlock.paragraph">
       <Setter Property="LineHeight" Value="24" />
@@ -81,7 +100,7 @@
     </Grid>
     <mobile:WelcomePage x:Name="Welcome" IsVisible="False" />
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <DockPanel>
           <Panel DockPanel.Dock="Top" Margin="12,12,12,0">
             <Button x:Name="CloseComputersButton" Classes="round" AutomationProperties.Name="Close">
@@ -94,19 +113,17 @@
       </Border>
     </Border>
     <Border x:Name="ConnectPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ConnectSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+      <Border x:Name="ConnectSheet" MaxWidth="480" CornerRadius="28,28,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
     </Border>
     <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
-        <StackPanel Margin="20,12,20,20" Spacing="16">
-          <Panel Margin="-8,0">
-            <Button x:Name="KeepNameButton" Classes="round" AutomationProperties.Name="Close">
-              <Path Data="M1,1 L11,11 M11,1 L1,11" />
-            </Button>
-            <TextBlock Text="Rename" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Panel>
+      <Border x:Name="RenameCard" Classes="question">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Rename" FontSize="18" FontWeight="Medium" />
           <TextBox x:Name="NameBox" PlaceholderText="Automatic name" AutomationProperties.Name="Name" />
-          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="KeepNameButton" Classes="wide" Content="Cancel" />
+            <Button x:Name="RenameButton" Grid.Column="1" Classes="wide accent" Content="Save" />
+          </Grid>
         </StackPanel>
       </Border>
     </Border>
@@ -116,7 +133,7 @@
         <StackPanel Spacing="12">
           <TextBlock x:Name="ConfirmText" FontSize="18" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
-          <Button x:Name="ConfirmPrivacyButton" Classes="quiet" Content="How Canopy treats your data" Padding="0,4" />
+          <Button x:Name="ConfirmPrivacyButton" Classes="quiet" Content="How Canopy treats your data" Padding="0,4" Margin="-1,0" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,8,0,0">
             <Button x:Name="CancelButton" Classes="wide" Content="Cancel" />
             <Button x:Name="ConfirmButton" Grid.Column="1" Classes="wide accent" />

@@ -6,7 +6,7 @@
     <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
-    <Thickness x:Key="ButtonPadding">8,6</Thickness>
+    <Thickness x:Key="ButtonPadding">12,6</Thickness>
     <Thickness x:Key="ToolTipBorderThemePadding">8,6</Thickness>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#101412" />
     <SolidColorBrush x:Key="RaisedBrush" Color="#1A231D" />
@@ -48,7 +48,7 @@
     <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
-    <Setter Property="Padding" Value="14" />
+    <Setter Property="Padding" Value="16" />
   </Style>
   <Style Selector="Border.card.group">
     <Setter Property="Padding" Value="0" />
@@ -170,12 +170,13 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Padding" Value="11,8" />
   </Style>
   <Style Selector="Button.row:disabled">
     <Setter Property="Opacity" Value="0.5" />
   </Style>
   <Style Selector="Button.quiet">
+    <Setter Property="Padding" Value="8,6" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
@@ -193,12 +194,22 @@
   </Style>
   <Style Selector="Separator">
     <Setter Property="Opacity" Value="0.25" />
+    <Setter Property="Margin" Value="8,4" />
   </Style>
   <Style Selector="Path.icon">
     <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
   </Style>
   <Style Selector="Path.icon.secondary">
     <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="FlyoutPresenter, MenuFlyoutPresenter, ContextMenu">
+    <Setter Property="BorderBrush" Value="{StaticResource ButtonBackgroundPointerOver}" />
+  </Style>
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="Decorator.mark">
+    <Setter Property="Width" Value="28" />
   </Style>
   <Style Selector="Button.menu:disabled">
     <Setter Property="Opacity" Value="0.4" />

@@ -466,7 +466,7 @@ public sealed class RemoteTabsTests
 
     private static bool HasSize(Window window, string size)
     {
-        var hasSize = FindMenuItem(window, "Game size").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size);
+        var hasSize = OpenSizes(window).GetLogicalDescendants().OfType<Button>().Any(button => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == size) && button.GetLogicalDescendants().OfType<Decorator>().Any(static mark => mark.Child is Avalonia.Controls.Shapes.Path));
         window.GetLogicalDescendants().OfType<ChatMenu>().Single(menu => menu.IsShown()).Close();
         return hasSize;
     }

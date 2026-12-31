@@ -39,11 +39,13 @@ internal sealed class ProjectLabel : Decorator
 
         _info = info;
         _choices = new FirstFitPanel { Background = Brushes.Transparent };
-        _menu = new StackPanel { Spacing = 10, MaxWidth = MaxMenuWidth, Margin = new Thickness(8, 4) };
+        _menu = new StackPanel { Spacing = 10, MaxWidth = MaxMenuWidth, Margin = new Thickness(8) };
 
         if (isTouch)
         {
-            _button = new Button { Content = _choices, Padding = new Thickness(8, 10), Margin = new Thickness(-8, -6), Flyout = new GrowingFlyout { Content = _menu, Placement = PlacementMode.TopEdgeAlignedLeft } };
+            var flyout = new GrowingFlyout { Content = _menu, Placement = PlacementMode.TopEdgeAlignedLeft };
+            flyout.OpenUpwardsOverButton(PaneLayout.TouchEdge);
+            _button = new Button { Content = _choices, Padding = new Thickness(8, 10), Margin = new Thickness(-8, -6), Flyout = flyout };
             _button.Classes.Add("quiet");
         }
 

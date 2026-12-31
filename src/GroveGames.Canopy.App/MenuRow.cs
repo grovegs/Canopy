@@ -10,7 +10,8 @@ internal static class MenuRow
 {
     public static Control Create(string label, string details, bool isSelected, Action action, Action? remove = null, string description = "")
     {
-        var mark = new Decorator { Width = 20, Child = isSelected ? Icons.Create(Icons.Check) : null };
+        var mark = new Decorator { Child = isSelected ? Icons.Create(Icons.Check) : null };
+        mark.Classes.Add("mark");
         var name = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
         var text = new StackPanel { Spacing = 2, Children = { name } };
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -11,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using GroveGames.Canopy.App.Motions;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -203,15 +205,32 @@ public sealed partial class ChatPane : UserControl
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
         Corner.Classes.Add("capsule");
-        _menu.OpenToTheLeft();
+        var usage = (UsageButton)UsageHost.Child!;
+        _menu.UseTouch();
+        usage.UseTouch();
+
+        HideWhileOpen(Corner, _menu.Flyout!, usage.Flyout!);
+        HideWhileOpen(OptionsPanel, _options.Flyout!, _mode.Flyout!);
+
         MessageBox.CornerRadius = new CornerRadius(28);
 
         _options.Padding = _mode.Padding = new Thickness(12, 0);
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.Post(ShowMessageBox);
+        ((GrowingFlyout)_options.Flyout!).OpenUpwardsOverButton(PaneLayout.TouchEdge);
+        ((GrowingFlyout)_mode.Flyout!).OpenUpwardsOverButton(PaneLayout.TouchEdge);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
         _mode.Flyout!.Closed += (_, _) => ShowMessageBox();
+    }
+
+    private static void HideWhileOpen(Control buttons, params ReadOnlySpan<FlyoutBase> menus)
+    {
+        foreach (var menu in menus)
+        {
+            menu.Opened += (_, _) => buttons.Opacity = 0;
+            menu.Closed += (_, _) => buttons.Opacity = 1;
+        }
     }
 
     private void ShowMessageBox()
@@ -554,9 +573,8 @@ public sealed partial class ChatPane : UserControl
             var button = new Button
             {
                 Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 2, Children = { title, date } }, waiting } },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
+            button.Classes.Add("row");
             button.Click += (_, _) =>
             {
                 waiting.IsVisible = true;

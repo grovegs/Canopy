@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 
@@ -9,6 +10,22 @@ internal sealed class GrowingFlyout : Flyout
 {
     private static readonly TimeSpan s_fading = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan s_growing = TimeSpan.FromMilliseconds(250);
+
+    public void OpenUpwardsOverButton(double edge)
+    {
+        Placement = PlacementMode.Custom;
+        CustomPopupPlacementCallback = placement =>
+        {
+            var left = placement.Target.TranslatePoint(default, TopLevel.GetTopLevel(placement.Target)!)?.X ?? 0;
+            var last = TopLevel.GetTopLevel(placement.Target)!.ClientSize.Width - edge - placement.PopupSize.Width;
+            placement.Anchor = PopupAnchor.TopLeft;
+            placement.Gravity = PopupGravity.TopRight;
+            placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
+            placement.Offset = new Point(Math.Max(edge, Math.Min(left, last)) - left, placement.Target.Bounds.Height);
+        };
+        Opened += (_, _) => Target?.Opacity = 0;
+        Closed += (_, _) => Target?.Opacity = 1;
+    }
 
     protected override void OnOpened()
     {
