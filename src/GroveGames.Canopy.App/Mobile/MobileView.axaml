@@ -61,7 +61,7 @@
       <Setter Property="CornerRadius" Value="26" />
     </Style>
     <Style Selector="Button.row">
-      <Setter Property="Padding" Value="12" />
+      <Setter Property="Padding" Value="11,12" />
       <Setter Property="CornerRadius" Value="24" />
     </Style>
   </UserControl.Styles>
@@ -83,7 +83,7 @@
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <DockPanel>
-          <Panel DockPanel.Dock="Top" Margin="16,16,16,0">
+          <Panel DockPanel.Dock="Top" Margin="12,12,12,0">
             <Button x:Name="CloseComputersButton" Classes="round" AutomationProperties.Name="Close">
               <Path Data="M1,1 L11,11 M11,1 L1,11" />
             </Button>
@@ -93,10 +93,13 @@
         </DockPanel>
       </Border>
     </Border>
+    <Border x:Name="ConnectPanel" Background="#B0000000" IsVisible="False">
+      <Border x:Name="ConnectSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+    </Border>
     <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
-        <StackPanel Margin="16" Spacing="16">
-          <Panel>
+        <StackPanel Margin="20,12,20,20" Spacing="16">
+          <Panel Margin="-8,0">
             <Button x:Name="KeepNameButton" Classes="round" AutomationProperties.Name="Close">
               <Path Data="M1,1 L11,11 M11,1 L1,11" />
             </Button>

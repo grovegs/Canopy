@@ -76,7 +76,6 @@ public sealed partial class MainWindow : Window
         _menu = new ComputersMenu();
         _settingsPage = new SettingsPage(_access, _updater, _video);
         _connectPage = new ConnectPage(_computers);
-        _connectPage.UseDialog();
         _computerPage = new ComputerPage { IsVisible = false };
         _connection = new ConnectionBar(timeProvider);
         InitializeComponent();

@@ -48,7 +48,7 @@ internal sealed class WorkspacesPane : Panel
         _computerName = computerName;
         _openLocalGame = openLocalGame;
         _findProjects = findProjects;
-        _start = new StartPane(computerName);
+        _start = new StartPane(computerName, layout.IsTouch);
         _dialog = new StartDialog(layout.IsTouch);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];

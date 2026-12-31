@@ -16,32 +16,37 @@
     </Style>
   </UserControl.Styles>
   <ScrollViewer>
-    <StackPanel x:Name="Body" MaxWidth="440" Margin="16" Spacing="16" VerticalAlignment="Center">
-      <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
+    <StackPanel x:Name="Body" Spacing="16">
+      <Panel x:Name="Header">
+        <Button x:Name="CloseButton" Classes="round" AutomationProperties.Name="Close" IsVisible="False">
+          <Path Data="M1,1 L11,11 M11,1 L1,11" />
+        </Button>
+        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
+      </Panel>
       <TextBlock x:Name="HelpText" Classes="secondary" TextWrapping="Wrap" />
       <StackPanel x:Name="Steps" Spacing="16" IsVisible="False">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
           <Border Classes="step"><TextBlock Text="1" /></Border>
           <StackPanel Grid.Column="1">
-            <TextBlock Text="Get Canopy on your computer. It is free." TextWrapping="Wrap" Margin="0,5,0,0" />
-            <Button x:Name="DownloadButton" Classes="quiet" Foreground="{StaticResource WorkingBrush}" Padding="0,8" Content="github.com/grovegs/Canopy" />
+            <TextBlock Text="Get Canopy on your computer. It is free." TextWrapping="Wrap" Margin="0,6,0,0" />
+            <Button x:Name="DownloadButton" Classes="quiet" Foreground="{StaticResource WorkingBrush}" Padding="0,8" Margin="-1,-2,0,-8" Content="github.com/grovegs/Canopy" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
           <Border Classes="step"><TextBlock Text="2" /></Border>
-          <TextBlock Grid.Column="1" Text="There, open the menu in front of the tabs and choose “Use … from another device”." TextWrapping="Wrap" Margin="0,5,0,0" />
+          <TextBlock Grid.Column="1" Text="There, open the menu in front of the tabs and choose “Use … from another device”." TextWrapping="Wrap" Margin="0,6,0,0" />
         </Grid>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
           <Border Classes="step"><TextBlock Text="3" /></Border>
-          <TextBlock Grid.Column="1" Text="Scan the code with the camera of this device, or paste the link here." TextWrapping="Wrap" Margin="0,5,0,0" />
+          <TextBlock Grid.Column="1" Text="Scan the code with the camera of this device, or paste the link here." TextWrapping="Wrap" Margin="0,6,0,0" />
         </Grid>
       </StackPanel>
       <TextBox x:Name="LinkBox" PlaceholderText="canopy://pair?…" />
       <ProgressBar x:Name="Progress" IsIndeterminate="{Binding #Progress.IsVisible}" IsVisible="False" />
       <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False" />
-      <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8">
+      <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button x:Name="CancelButton" Classes="cancel" Content="Cancel" />
         <Button x:Name="ConnectButton" Classes="accent" Content="Connect" />
-        <Button x:Name="CancelButton" Content="Cancel" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

@@ -4,11 +4,13 @@
              x:Class="GroveGames.Canopy.App.Mobile.WelcomePage">
   <Grid x:Name="Root">
     <mobile:ForestScene x:Name="Scene" />
-    <StackPanel x:Name="Body" MaxWidth="480" Margin="20,16" Spacing="12" VerticalAlignment="Bottom">
-      <TextBlock Text="Your game and your agent, wherever you are" FontSize="30" LineHeight="36" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <StackPanel x:Name="Body" MaxWidth="480" Margin="20" Spacing="12" VerticalAlignment="Bottom">
+      <TextBlock Text="Your game and your agent, wherever you are" FontSize="26" LineHeight="32" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Classes="secondary" Text="Play the game that runs on your computer, and ask for the next change from here." LineHeight="23" TextWrapping="Wrap" />
-      <Button x:Name="ConnectButton" Classes="wide accent" Content="Connect to your computer" Margin="0,12,0,0" />
-      <Button x:Name="ExampleButton" Classes="wide" Content="Try an example" />
+      <StackPanel Margin="0,12,0,0" Spacing="8">
+        <Button x:Name="ConnectButton" Classes="wide accent" Content="Connect to your computer" />
+        <Button x:Name="ExampleButton" Classes="wide" Content="Try an example" />
+      </StackPanel>
     </StackPanel>
     <Button x:Name="SettingsButton" HorizontalAlignment="Right" VerticalAlignment="Top" Classes="round" AutomationProperties.Name="Settings">
       <Path Classes="icon" Data="M2,4.5 H8 M12,4.5 H14 M2,11.5 H4 M8,11.5 H14 M10,2.5 A2,2 0 1 1 10,6.5 A2,2 0 1 1 10,2.5 M6,9.5 A2,2 0 1 1 6,13.5 A2,2 0 1 1 6,9.5" Width="16" Height="16" StrokeThickness="1.6" StrokeLineCap="Round" />

@@ -5,7 +5,7 @@
     <ScrollViewer>
       <StackPanel Margin="0,0,0,12">
         <Grid ColumnDefinitions="*,Auto" Height="56">
-          <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="12,4" CornerRadius="24" HorizontalAlignment="Left" VerticalAlignment="Center">
+          <Button x:Name="ComputerButton" Classes="quiet" Foreground="White" MaxWidth="544" Padding="11,4" CornerRadius="24" HorizontalAlignment="Left" VerticalAlignment="Center">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
               <TextBlock x:Name="ComputerText" FontSize="28" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               <Path Grid.Column="1" Classes="icon" Data="M1,5 L5,1 L9,5 M1,11 L5,15 L9,11" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />

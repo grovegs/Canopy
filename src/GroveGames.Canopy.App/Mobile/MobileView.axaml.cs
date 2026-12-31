@@ -40,6 +40,7 @@ public sealed partial class MobileView : UserControl
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
     private readonly PageSlide _slide;
     private readonly Overlay _computersOverlay;
+    private readonly Overlay _connectOverlay;
     private readonly Overlay _renameOverlay;
     private readonly Overlay _confirmOverlay;
     private MobilePage? _page;
@@ -55,7 +56,6 @@ public sealed partial class MobileView : UserControl
     private DateTimeOffset _leftAt;
     private Point? _swipeStart;
     private bool _isGameShown;
-    private bool _isConnecting;
     private bool _isAway;
     private bool _isTyping;
     private bool _isInSettings;
@@ -79,21 +79,23 @@ public sealed partial class MobileView : UserControl
         _settings = new SettingsPage(_consent) { IsVisible = false };
         _home = new HomePage(timeProvider);
         _connection = new ConnectionBar(timeProvider);
-        _sheet = new ComputersSheet { Margin = new Thickness(8, 8, 8, 16) };
+        _sheet = new ComputersSheet { Margin = new Thickness(8, 8, 8, 12) };
         _shownPath = Path.Combine(dataDirectory, "computer");
         _shownId = File.Exists(_shownPath) ? File.ReadAllText(_shownPath) : string.Empty;
-        _connectPage = new ConnectPage(computers) { IsVisible = false };
-        _connectPage.UseThumbReach();
+        _connectPage = new ConnectPage(computers);
+        _connectPage.UseSheet();
         _computerPage = new ComputerPage { IsVisible = false };
         _panes = [];
         _slide = new PageSlide();
         InitializeComponent();
         _computersOverlay = new Overlay(ComputersPanel, ComputersHost, OverlayKind.Sheet);
+        _connectOverlay = new Overlay(ConnectPanel, ConnectSheet, OverlayKind.Sheet);
         _renameOverlay = new Overlay(RenamePanel, RenameSheet, OverlayKind.Sheet);
         _confirmOverlay = new Overlay(ConfirmPanel, ConfirmCard, OverlayKind.Dialog);
         TopLevel.SetAutoSafeAreaPadding(this, false);
-        Pages.Children.AddRange([_home, _connectPage, _computerPage, _settings]);
+        Pages.Children.AddRange([_home, _computerPage, _settings]);
         ComputersList.Child = _sheet;
+        ConnectSheet.Child = _connectPage;
         CloseComputersButton.Click += (_, _) => ShowComputers(false);
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
@@ -119,7 +121,8 @@ public sealed partial class MobileView : UserControl
         _sheet.Chosen += ShowComputer;
         _sheet.ConnectChosen += () => ShowConnect(string.Empty);
         _sheet.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => Remove(computer), isLoss: true);
-        _connectPage.Closed += GoHome;
+        _connectPage.Closed += CloseConnect;
+        ConnectPanel.PointerPressed += OnConnectPanelPressed;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += Remove;
         computers.Changed += () => Dispatcher.Post(Refresh);
@@ -178,6 +181,12 @@ public sealed partial class MobileView : UserControl
         if (_renameOverlay.IsOpen)
         {
             EndRename(false);
+            return true;
+        }
+
+        if (_connectOverlay.IsOpen)
+        {
+            _connectPage.Close();
             return true;
         }
 
@@ -337,7 +346,7 @@ public sealed partial class MobileView : UserControl
         CloseExample();
         _isInSettings = false;
         _connectPage.Stop();
-        _isConnecting = false;
+        CloseConnect();
         _computer = null;
         _workspace = null;
         _computersOverlay.Close();
@@ -380,9 +389,17 @@ public sealed partial class MobileView : UserControl
     private void ShowConnect(string link)
     {
         GoHome();
-        _isConnecting = true;
-        Refresh();
+        _connectOverlay.Open();
         _connectPage.Open(link);
+    }
+
+    private void CloseConnect()
+    {
+        if (_connectOverlay.IsOpen)
+        {
+            _connectOverlay.Close();
+            _top?.FocusManager?.Focus(null);
+        }
     }
 
     private void ShowGame(bool isShown)
@@ -411,11 +428,6 @@ public sealed partial class MobileView : UserControl
 
     private MobilePage FindPage()
     {
-        if (_isConnecting)
-        {
-            return new MobilePage(_connectPage, 1, hasBar: false);
-        }
-
         if (_isInSettings)
         {
             return new MobilePage(_settings, 1, hasBar: true);
@@ -470,7 +482,6 @@ public sealed partial class MobileView : UserControl
 
     private void ShowPages(MobilePage page)
     {
-        Show(_connectPage, page);
         Show(_computerPage, page);
         Show(_settings, page);
         Show(Welcome, page);
@@ -693,7 +704,6 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
-        ComputersHost.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
         ConfirmPanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
@@ -701,9 +711,11 @@ public sealed partial class MobileView : UserControl
             bottom = Math.Max(0, bottom - HomeIndicatorOverlap);
         }
 
+        ComputersHost.Padding = ConnectSheet.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
+        ComputersPanel.Padding = ConnectPanel.Padding = RenamePanel.Padding = new Thickness(0, safe.Top, 0, 0);
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
-        Welcome.SetSafeArea(safe);
+        Welcome.SetSafeArea(new Thickness(safe.Left, safe.Top, safe.Right, keyboard > 0 ? safe.Bottom : bottom));
         ShowBar();
     }
 
@@ -745,6 +757,14 @@ public sealed partial class MobileView : UserControl
         if (e.Source == ComputersPanel)
         {
             ShowComputers(false);
+        }
+    }
+
+    private void OnConnectPanelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source == ConnectPanel)
+        {
+            _connectPage.Close();
         }
     }
 

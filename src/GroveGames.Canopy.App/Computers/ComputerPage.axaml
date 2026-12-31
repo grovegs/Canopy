@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:GroveGames.Canopy.App"
              x:Class="GroveGames.Canopy.App.Computers.ComputerPage">
-  <StackPanel MaxWidth="380" Margin="16" Spacing="12" VerticalAlignment="Center">
+  <StackPanel MaxWidth="380" Margin="20" Spacing="12" VerticalAlignment="Center">
     <app:Spinner x:Name="Waiting" Margin="0,0,0,4" HorizontalAlignment="Center" />
     <TextBlock x:Name="NameText" FontSize="20" FontWeight="Medium" TextAlignment="Center" TextWrapping="Wrap" />
     <TextBlock x:Name="StatusText" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />

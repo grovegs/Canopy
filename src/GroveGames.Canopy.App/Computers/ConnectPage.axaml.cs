@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -9,7 +10,6 @@ namespace GroveGames.Canopy.App.Computers;
 
 public sealed partial class ConnectPage : UserControl
 {
-    private const double DialogTitleSize = 16;
     private const string Title = "Connect to another computer";
     private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Use … from another device” and copy the link. Then paste it here.";
     private const string PhoneTitle = "Connect to your computer";
@@ -38,6 +38,7 @@ public sealed partial class ConnectPage : UserControl
         ConnectButton.Click += async (_, _) => await ConnectAsync();
         DownloadButton.Click += OnDownloadClick;
         CancelButton.Click += (_, _) => Close();
+        CloseButton.Click += (_, _) => Close();
     }
 
     public void Open(string link = "")
@@ -59,23 +60,19 @@ public sealed partial class ConnectPage : UserControl
         Closed?.Invoke();
     }
 
-    internal void UseDialog()
-    {
-        TitleText.FontSize = DialogTitleSize;
-        Body.Margin = default;
-        Buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        Buttons.Children.Move(0, 1);
-        CancelButton.Classes.Add("cancel");
-    }
-
-    internal void UseThumbReach()
+    internal void UseSheet()
     {
         _isPhone = true;
         _reachingHelp = $"{ReachingHelp} If this device asks whether Canopy may find devices on your network, allow it.";
-        Body.VerticalAlignment = VerticalAlignment.Bottom;
+        Body.Margin = new Thickness(20, 12, 20, 20);
+        Header.Margin = new Thickness(-8, 0);
+        TitleText.HorizontalAlignment = HorizontalAlignment.Center;
+        TitleText.VerticalAlignment = VerticalAlignment.Center;
+        CloseButton.IsVisible = true;
+        CancelButton.IsVisible = false;
+        Buttons.HorizontalAlignment = HorizontalAlignment.Stretch;
         Buttons.Orientation = Orientation.Vertical;
         ConnectButton.Classes.Add("wide");
-        CancelButton.Classes.Add("wide");
         ShowWaiting(false);
     }
 
@@ -139,13 +136,14 @@ public sealed partial class ConnectPage : UserControl
 
     private void ShowWaiting(bool isWaiting)
     {
-        TitleText.Text = isWaiting ? "Connecting…" : _isPhone ? PhoneTitle : Title;
+        TitleText.Text = isWaiting ? "Connecting…" : _isPhone && _computers.All.IsEmpty ? PhoneTitle : Title;
         HelpText.Text = isWaiting ? _reachingHelp : _isPhone ? ScannedHelp : Help;
         Steps.IsVisible = _isPhone && !_isScanned && !isWaiting;
         HelpText.IsVisible = !Steps.IsVisible;
         Progress.IsVisible = isWaiting;
         LinkBox.IsVisible = !isWaiting;
         ConnectButton.IsVisible = !isWaiting;
+        Buttons.IsVisible = !isWaiting || !_isPhone;
     }
 
     private void ShowAsking(CancellationTokenSource attempt)
@@ -153,7 +151,7 @@ public sealed partial class ConnectPage : UserControl
         if (_attempt == attempt)
         {
             TitleText.Text = AskingTitle;
-            HelpText.Text = "Canopy on the other computer asks whether to let this device in. Click “Allow” there. This page goes on by itself.";
+            HelpText.Text = "Canopy on the other computer asks whether to let this device in. Click “Allow” there. Nothing more is needed here.";
         }
     }
 
