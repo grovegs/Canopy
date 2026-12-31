@@ -23,7 +23,7 @@ public sealed partial class WelcomePage : UserControl
 
     public void SetSafeArea(Thickness safe)
     {
-        Body.Margin = new Thickness(20 + safe.Left, 16, 20 + safe.Right, 16 + safe.Bottom);
+        Body.Margin = new Thickness(20 + safe.Left, 20, 20 + safe.Right, 20 + safe.Bottom);
         SettingsButton.Margin = new Thickness(0, 8 + safe.Top, 12 + safe.Right, 0);
     }
 

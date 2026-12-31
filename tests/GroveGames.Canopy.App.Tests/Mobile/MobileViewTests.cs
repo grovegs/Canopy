@@ -390,11 +390,19 @@ public sealed class MobileViewTests
                 Click(window, "Connect to your computer");
                 Assert.NotNull(Find(window, "github.com/grovegs/Canopy"));
 
+                Assert.Null(Find(window, "Cancel"));
+                Assert.NotNull(Find(window, "Try an example"));
+
+                Click(window, "Close");
+                Assert.Null(Find(window, "github.com/grovegs/Canopy"));
+
                 view.OpenLink("canopy://pair?");
+                Assert.NotNull(Find(window, "Connect"));
                 Assert.Null(Find(window, "github.com/grovegs/Canopy"));
 
                 Assert.True(view.GoBack());
-                Assert.NotNull(Find(window, "Try an example"));
+                Assert.Null(Find(window, "Connect"));
+                Assert.False(view.GoBack());
                 window.Close();
             }
 
@@ -1042,6 +1050,33 @@ public sealed class MobileViewTests
             await WaitForFramesAsync(window, () => FindHome(window) is not null && !ShowsChat(window));
             Assert.Empty(window.GetLogicalDescendants().OfType<ChatPane>());
         });
+    }
+
+    [Fact]
+    public Task Pages_OnPhone_StartAtTheSameEdge()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            var home = window.GetLogicalDescendants().OfType<TextBlock>().Single(static text => text.Name == "ComputerText");
+            Assert.Equal(20, FindLeft(home, window));
+
+            view.OpenLink("canopy://pair?");
+            window.CaptureRenderedFrame();
+            Assert.Equal(20, FindLeft(Find(window, "Connect")!, window));
+            Assert.Equal(12, FindLeft(Find(window, "Close")!, window));
+            view.GoBack();
+
+            Click(window, "Open a project");
+            window.CaptureRenderedFrame();
+            Assert.Equal(20, FindLeft(window.GetLogicalDescendants().OfType<TextBlock>().First(static text => text.Name == "ProjectsTitle" && text.IsShown()), window));
+            Assert.Equal(12, FindLeft(Find(window, "Back")!, window));
+            await Task.CompletedTask;
+        });
+    }
+
+    private static double FindLeft(Control control, Window window)
+    {
+        return control.TranslatePoint(default, window)!.Value.X;
     }
 
     private static HomePage? FindHome(Window window)

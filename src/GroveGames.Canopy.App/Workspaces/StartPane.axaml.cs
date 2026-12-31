@@ -13,9 +13,11 @@ namespace GroveGames.Canopy.App.Workspaces;
 public sealed partial class StartPane : UserControl
 {
     private const double TabIndent = 48;
+    private const double TouchWidth = 520;
     private const int MaxTabs = 3;
 
     private readonly string _computerName;
+    private readonly bool _isTouch;
     private readonly HashSet<string> _expanded;
     private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
@@ -27,11 +29,12 @@ public sealed partial class StartPane : UserControl
     public event Action<RecentTab>? DeleteRequested;
     public event Action<RecentProject>? RemoveRequested;
 
-    public StartPane(string computerName)
+    public StartPane(string computerName, bool isTouch = false)
     {
         ArgumentNullException.ThrowIfNull(computerName);
 
         _computerName = computerName;
+        _isTouch = isTouch;
         _recent = [];
         _expanded = [];
         InitializeComponent();
@@ -40,6 +43,12 @@ public sealed partial class StartPane : UserControl
         FilterHost.Child = _filter;
         AddButton.IsVisible = computerName.Length == 0;
         AddButton.Click += (_, _) => ChooseFolder();
+
+        if (isTouch)
+        {
+            Body.Margin = new Thickness(20, 12, 20, 20);
+            Body.MaxWidth = TouchWidth;
+        }
     }
 
     public void ShowProjects(ImmutableArray<RecentProject> recent)
@@ -58,6 +67,7 @@ public sealed partial class StartPane : UserControl
         }
 
         ProjectsTitle.IsVisible = recent.Length > 0;
+        Body.VerticalAlignment = _isTouch && recent.Length > 0 ? VerticalAlignment.Top : VerticalAlignment.Center;
 
         _filter.Show([.. recent.SelectMany(static project => Enumerable.Repeat(project.EngineName, 1 + project.Tabs.Length))]);
         ShowRecent();

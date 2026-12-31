@@ -10,7 +10,7 @@
     </Style>
   </UserControl.Styles>
   <ScrollViewer>
-    <StackPanel MaxWidth="560" Margin="16,8,16,24" Spacing="24">
+    <StackPanel MaxWidth="560" Margin="20,8,20,24" Spacing="24">
       <Border Classes="card group">
         <StackPanel x:Name="Links" />
       </Border>
