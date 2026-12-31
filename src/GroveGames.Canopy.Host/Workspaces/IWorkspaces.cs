@@ -14,11 +14,15 @@ public interface IWorkspaces
 
     Task<WorkspaceOpenResult> OpenAsync(string directory);
 
-    Task<WorkspaceOpenResult> OpenCopyAsync(string directory);
+    Task<WorkspaceOpenResult> ReopenAsync(string tabId);
 
     void AddSize(GameSize size);
 
     void RemoveSize(GameSize size);
 
     Task<bool> CloseAsync(IWorkspace workspace);
+
+    Task<bool> DeleteAsync(string tabId);
+
+    Task<string> DescribeWorkAsync(string tabId);
 }

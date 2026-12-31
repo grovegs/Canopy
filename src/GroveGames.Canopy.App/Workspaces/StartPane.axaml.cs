@@ -1,5 +1,7 @@
 ﻿using System.Collections.Immutable;
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -10,7 +12,10 @@ namespace GroveGames.Canopy.App.Workspaces;
 
 public sealed partial class StartPane : UserControl
 {
+    private const int MaxTabs = 3;
+
     private readonly string _computerName;
+    private readonly HashSet<string> _expanded;
     private readonly GameFilter _filter;
     private ImmutableArray<RecentProject> _recent;
     private bool _isShowingProjects;
@@ -19,7 +24,8 @@ public sealed partial class StartPane : UserControl
     public bool IsShowingProjects => _isShowingProjects;
 
     public event Action<RecentProject>? ProjectChosen;
-    public event Action<RecentProject>? CopyRequested;
+    public event Action<RecentTab>? TabChosen;
+    public event Action<RecentTab>? DeleteRequested;
     public event Action<ulong>? SwitchRequested;
 
     public StartPane(string computerName)
@@ -28,6 +34,7 @@ public sealed partial class StartPane : UserControl
 
         _computerName = computerName;
         _recent = [];
+        _expanded = [];
         InitializeComponent();
         _filter = new GameFilter();
         _filter.Changed += ShowRecent;
@@ -51,17 +58,16 @@ public sealed partial class StartPane : UserControl
         _isShowingProjects = true;
         RecentTitle.IsVisible = recent.Length > 0;
 
-        _filter.Show([.. recent.Select(static project => project.EngineName)]);
+        _filter.Show([.. recent.SelectMany(static project => Enumerable.Repeat(project.EngineName, 1 + project.Tabs.Length))]);
         ShowRecent();
     }
 
-    public void ShowAlreadyOpen(RecentProject project, ulong id)
+    public void ShowAlreadyOpen(RecentProject project, ulong id, string reason)
     {
         Reset(
             $"{project.Name} is already open",
-            "To work on it twice, Canopy makes a second copy on its own git branch, from the last commit. Changes you have not committed stay in the first one.");
-        AddAction("Open a copy", true, () => CopyRequested?.Invoke(project));
-        AddAction("Go to its tab", false, () => SwitchRequested?.Invoke(id));
+            reason.Length > 0 ? reason : "To work on it in several tabs, it needs a git repository with at least one commit.");
+        AddAction("Go to its tab", true, () => SwitchRequested?.Invoke(id));
         AddAction("Back", false, () => ShowProjects(_recent));
     }
 
@@ -71,21 +77,15 @@ public sealed partial class StartPane : UserControl
         AddAction("Back", true, () => ShowProjects(_recent));
     }
 
-    public void ShowProgress(string title)
+    public void SetOpening(string? opening)
     {
-        Reset(title, string.Empty);
-        Waiting.IsVisible = true;
-    }
-
-    public void SetOpening(string? directory)
-    {
-        if (_opening == directory)
+        if (_opening == opening)
         {
             return;
         }
 
-        _opening = directory;
-        RecentList.IsEnabled = directory is null;
+        _opening = opening;
+        RecentList.IsEnabled = opening is null;
         ShowRecent();
     }
 
@@ -132,7 +132,10 @@ public sealed partial class StartPane : UserControl
 
         foreach (var project in _recent)
         {
-            if (!_filter.Matches(project.EngineName, project.Name))
+            var isMatch = _filter.Matches(project.EngineName, project.Name);
+            var tabs = isMatch ? project.Tabs : [.. project.Tabs.Where(tab => _filter.Matches(project.EngineName, tab.Title))];
+
+            if (!isMatch && tabs.IsEmpty)
             {
                 continue;
             }
@@ -143,9 +146,70 @@ public sealed partial class StartPane : UserControl
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Classes.Add("row");
             RecentList.Children.Add(button);
+            AddTabs(project, tabs);
         }
 
         NothingText.IsVisible = _recent.Length > 0 && RecentList.Children.Count == 0;
+    }
+
+    private void AddTabs(RecentProject project, ImmutableArray<RecentTab> tabs)
+    {
+        var isExpanded = _expanded.Contains(project.Directory) || tabs.Length <= MaxTabs;
+
+        foreach (var tab in isExpanded ? tabs : tabs[..MaxTabs])
+        {
+            RecentList.Children.Add(CreateTab(tab));
+        }
+
+        if (isExpanded)
+        {
+            return;
+        }
+
+        var more = CreateButton(new TextBlock { Text = $"Show all {tabs.Length}", FontSize = 12, Margin = new Thickness(28, 0, 0, 0) }, () =>
+        {
+            _expanded.Add(project.Directory);
+            ShowRecent();
+        });
+        more.HorizontalContentAlignment = HorizontalAlignment.Left;
+        more.Classes.Add("row");
+        RecentList.Children.Add(more);
+    }
+
+    private Grid CreateTab(RecentTab tab)
+    {
+        var details = new TextBlock { Text = tab.IsKept ? "Its folder is still there" : tab.ChangedAt.LocalDateTime.ToString("MMM d yyyy, HH:mm", CultureInfo.InvariantCulture), FontSize = 11 };
+        details.Classes.Add("secondary");
+        var text = new StackPanel { Margin = new Thickness(28, 0, 0, 0), Spacing = 1, Children = { new TextBlock { Text = tab.Title.Length > 0 ? tab.Title : "New chat", FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text } };
+
+        if (tab.Id == _opening)
+        {
+            var waiting = new Spinner { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            waiting.Classes.Add("late");
+            Grid.SetColumn(waiting, 1);
+            content.Children.Add(waiting);
+        }
+
+        var open = CreateButton(content, () => TabChosen?.Invoke(tab));
+        open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        open.Classes.Add("row");
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { open } };
+
+        if (tab.CanDelete)
+        {
+            var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Icons.Bin), Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.2, StrokeJoin = PenLineJoin.Round };
+            icon.Classes.Add("icon");
+            var delete = CreateButton(icon, () => DeleteRequested?.Invoke(tab));
+            delete.Classes.Add("row");
+            delete.VerticalAlignment = VerticalAlignment.Stretch;
+            ToolTip.SetTip(delete, "Delete");
+            AutomationProperties.SetName(delete, "Delete " + tab.Title);
+            Grid.SetColumn(delete, 1);
+            row.Children.Add(delete);
+        }
+
+        return row;
     }
 
     private void Reset(string title, string text)
@@ -153,7 +217,6 @@ public sealed partial class StartPane : UserControl
         _isShowingProjects = false;
         TitleText.Text = title;
         BodyText.Text = text;
-        Waiting.IsVisible = false;
         Actions.Children.Clear();
         RecentList.Children.Clear();
         RecentTitle.IsVisible = false;

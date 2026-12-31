@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace GroveGames.Canopy.Host.Workspaces;
 
@@ -8,6 +9,7 @@ public readonly struct RecentProject
     private readonly string _directory;
     private readonly string _engineName;
     private readonly string _engineIcon;
+    private readonly ImmutableArray<RecentTab> _tabs;
 
     public string Name => _name ?? string.Empty;
     public string Directory => _directory ?? string.Empty;
@@ -15,12 +17,15 @@ public readonly struct RecentProject
     public string EngineName => _engineName ?? string.Empty;
     public string EngineIcon => _engineIcon ?? string.Empty;
 
+    public ImmutableArray<RecentTab> Tabs => _tabs.IsDefault ? [] : _tabs;
+
     [JsonConstructor]
-    public RecentProject(string name, string directory, string engineName, string engineIcon)
+    public RecentProject(string name, string directory, string engineName, string engineIcon, ImmutableArray<RecentTab> tabs = default)
     {
         _name = name;
         _directory = directory;
         _engineName = engineName;
         _engineIcon = engineIcon;
+        _tabs = tabs;
     }
 }

@@ -30,13 +30,16 @@ public sealed partial class Project
     public string RecoveredPath => Path.Combine(_dataDirectory, "recovered");
     public string SurfaceService => "com.grovegames.canopy.surfaces." + _key;
 
-    public Project(string directory, string dataDirectory)
+    public string DataDirectory => _dataDirectory;
+    public string AgentSettingsPath => Path.Combine(_dataDirectory, "agents");
+
+    public Project(string directory, string dataDirectory, string? name = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
 
         _directory = Resolve(directory);
-        _name = GetName(_directory, Resolve(Path.Combine(dataDirectory, GitWorktrees.FolderName)));
+        _name = name ?? GetName(_directory, Resolve(Path.Combine(dataDirectory, GitWorktrees.FolderName)));
         _key = CreateKey(_directory);
         _dataDirectory = Path.Combine(dataDirectory, "projects", _key);
     }
@@ -45,7 +48,7 @@ public sealed partial class Project
     {
         ArgumentException.ThrowIfNullOrEmpty(agentId);
 
-        return Path.Combine(_dataDirectory, "agents", agentId + ".json");
+        return Path.Combine(AgentSettingsPath, agentId + ".json");
     }
 
     internal static string CreateKey(string resolvedDirectory)

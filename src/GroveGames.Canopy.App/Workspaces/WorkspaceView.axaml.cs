@@ -35,6 +35,7 @@ public sealed partial class WorkspaceView : UserControl
 
     public event Action? RenameRequested;
     public event Action? CloseRequested;
+    public event Action? DeleteRequested;
 
     internal WorkspaceView(IWorkspace workspace, IWorkspaces workspaces, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame)
     {
@@ -118,6 +119,11 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));
+
+        if (_workspace.Info.TabId.Length > 0)
+        {
+            _menu.Add(new ChatMenuItem(Icons.Bin, "Delete", () => DeleteRequested?.Invoke()));
+        }
     }
 
     private void ShowSizes()

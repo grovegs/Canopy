@@ -10,6 +10,7 @@ namespace GroveGames.Canopy.Host.Workspaces;
 public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 {
     private const int MaxQuickExits = 3;
+    private const int IdDigits = 16;
     private const int MaxIcon = 8 * 1024 * 1024;
     private static readonly TimeSpan s_viewDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_quickExit = TimeSpan.FromMinutes(1);
@@ -75,11 +76,13 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
     internal event Action<LocalWorkspace, string>? CloseRequested;
 
-    public LocalWorkspace(Project project, ImmutableArray<IAgent> agents, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider)
+    public LocalWorkspace(Project project, ImmutableArray<IAgent> agents, IEngine? engine, GameLink? link, GameSizes sizes, TimeProvider timeProvider, string tabId = "", string notice = "")
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(sizes);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(tabId);
+        ArgumentNullException.ThrowIfNull(notice);
 
         _project = project;
         _engine = engine;
@@ -87,7 +90,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _sizes = sizes;
         _timeProvider = timeProvider;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
-        _info = new WorkspaceInfo(ulong.Parse(project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, GitWorktrees.IsWorktree(project.Directory));
+        _info = new WorkspaceInfo(ulong.Parse(tabId.Length > 0 ? tabId.AsSpan(0, IdDigits) : project.Key, NumberStyles.HexNumber, CultureInfo.InvariantCulture), project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, GitWorktrees.IsWorktree(project.Directory), tabId);
         _actions = new WorkspaceActions();
         _files = new ProjectFiles(project.Directory, timeProvider);
         _notice = new WorkspaceNotice("No game running", string.Empty, []);
@@ -121,6 +124,12 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         _chat.MessagesChanged += first => MessagesChanged?.Invoke(first);
         _chat.Ready += StartEngine;
         _chat.TurnEnded += OnTurnEnded;
+
+        if (notice.Length > 0)
+        {
+            _chat.AddNotice(notice);
+        }
+
         _agents = agents;
 
         foreach (var agent in agents)
@@ -128,6 +137,8 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             agent.Usage.Changed += OnUsageChanged;
         }
     }
+
+    public bool HasChat => _chat.Title.Length > 0 || _chat.HasSaved;
 
     public GameViewer? OpenGame()
     {

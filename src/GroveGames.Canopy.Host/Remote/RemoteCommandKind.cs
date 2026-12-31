@@ -27,4 +27,7 @@ internal enum RemoteCommandKind
     GetCommands,
     FindFiles,
     SendNow,
+    Reopen,
+    Delete,
+    DescribeWork,
 }

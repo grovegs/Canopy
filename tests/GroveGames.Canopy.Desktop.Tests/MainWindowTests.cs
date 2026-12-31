@@ -608,14 +608,11 @@ public sealed class MainWindowTests
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
 
             Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
-            Assert.True(IsShown(window, "Close One?"));
-            Assert.Equal(["open One"], engine.Calls);
-            Click(window, "Close");
 
             await WaitForAsync(() => Tabs(window).Count == 0);
             Assert.Equal(["open One", "close One"], engine.Calls);
             Choose(window, "One");
-            Assert.Equal(["One"], Tabs(window));
+            await WaitForAsync(() => Tabs(window).SequenceEqual(["One"]));
             await CloseAsync(window);
         });
     }
@@ -630,7 +627,6 @@ public sealed class MainWindowTests
             engine.SetUnsaved();
 
             Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
-            Click(window, "Close");
             await WaitForAsync(() => IsShown(window, "A.unity"));
             Assert.Equal(["One"], Tabs(window));
 
@@ -642,15 +638,13 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task Close_Cancelled_LeavesTheEngineAlone()
+    public Task Quit_Cancelled_LeavesTheEngineAlone()
     {
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
             await WaitForAsync(() => IsShown(window, "Engine is ready"));
 
-            Click(window.GetLogicalDescendants().OfType<WorkspaceTab>().Single(), "Close tab");
-            Click(window, "Cancel");
             window.Close();
             Assert.True(IsShown(window, "Quit Canopy?"));
             Click(window, "Cancel");
@@ -709,20 +703,18 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task Open_ProjectThatIsAlreadyOpen_OffersACopy()
+    public Task Open_ProjectWithoutGitThatIsAlreadyOpen_OffersItsTab()
     {
         return RunAsync(async (root, engine) =>
         {
             var window = Open(root, engine, Path.Combine(root, "One"));
             Click(window, "New tab");
             Choose(window, "One");
-            Assert.True(IsShown(window, "One is already open"));
-
-            Click(window, "Open a copy");
-            await WaitForAsync(() => IsShown(window, "Canopy could not make a copy"));
+            await WaitForAsync(() => IsShown(window, "One is already open"));
 
             Click(window, "Back");
             Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "One is already open"));
             Click(window, "Go to its tab");
             Assert.Equal(["One"], Tabs(window));
             Assert.False(IsShown(window, "already open"));
@@ -738,6 +730,7 @@ public sealed class MainWindowTests
             var window = Open(root, engine, Path.Combine(root, "One"));
             Click(window, "New tab");
             Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "already open"));
             Click(window, "Go to its tab");
 
             Assert.False(IsShown(window, "already open"));

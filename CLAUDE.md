@@ -36,12 +36,12 @@ Everything in the repository and the app is English: UI text, code, docs, commit
 - The iOS and Android projects are not in `Canopy.slnx`, because they need workloads. Build them after a change in `App` (`docs/design.md` §8).
 - Add a project only when something forces a boundary, and an interface only for a second implementation or a test that cannot use the real thing. `docs/design.md` §4 lists what is planned and why.
 - Mobile connects to the desktop app, never to an engine.
-- Each tab is one project folder with its own agent, engine, game and conversation. A second tab on the same project gets a git worktree under `~/.canopy/worktrees`.
+- Each tab is one project folder with its own agent, engine, game and conversation. The folder is a git worktree on its own branch under `~/.canopy/worktrees`, or the project itself when it has no git.
 - Canopy opens and closes a tab's engine through `IEngine`, and never closes one it did not open. No Play or Recompile buttons: the agent does that through the engine's CLI, and the user with a command such as `/play`.
 - What needs no intelligence does not go to the agent. It becomes automatic or one of `IEngine.Commands`, so it costs no tokens.
 - What an engine needs to ask is an `EngineResult.Question`, shown in the tab. Never accept for the user anything that changes or discards their files.
 - Only `Engines/<Name>/` in Host names an engine. The rest works with any that speaks the frame protocol.
-- Never delete a worktree, scene backup or anything else that may hold work the user has not saved elsewhere.
+- Never delete anything that may hold work the user has not saved elsewhere, such as a scene backup, unless they chose Delete. The folder of a closed tab goes only after git has recorded all of its work.
 - The agent is a CLI the user installed, unmodified, behind `IAgent`. The chat shows the conversation and permission requests, never logs or tool output.
 - Canopy never sees or stores agent credentials, and never skips permissions.
 - No plugin loading, no assembly scanning.
