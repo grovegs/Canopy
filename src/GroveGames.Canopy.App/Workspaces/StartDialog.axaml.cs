@@ -9,9 +9,7 @@ namespace GroveGames.Canopy.App.Workspaces;
 
 internal sealed partial class StartDialog : UserControl
 {
-    private const double SheetRadius = 24;
-    private const double SheetWidth = 480;
-    private const double SheetTitleSize = 20;
+    private const double PhoneTitleSize = 18;
 
     private readonly bool _isTouch;
     private readonly GameFilter _filter;
@@ -29,6 +27,8 @@ internal sealed partial class StartDialog : UserControl
         _found = [];
         _searched = string.Empty;
         InitializeComponent();
+        Actions.IsVisible = !isTouch;
+        PhoneActions.IsVisible = isTouch;
         IsVisible = false;
         _filter = new GameFilter();
         _filter.Changed += ShowList;
@@ -37,16 +37,9 @@ internal sealed partial class StartDialog : UserControl
 
         if (isTouch)
         {
-            Card.Margin = default;
-            Card.BorderThickness = default;
-            TitleText.FontSize = SheetTitleSize;
-            Card.Width = double.NaN;
-            Card.MaxWidth = SheetWidth;
-            Card.CornerRadius = new CornerRadius(SheetRadius, SheetRadius, 0, 0);
-            Card.HorizontalAlignment = HorizontalAlignment.Stretch;
-            Card.VerticalAlignment = VerticalAlignment.Bottom;
-            Actions.Orientation = Orientation.Vertical;
-            Actions.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Card.Classes.Remove("dialog");
+            Card.Classes.Add("question");
+            TitleText.FontSize = PhoneTitleSize;
         }
     }
 
@@ -130,17 +123,14 @@ internal sealed partial class StartDialog : UserControl
         IsVisible = false;
     }
 
-    public void SetBottom(double bottom)
-    {
-        Card.Padding = new Thickness(20, 20, 20, 20 + bottom);
-    }
-
     private void Open(string title, string text)
     {
         Hide();
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();
+        PhoneActions.Children.Clear();
+        PhoneActions.Columns = 1;
         FilterHost.IsVisible = false;
         ListScroller.IsVisible = false;
         NothingText.IsVisible = false;
@@ -174,6 +164,12 @@ internal sealed partial class StartDialog : UserControl
     private void AddCancel()
     {
         AddAction("Cancel", false, () => Close());
+
+        if (PhoneActions.Children.Count == 2)
+        {
+            PhoneActions.Children.Move(1, 0);
+            PhoneActions.Columns = 2;
+        }
     }
 
     private void AddAction(string label, bool isPrimary, Action action)
@@ -188,7 +184,7 @@ internal sealed partial class StartDialog : UserControl
         if (_isTouch)
         {
             button.Classes.Add("wide");
-            Actions.Children.Add(button);
+            PhoneActions.Children.Add(button);
             return;
         }
 

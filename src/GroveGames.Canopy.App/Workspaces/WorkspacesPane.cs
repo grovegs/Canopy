@@ -32,7 +32,7 @@ internal sealed class WorkspacesPane : Panel
     public event Action? StateChanged;
     public event Action? CloseStarted;
 
-    public event Action<string, string, string, Action>? ConfirmRequested;
+    public event Action<string, string, string, Action, bool>? ConfirmRequested;
     public event Action<IWorkspace>? RenameRequested;
 
     public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null, Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? findProjects = null)
@@ -248,7 +248,7 @@ internal sealed class WorkspacesPane : Panel
 
     private void AskToSetUp(WorkspaceView view)
     {
-        ConfirmRequested?.Invoke($"Set up git for {view.Workspace.Info.Name}?", $"{GitSetup.Benefit} {GitSetup.Details}", "Set up", () => SetUp(view));
+        ConfirmRequested?.Invoke($"Set up git for {view.Workspace.Info.Name}?", $"{GitSetup.Benefit} {GitSetup.Details}", "Set up", () => SetUp(view), false);
     }
 
     private async void SetUp(WorkspaceView view)
@@ -259,7 +259,7 @@ internal sealed class WorkspacesPane : Panel
 
         if (problem.Length > 0)
         {
-            ConfirmRequested?.Invoke("Git was not set up", problem, "Try again", () => SetUp(view));
+            ConfirmRequested?.Invoke("Git was not set up", problem, "Try again", () => SetUp(view), false);
         }
     }
 
@@ -302,7 +302,7 @@ internal sealed class WorkspacesPane : Panel
         }
 
         var place = _computerName.Length > 0 ? $" on {_computerName}" : string.Empty;
-        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The project folder, its tabs and their chats are not deleted. They are back when you add the project again{place}.", "Remove", () => Remove(project));
+        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The project folder, its tabs and their chats are not deleted. They are back when you add the project again{place}.", "Remove", () => Remove(project), false);
     }
 
     private async void Remove(RecentProject project)
@@ -316,7 +316,7 @@ internal sealed class WorkspacesPane : Panel
     private async void AskToDelete(string tabId, string title)
     {
         var details = await _workspaces.DescribeWorkAsync(tabId);
-        ConfirmRequested?.Invoke($"Delete {title}?", details.Length > 0 ? details : "Its changes and this chat will be deleted. You cannot get them back.", "Delete", () => Delete(tabId));
+        ConfirmRequested?.Invoke($"Delete {title}?", details.Length > 0 ? details : "Its changes and this chat will be deleted. You cannot get them back.", "Delete", () => Delete(tabId), true);
     }
 
     private async void Delete(string tabId)
@@ -371,7 +371,7 @@ internal sealed class WorkspacesPane : Panel
             return;
         }
 
-        ConfirmRequested?.Invoke($"Close {state.Title}?", "The agent is still working and will stop. Its changes and the chat are kept.", "Stop and close", () => Close(workspace));
+        ConfirmRequested?.Invoke($"Close {state.Title}?", "The agent is still working and will stop. Its changes and the chat are kept.", "Stop and close", () => Close(workspace), false);
     }
 
     private async void Close(IWorkspace workspace)

@@ -72,7 +72,7 @@ public sealed partial class MobileView : UserControl
         _settings = new SettingsPage(_consent) { IsVisible = false };
         _home = new HomePage(timeProvider);
         _connection = new ConnectionBar(timeProvider);
-        _sheet = new ComputersSheet { Margin = new Thickness(8, 16) };
+        _sheet = new ComputersSheet { Margin = new Thickness(8, 8, 8, 16) };
         _shownPath = Path.Combine(dataDirectory, "computer");
         _shownId = File.Exists(_shownPath) ? File.ReadAllText(_shownPath) : string.Empty;
         _connectPage = new ConnectPage(computers) { IsVisible = false };
@@ -82,7 +82,8 @@ public sealed partial class MobileView : UserControl
         InitializeComponent();
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage, _settings]);
-        ComputersHost.Child = _sheet;
+        ComputersList.Child = _sheet;
+        CloseComputersButton.Click += (_, _) => ComputersPanel.IsVisible = false;
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
         BackButton.Click += (_, _) => GoBack();
@@ -106,7 +107,7 @@ public sealed partial class MobileView : UserControl
         ComputersPanel.PointerPressed += OnComputersPanelPressed;
         _sheet.Chosen += ShowComputer;
         _sheet.ConnectChosen += () => ShowConnect(string.Empty);
-        _sheet.RemoveChosen += computer => Confirm(computer.Name, "Its tabs keep running there. To use it from here again you need a new link.", "Remove this computer", () => Remove(computer));
+        _sheet.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => Remove(computer), isLoss: true);
         _connectPage.Closed += GoHome;
         _connectPage.Connected += ShowComputer;
         _computerPage.RemoveRequested += Remove;
@@ -286,7 +287,6 @@ public sealed partial class MobileView : UserControl
         _examplePane = pane;
         Pages.Children.Add(pane);
         Dialogs.Children.Add(pane.Dialog);
-        pane.Dialog.SetBottom(ConfirmSheet.Padding.Bottom);
         _workspace = _examples.All[0];
         pane.Select(_workspace);
         Refresh();
@@ -450,7 +450,6 @@ public sealed partial class MobileView : UserControl
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);
             Dialogs.Children.Add(pane.Dialog);
-            pane.Dialog.SetBottom(ConfirmSheet.Padding.Bottom);
         }
 
         foreach (var (computer, pane) in _panes)
@@ -495,12 +494,14 @@ public sealed partial class MobileView : UserControl
         await _computers.RemoveAsync(computer);
     }
 
-    private void Confirm(string text, string details, string label, Action confirmed)
+    private void Confirm(string text, string details, string label, Action confirmed, bool isLoss = false)
     {
         _confirmed = confirmed;
         ConfirmText.Text = text;
         ConfirmDetails.Text = details;
         ConfirmButton.Content = label;
+        ConfirmButton.Classes.Set("accent", !isLoss);
+        ConfirmButton.Classes.Set("danger", isLoss);
         ConfirmPrivacyButton.IsVisible = false;
         ConfirmPanel.IsVisible = true;
         _top?.FocusManager?.Focus(null);
@@ -539,7 +540,7 @@ public sealed partial class MobileView : UserControl
         }
 
         var maker = AgentMaker.Find(agent) ?? "the company that makes it";
-        Confirm($"Send your messages to {agent}?", $"{agent} runs on your computer. It sends what you write, the files you add and what it reads in your game to {maker}, under your account there. Grove Games gets none of it.", $"Allow {agent}", () =>
+        Confirm($"Send your messages to {agent}?", $"{agent} runs on your computer. It sends what you write, the files you add and what it reads in your game to {maker}, under your account there. Grove Games gets none of it.", "Allow", () =>
         {
             _consent.Give(agent);
             allowed();
@@ -574,12 +575,8 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
-        ComputersHost.Padding = ConfirmSheet.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
-
-        foreach (var dialog in Dialogs.Children.OfType<StartDialog>())
-        {
-            dialog.SetBottom(bottom);
-        }
+        ComputersHost.Padding = new Thickness(0, 0, 0, bottom);
+        ConfirmPanel.Padding = RenamePanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {

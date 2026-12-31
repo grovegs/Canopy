@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window
         _menu.AccessChosen += () => ShowSettings(SettingsSection.Devices);
         SettingsButton.Click += (_, _) => ShowSettings(SettingsSection.General);
         _menu.ConnectChosen += ShowConnect;
-        _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer));
+        _menu.RemoveChosen += computer => Confirm($"Remove {computer.Name}?", "Its tabs keep running there. To use it from here again you need a new link.", "Remove", () => RemoveComputer(computer), isLoss: true);
         _settingsPage.Closed += LeaveSettings;
         _settingsPage.UpdateChosen += OfferUpdate;
         _connectPage.Closed += () => ConnectPanel.IsVisible = false;
@@ -230,14 +230,17 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    private void Confirm(string text, string details, string label, Action confirmed)
+    private void Confirm(string text, string details, string label, Action confirmed, bool isLoss = false)
     {
         _confirmed = confirmed;
         ConfirmText.Text = text;
         ConfirmDetails.Text = details;
         ConfirmButton.Content = label;
+        ConfirmButton.Classes.Set("accent", !isLoss);
+        ConfirmButton.Classes.Set("danger", isLoss);
+        ConfirmButton.IsDefault = !isLoss;
         ConfirmPanel.IsVisible = true;
-        ConfirmButton.Focus();
+        (isLoss ? CancelButton : ConfirmButton).Focus();
     }
 
     private void EndConfirm(bool isConfirmed)
