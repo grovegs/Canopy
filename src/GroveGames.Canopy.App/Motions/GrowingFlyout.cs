@@ -11,7 +11,7 @@ internal sealed class GrowingFlyout : Flyout
     private static readonly TimeSpan s_fading = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan s_growing = TimeSpan.FromMilliseconds(250);
 
-    public void OpenAboveInside(double edge)
+    public void OpenUpwardsOverButton(double edge)
     {
         Placement = PlacementMode.Custom;
         CustomPopupPlacementCallback = placement =>
@@ -20,8 +20,11 @@ internal sealed class GrowingFlyout : Flyout
             var last = TopLevel.GetTopLevel(placement.Target)!.ClientSize.Width - edge - placement.PopupSize.Width;
             placement.Anchor = PopupAnchor.TopLeft;
             placement.Gravity = PopupGravity.TopRight;
-            placement.Offset = new Point(Math.Max(edge, Math.Min(left, last)) - left, 0);
+            placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
+            placement.Offset = new Point(Math.Max(edge, Math.Min(left, last)) - left, placement.Target.Bounds.Height);
         };
+        Opened += (_, _) => Target?.Opacity = 0;
+        Closed += (_, _) => Target?.Opacity = 1;
     }
 
     protected override void OnOpened()

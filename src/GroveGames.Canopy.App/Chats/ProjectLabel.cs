@@ -44,7 +44,7 @@ internal sealed class ProjectLabel : Decorator
         if (isTouch)
         {
             var flyout = new GrowingFlyout { Content = _menu, Placement = PlacementMode.TopEdgeAlignedLeft };
-            flyout.OpenAboveInside(PaneLayout.TouchEdge);
+            flyout.OpenUpwardsOverButton(PaneLayout.TouchEdge);
             _button = new Button { Content = _choices, Padding = new Thickness(8, 10), Margin = new Thickness(-8, -6), Flyout = flyout };
             _button.Classes.Add("quiet");
         }

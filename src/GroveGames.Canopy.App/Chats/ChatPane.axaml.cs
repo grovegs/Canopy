@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -208,11 +209,8 @@ public sealed partial class ChatPane : UserControl
         _menu.UseTouch();
         usage.UseTouch();
 
-        foreach (var menu in new[] { _menu.Flyout!, usage.Flyout! })
-        {
-            menu.Opened += (_, _) => Corner.Opacity = 0;
-            menu.Closed += (_, _) => Corner.Opacity = 1;
-        }
+        HideWhileOpen(Corner, _menu.Flyout!, usage.Flyout!);
+        HideWhileOpen(OptionsPanel, _options.Flyout!, _mode.Flyout!);
 
         MessageBox.CornerRadius = new CornerRadius(28);
 
@@ -220,10 +218,19 @@ public sealed partial class ChatPane : UserControl
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
         Input.GotFocus += (_, _) => ShowMessageBox();
         Input.LostFocus += (_, _) => Dispatcher.Post(ShowMessageBox);
-        ((GrowingFlyout)_options.Flyout!).OpenAboveInside(PaneLayout.TouchEdge);
-        ((GrowingFlyout)_mode.Flyout!).OpenAboveInside(PaneLayout.TouchEdge);
+        ((GrowingFlyout)_options.Flyout!).OpenUpwardsOverButton(PaneLayout.TouchEdge);
+        ((GrowingFlyout)_mode.Flyout!).OpenUpwardsOverButton(PaneLayout.TouchEdge);
         _options.Flyout!.Closed += (_, _) => ShowMessageBox();
         _mode.Flyout!.Closed += (_, _) => ShowMessageBox();
+    }
+
+    private static void HideWhileOpen(Control buttons, params ReadOnlySpan<FlyoutBase> menus)
+    {
+        foreach (var menu in menus)
+        {
+            menu.Opened += (_, _) => buttons.Opacity = 0;
+            menu.Closed += (_, _) => buttons.Opacity = 1;
+        }
     }
 
     private void ShowMessageBox()

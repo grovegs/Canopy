@@ -1098,7 +1098,7 @@ public sealed class MobileViewTests
     }
 
     [Fact]
-    public Task Menus_OnPhone_StayAwayFromTheEdges()
+    public Task Menus_OnPhone_CoverTheirButtonAwayFromTheEdges()
     {
         return RunAsync(async (window, _, _, _) =>
         {
@@ -1109,11 +1109,14 @@ public sealed class MobileViewTests
 
             foreach (var button in window.GetLogicalDescendants().OfType<Button>().Where(static button => button.IsShown() && button.Flyout is GrowingFlyout).ToArray())
             {
+                var covered = new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
                 button.Flyout!.ShowAt(button);
                 await WaitForFramesAsync(window, () => window.GetVisualDescendants().OfType<FlyoutPresenter>().SingleOrDefault() is { } menu
                     && menu.TranslatePoint(default, window) is { X: >= 12 } place
-                    && place.X + menu.Bounds.Width <= window.ClientSize.Width - 12);
+                    && place.X + menu.Bounds.Width <= window.ClientSize.Width - 12
+                    && new Rect(place, menu.Bounds.Size).Contains(covered));
                 button.Flyout.Hide();
+                Assert.Equal(1, button.Opacity);
             }
         });
     }
