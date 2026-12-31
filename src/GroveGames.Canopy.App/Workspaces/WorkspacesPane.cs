@@ -226,8 +226,8 @@ internal sealed class WorkspacesPane : Panel
             return;
         }
 
-        var place = _computerName.Length > 0 ? $"Canopy on {_computerName}" : "Canopy";
-        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The game, its tabs and their chats are not deleted. They are back when you open the folder in {place} again.", "Remove", () => Remove(project));
+        var place = _computerName.Length > 0 ? $" on {_computerName}" : string.Empty;
+        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The project folder, its tabs and their chats are not deleted. They are back when you add the project again{place}.", "Remove", () => Remove(project));
     }
 
     private async void Remove(RecentProject project)

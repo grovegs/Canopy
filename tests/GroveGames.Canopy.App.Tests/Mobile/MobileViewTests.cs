@@ -484,7 +484,7 @@ public sealed class MobileViewTests
 
             Click(window, "Back to the list");
             Assert.False(ShowsChat(window));
-            Assert.NotNull(Find(window, "Open a game"));
+            Assert.NotNull(Find(window, "Open a project"));
             Assert.False(view.GoBack());
         });
     }
@@ -544,11 +544,11 @@ public sealed class MobileViewTests
     {
         return RunAsync((window, _, _, _) =>
         {
-            Click(window, "Open a game");
-            Assert.Null(Find(window, "Open a game"));
+            Click(window, "Open a project");
+            Assert.Null(Find(window, "Open a project"));
 
             Click(window, "Back");
-            Assert.NotNull(Find(window, "Open a game"));
+            Assert.NotNull(Find(window, "Open a project"));
             return Task.CompletedTask;
         });
     }
@@ -699,7 +699,7 @@ public sealed class MobileViewTests
 
             await workspaces.CloseAsync(workspaces.All[0]);
 
-            await WaitForAsync(() => Find(window, "Open a game") is not null);
+            await WaitForAsync(() => Find(window, "Open a project") is not null);
             Assert.False(ShowsChat(window));
         });
     }
@@ -720,7 +720,7 @@ public sealed class MobileViewTests
             var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(static menu => menu.IsShown());
 
             Click(FindMenuItem(menu, "Close tab"));
-            Assert.NotNull(Find(window, "Open a game"));
+            Assert.NotNull(Find(window, "Open a project"));
             Assert.False(FindTab(window)!.IsEnabled);
             Assert.True(ShowsText(window, "Closing…"));
             await WaitForAsync(() => FindTab(window) is null);
@@ -814,7 +814,7 @@ public sealed class MobileViewTests
             Click(window, "Back to the list");
             await access.TurnOffAsync();
             await WaitForAsync(() => ShowsText(window, "Studio Mac cannot be reached"));
-            Assert.False(Find(window, "Open a game")!.IsEnabled);
+            Assert.False(Find(window, "Open a project")!.IsEnabled);
 
             Click(FindTab(window)!);
 
@@ -869,7 +869,7 @@ public sealed class MobileViewTests
             _time.Skip(TimeSpan.FromMinutes(1));
 
             view.Return();
-            await WaitForAsync(() => Volatile.Read(ref _sessions) > sessions && Find(window, "Open a game")!.IsEnabled);
+            await WaitForAsync(() => Volatile.Read(ref _sessions) > sessions && Find(window, "Open a project")!.IsEnabled);
 
             Assert.Equal(0, changes);
         });
@@ -948,7 +948,7 @@ public sealed class MobileViewTests
             await access.TurnOnAsync(TestContext.Current.CancellationToken);
             Click(window, "Try again");
 
-            await WaitForAsync(() => Find(window, "Open a game")!.IsEnabled);
+            await WaitForAsync(() => Find(window, "Open a project")!.IsEnabled);
             Assert.Null(Find(window, "Try again"));
         });
     }

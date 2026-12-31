@@ -49,16 +49,16 @@ public sealed partial class StartPane : UserControl
 
         if (_computerName.Length == 0)
         {
-            Reset("Open your game", "Each tab has its own project, agent and engine.");
-            AddAction("Choose folder", true, ChooseFolder);
+            Reset("Open a project", "Each tab has its own agent and engine.");
+            AddAction("Add project", true, ChooseFolder);
         }
         else
         {
-            Reset($"Open a game on {_computerName}", recent.Length > 0 ? "It runs there, and you see and control it here." : "Open a project there first. After that you can open it from here too.");
+            Reset($"Open a project on {_computerName}", recent.Length > 0 ? "It runs there, and you see and control it here." : "Add a project there first. After that you can open it from here too.");
         }
 
         _isShowingProjects = true;
-        RecentTitle.IsVisible = recent.Length > 0;
+        ProjectsTitle.IsVisible = recent.Length > 0;
 
         _filter.Show([.. recent.SelectMany(static project => Enumerable.Repeat(project.EngineName, 1 + project.Tabs.Length))]);
         ShowRecent();
@@ -219,7 +219,7 @@ public sealed partial class StartPane : UserControl
         BodyText.Text = text;
         Actions.Children.Clear();
         RecentList.Children.Clear();
-        RecentTitle.IsVisible = false;
+        ProjectsTitle.IsVisible = false;
         NothingText.IsVisible = false;
         _filter.IsVisible = false;
     }
@@ -244,7 +244,7 @@ public sealed partial class StartPane : UserControl
 
     private async void ChooseFolder()
     {
-        var folders = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose your project" });
+        var folders = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the folder of your project" });
 
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
         {

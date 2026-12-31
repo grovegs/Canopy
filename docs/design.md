@@ -229,7 +229,7 @@ A question can follow another one. While one waits, the tab has the orange dot. 
 
 An engine cannot open a folder twice, and two agents would overwrite each other. So each tab is a git worktree on its own branch, and the project folder is only where tabs come from. No tab is special. It is the same for every engine and agent.
 
-The user sees three actions and no git words. The label below the chat still shows the branch on a computer.
+The user sees three actions and no git words. What they add and open is a **project**, as in Unity Hub and Godot. "Game" is only the running game, and "folder" only where the project is on disk. The label below the chat still shows the branch on a computer.
 
 | Action    | What happens                                                                                                              | Asks                                                                              |
 | --------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |

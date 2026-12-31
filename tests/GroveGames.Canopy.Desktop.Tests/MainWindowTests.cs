@@ -519,7 +519,7 @@ public sealed class MainWindowTests
             var window = Open(root, engine, null);
 
             Assert.Empty(Tabs(window));
-            Assert.True(IsShown(window, "Open your game"));
+            Assert.True(IsShown(window, "Each tab has its own"));
             Assert.Empty(engine.Calls);
             await CloseAsync(window);
         });
@@ -850,14 +850,14 @@ public sealed class MainWindowTests
             Connect(notebook, link);
             await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name[..Math.Min(ThisComputer.Name.Length, 40)]}”?"));
             Click(mac, "Allow");
-            await WaitForAsync(() => IsShown(notebook, "Open a game on"));
+            await WaitForAsync(() => IsShown(notebook, "Open a project on"));
             Assert.False(IsShown(notebook, "Engine is ready"));
             Assert.Empty(Tabs(notebook));
             await WaitForAsync(() => IsShown(mac, "Connected now"));
 
             ChooseInMenu(notebook, ThisComputer.Label);
             Assert.True(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
-            Assert.False(IsShown(notebook, "Open a game on"));
+            Assert.False(IsShown(notebook, "Open a project on"));
             ChooseInMenu(notebook, ThisComputer.Name);
 
             Click(mac, "Remove");
@@ -906,7 +906,7 @@ public sealed class MainWindowTests
 
             Click(notebook, "Cancel");
 
-            Assert.True(IsShown(notebook, "Open your game"));
+            Assert.True(IsShown(notebook, "Each tab has its own"));
             await WaitForAsync(() => !IsShown(mac, "Allow “"));
             Assert.False(IsShown(mac, "Devices"));
             await CloseAsync(notebook);
