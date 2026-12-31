@@ -148,6 +148,12 @@ public sealed partial class StartPane : UserControl
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Classes.Add("row");
             RecentList.Children.Add(CreateRow(button, Icons.Bin, 14, "Remove from list", $"Remove {project.Name} from list", () => RemoveRequested?.Invoke(project)));
+
+            if (isMatch)
+            {
+                RecentList.Children.Add(CreateNewTab(project));
+            }
+
             AddTabs(project, tabs);
         }
 
@@ -176,6 +182,17 @@ public sealed partial class StartPane : UserControl
         more.HorizontalContentAlignment = HorizontalAlignment.Left;
         more.Classes.Add("row");
         RecentList.Children.Add(more);
+    }
+
+    private Button CreateNewTab(RecentProject project)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Icons.Plus), Width = 10, Height = 10, Margin = new Thickness(TabIndent - 19, 0, 9, 0), Stretch = Stretch.Uniform, StrokeThickness = 1.2, VerticalAlignment = VerticalAlignment.Center };
+        icon.Classes.Add("icon");
+        var button = CreateButton(new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = "New tab", FontSize = 13 } } }, () => Choose(project));
+        button.HorizontalContentAlignment = HorizontalAlignment.Left;
+        button.Classes.Add("row");
+        AutomationProperties.SetName(button, $"New tab in {project.Name}");
+        return button;
     }
 
     private Control CreateTab(RecentTab tab)

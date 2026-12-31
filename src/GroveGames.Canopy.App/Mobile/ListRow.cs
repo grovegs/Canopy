@@ -8,7 +8,7 @@ namespace GroveGames.Canopy.App.Mobile;
 
 internal static class ListRow
 {
-    public const string AddIcon = "M8,2 V14 M2,8 H14";
+    public const string AddIcon = Icons.Plus;
 
     public static Button Create(string icon, Control text, Control? end, Action action)
     {

@@ -101,6 +101,22 @@ public sealed class StartPaneTests
     }
 
     [Fact]
+    public Task NewTab_BelowEveryProject_OpensThatProject()
+    {
+        return RunAsync(s_games, (pane, search) =>
+        {
+            RecentProject chosen = default;
+            pane.ProjectChosen += project => chosen = project;
+            GetGames(pane);
+            Assert.Equal(s_games.Length, pane.GetVisualDescendants().OfType<TextBlock>().Count(static text => text.Text == "New tab"));
+
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button) == "New tab in Tower").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal("Tower", chosen.Name);
+        });
+    }
+
+    [Fact]
     public Task Remove_EveryProject_IsOffered()
     {
         return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8"), .. s_games[1..]], (pane, search) =>
@@ -131,6 +147,7 @@ public sealed class StartPaneTests
 
             search.Text = "work 4";
             Assert.Equal(["Kingdom", "Work 4"], GetGames(pane));
+            Assert.DoesNotContain(pane.GetVisualDescendants().OfType<TextBlock>(), static text => text.Text == "New tab");
 
             ClickRow(pane, "Work 4");
             Assert.Equal("id4", chosen.Id);
@@ -161,7 +178,7 @@ public sealed class StartPaneTests
     {
         Dispatcher.UIThread.RunJobs();
         pane.UpdateLayout();
-        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text).OfType<string>()];
+        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text).OfType<string>().Where(static text => text != "New tab")];
     }
 
     private static void ClickRow(StartPane pane, string text)
