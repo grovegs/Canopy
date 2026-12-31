@@ -10,7 +10,7 @@ public readonly struct RecentProject
     private readonly string _engineName;
     private readonly string _engineIcon;
     private readonly ImmutableArray<RecentTab> _tabs;
-    private readonly bool _canRemove;
+    private readonly bool _isOpen;
 
     public string Name => _name ?? string.Empty;
     public string Directory => _directory ?? string.Empty;
@@ -20,16 +20,16 @@ public readonly struct RecentProject
 
     public ImmutableArray<RecentTab> Tabs => _tabs.IsDefault ? [] : _tabs;
 
-    public bool CanRemove => _canRemove;
+    public bool IsOpen => _isOpen;
 
     [JsonConstructor]
-    public RecentProject(string name, string directory, string engineName, string engineIcon, ImmutableArray<RecentTab> tabs = default, bool canRemove = false)
+    public RecentProject(string name, string directory, string engineName, string engineIcon, ImmutableArray<RecentTab> tabs = default, bool isOpen = false)
     {
         _name = name;
         _directory = directory;
         _engineName = engineName;
         _engineIcon = engineIcon;
         _tabs = tabs;
-        _canRemove = canRemove;
+        _isOpen = isOpen;
     }
 }

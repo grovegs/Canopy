@@ -64,7 +64,7 @@ public sealed class StartPaneTests
             search.Text = "pong";
             Assert.Equal(["Pong"], GetGames(pane));
 
-            pane.GetVisualDescendants().OfType<Button>().Single(static button => button.Classes.Contains("row")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pane.GetVisualDescendants().OfType<Button>().First(static button => button.Classes.Contains("row")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             pane.ShowProjects(s_games);
 
             Assert.Equal(6, GetGames(pane).Length);
@@ -101,14 +101,14 @@ public sealed class StartPaneTests
     }
 
     [Fact]
-    public Task Remove_ProjectWithoutAnOpenTab_IsOffered()
+    public Task Remove_EveryProject_IsOffered()
     {
-        return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8", canRemove: true), .. s_games[1..]], (pane, search) =>
+        return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8"), .. s_games[1..]], (pane, search) =>
         {
             RecentProject removed = default;
             pane.RemoveRequested += project => removed = project;
             GetGames(pane);
-            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button)?.StartsWith("Remove", StringComparison.Ordinal) == true).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button) == "Remove Kingdom from list").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal("Kingdom", removed.Name);
         });
     }

@@ -12,6 +12,7 @@ namespace GroveGames.Canopy.App.Workspaces;
 
 public sealed partial class StartPane : UserControl
 {
+    private const double TabIndent = 48;
     private const int MaxTabs = 3;
 
     private readonly string _computerName;
@@ -146,7 +147,7 @@ public sealed partial class StartPane : UserControl
             var button = CreateButton(CreateText(project, path, project.Directory == _opening), () => Choose(project));
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Classes.Add("row");
-            RecentList.Children.Add(project.CanRemove ? CreateRow(button, Icons.Cross, "Remove from list", $"Remove {project.Name} from list", () => RemoveRequested?.Invoke(project)) : button);
+            RecentList.Children.Add(CreateRow(button, Icons.Bin, 14, "Remove from list", $"Remove {project.Name} from list", () => RemoveRequested?.Invoke(project)));
             AddTabs(project, tabs);
         }
 
@@ -167,7 +168,7 @@ public sealed partial class StartPane : UserControl
             return;
         }
 
-        var more = CreateButton(new TextBlock { Text = $"Show all {tabs.Length}", FontSize = 12, Margin = new Thickness(28, 0, 0, 0) }, () =>
+        var more = CreateButton(new TextBlock { Text = $"Show all {tabs.Length}", FontSize = 12, Margin = new Thickness(TabIndent, 0, 0, 0) }, () =>
         {
             _expanded.Add(project.Directory);
             ShowRecent();
@@ -181,7 +182,7 @@ public sealed partial class StartPane : UserControl
     {
         var details = new TextBlock { Text = tab.IsKept ? "Its folder is still there" : tab.ChangedAt.LocalDateTime.ToString("MMM d yyyy, HH:mm", CultureInfo.InvariantCulture), FontSize = 11 };
         details.Classes.Add("secondary");
-        var text = new StackPanel { Margin = new Thickness(28, 0, 0, 0), Spacing = 1, Children = { new TextBlock { Text = tab.Title.Length > 0 ? tab.Title : "New chat", FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
+        var text = new StackPanel { Margin = new Thickness(TabIndent, 0, 0, 0), Spacing = 1, Children = { new TextBlock { Text = tab.Title.Length > 0 ? tab.Title : "New chat", FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, details } };
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text } };
 
         if (tab.Id == _opening)
@@ -195,12 +196,11 @@ public sealed partial class StartPane : UserControl
         var open = CreateButton(content, () => TabChosen?.Invoke(tab));
         open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         open.Classes.Add("row");
-        return tab.CanDelete ? CreateRow(open, Icons.Bin, "Delete", "Delete " + tab.Title, () => DeleteRequested?.Invoke(tab)) : open;
+        return tab.CanDelete ? CreateRow(open, Icons.Cross, 10, "Delete", "Delete " + tab.Title, () => DeleteRequested?.Invoke(tab)) : open;
     }
 
-    private static Grid CreateRow(Button open, string iconData, string tip, string name, Action action)
+    private static Grid CreateRow(Button open, string iconData, double size, string tip, string name, Action action)
     {
-        var size = iconData == Icons.Cross ? 10 : 14;
         var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(iconData), Width = size, Height = size, Margin = new Thickness((14 - size) / 2), Stretch = Stretch.Uniform, StrokeThickness = 1.2, StrokeJoin = PenLineJoin.Round };
         icon.Classes.Add("icon");
         var button = CreateButton(icon, action);

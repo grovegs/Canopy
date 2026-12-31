@@ -381,7 +381,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         var tabs = _tabs.All.Where(tab => tab.Project == project.Directory && FindOpen(tab) is null)
             .OrderByDescending(static tab => tab.ChangedAt)
             .Select(static tab => new RecentTab(tab.Id, tab.Title, tab.ChangedAt, tab.HasBranch, tab.HasBranch && tab.Folder.Length > 0));
-        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs], !IsOpen(project.Directory));
+        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs], IsOpen(project.Directory));
     }
 
     private bool IsOpen(string project)

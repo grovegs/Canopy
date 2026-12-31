@@ -143,11 +143,11 @@ public sealed class LocalWorkspacesTests
         Directory.CreateDirectory(Path.Combine(tab.Info.Directory, "Library"));
         await File.WriteAllTextAsync(Path.Combine(tab.Info.Directory, "Library", "cache"), "cache", TestContext.Current.CancellationToken);
 
-        Assert.False(Assert.Single(workspaces.Recent).CanRemove);
+        Assert.True(Assert.Single(workspaces.Recent).IsOpen);
         Assert.False(await workspaces.RemoveFromListAsync(game));
 
         await workspaces.CloseAsync(tab);
-        Assert.True(Assert.Single(workspaces.Recent).CanRemove);
+        Assert.False(Assert.Single(workspaces.Recent).IsOpen);
         Assert.True(await workspaces.RemoveFromListAsync(game));
         Assert.Empty(workspaces.Recent);
         Assert.Empty(Directory.GetDirectories(kept));

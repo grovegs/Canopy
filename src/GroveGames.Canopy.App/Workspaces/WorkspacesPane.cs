@@ -220,18 +220,22 @@ internal sealed class WorkspacesPane : Panel
 
     private void AskToRemove(RecentProject project)
     {
-        if (_computerName.Length == 0)
+        if (project.IsOpen)
         {
-            Remove(project);
+            _start.ShowMessage($"{project.Name} is open", "Close its tabs first. Then you can remove it from the list.");
             return;
         }
 
-        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"Nothing is deleted. To see it here again, open its folder in Canopy on {_computerName}.", "Remove", () => Remove(project));
+        var place = _computerName.Length > 0 ? $"Canopy on {_computerName}" : "Canopy";
+        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The game, its tabs and their chats are not deleted. They are back when you open the folder in {place} again.", "Remove", () => Remove(project));
     }
 
     private async void Remove(RecentProject project)
     {
-        await _workspaces.RemoveFromListAsync(project.Directory);
+        if (!await _workspaces.RemoveFromListAsync(project.Directory))
+        {
+            _start.ShowMessage($"{project.Name} is still in the list", _computerName.Length > 0 ? $"The connection is lost, or {_computerName} needs a newer Canopy." : "It has an open tab. Close that first.");
+        }
     }
 
     private async void AskToDelete(string tabId, string title)
