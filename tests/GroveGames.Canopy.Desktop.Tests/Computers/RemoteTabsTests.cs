@@ -439,6 +439,7 @@ public sealed class RemoteTabsTests
 
     private static void Drag(Window window, GridSplitter border, double distance)
     {
+        window.UpdateLayout();
         var point = border.TranslatePoint(new Point(2, 200), window)!.Value;
         window.MouseDown(point, MouseButton.Left);
         window.MouseMove(point + new Point(distance / 2, 0));
