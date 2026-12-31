@@ -7,6 +7,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.App.Motions;
+using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Workspaces;
 
@@ -24,6 +25,7 @@ internal sealed class UsageButton : Button
     private readonly IWorkspace _workspace;
     private readonly TimeProvider _timeProvider;
     private readonly StackPanel _items;
+    private readonly Flyout _flyout;
     private readonly Arc _left;
     private readonly TextBlock _number;
 
@@ -42,15 +44,21 @@ internal sealed class UsageButton : Button
         _left.Classes.Add("usage");
         _number = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _items = new StackPanel { Spacing = 14, Width = MenuWidth, Margin = new Thickness(8, 4) };
-        var flyout = new GrowingFlyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
-        flyout.Opening += (_, _) => ShowItems();
-        Flyout = flyout;
+        _flyout = new GrowingFlyout { Content = _items, Placement = PlacementMode.BottomEdgeAlignedRight };
+        _flyout.Opening += (_, _) => ShowItems();
+        Flyout = _flyout;
         Content = new Panel { Children = { ring, _left, _number } };
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         Classes.AddRange(["round", "quiet"]);
         workspace.StateChanged += ShowLeft;
         ShowLeft();
+    }
+
+    public void UseTouch()
+    {
+        _flyout.VerticalOffset = -PaneLayout.TouchButtonSize;
+        _flyout.HorizontalOffset = PaneLayout.TouchButtonSize;
     }
 
     private void ShowLeft()

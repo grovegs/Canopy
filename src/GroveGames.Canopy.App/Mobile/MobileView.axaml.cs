@@ -90,7 +90,7 @@ public sealed partial class MobileView : UserControl
         InitializeComponent();
         _computersOverlay = new Overlay(ComputersPanel, ComputersHost, OverlayKind.Sheet);
         _connectOverlay = new Overlay(ConnectPanel, ConnectSheet, OverlayKind.Sheet);
-        _renameOverlay = new Overlay(RenamePanel, RenameSheet, OverlayKind.Sheet);
+        _renameOverlay = new Overlay(RenamePanel, RenameCard, OverlayKind.Dialog);
         _confirmOverlay = new Overlay(ConfirmPanel, ConfirmCard, OverlayKind.Dialog);
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _computerPage, _settings]);
@@ -107,6 +107,7 @@ public sealed partial class MobileView : UserControl
         RenameButton.Click += (_, _) => EndRename(true);
         KeepNameButton.Click += (_, _) => EndRename(false);
         NameBox.KeyDown += OnNameKeyDown;
+        NameBox.PropertyChanged += OnNameChanged;
         RenamePanel.PointerPressed += OnRenamePanelPressed;
         ConfirmPanel.PointerPressed += OnConfirmPanelPressed;
         ConfirmPrivacyButton.Click += (_, _) => OpenPage(ProjectPages.Privacy);
@@ -640,9 +641,15 @@ public sealed partial class MobileView : UserControl
     {
         _renamed = workspace;
         NameBox.Text = workspace.State.Title;
+        ShowCanRename();
         _renameOverlay.Open();
         NameBox.Focus();
         NameBox.SelectAll();
+    }
+
+    private void ShowCanRename()
+    {
+        RenameButton.IsEnabled = _renamed is not null && (NameBox.Text?.Trim() ?? string.Empty) != _renamed.State.Title;
     }
 
     private void EndRename(bool isKept)
@@ -704,15 +711,15 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
-        ConfirmPanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
+        ConfirmPanel.Padding = RenamePanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {
             bottom = Math.Max(0, bottom - HomeIndicatorOverlap);
         }
 
-        ComputersHost.Padding = ConnectSheet.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
-        ComputersPanel.Padding = ConnectPanel.Padding = RenamePanel.Padding = new Thickness(0, safe.Top, 0, 0);
+        ComputersHost.Padding = ConnectSheet.Padding = new Thickness(0, 0, 0, bottom);
+        ComputersPanel.Padding = ConnectPanel.Padding = new Thickness(0, safe.Top, 0, 0);
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
         Welcome.SetSafeArea(new Thickness(safe.Left, safe.Top, safe.Right, keyboard > 0 ? safe.Bottom : bottom));
@@ -781,6 +788,14 @@ public sealed partial class MobileView : UserControl
         if (e.Source == RenamePanel)
         {
             EndRename(false);
+        }
+    }
+
+    private void OnNameChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBox.TextProperty)
+        {
+            ShowCanRename();
         }
     }
 

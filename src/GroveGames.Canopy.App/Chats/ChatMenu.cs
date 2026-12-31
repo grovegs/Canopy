@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GroveGames.Canopy.App.Motions;
+using GroveGames.Canopy.App.Workspaces;
 
 namespace GroveGames.Canopy.App.Chats;
 
@@ -13,10 +14,13 @@ internal sealed class ChatMenu : Button
     private const string Back = "M10,3 L5,8 L10,13";
     private const string Forward = "M6,3 L11,8 L6,13";
     private const double MenuWidth = 250;
+    private const double TouchIconScale = 1.2;
+    private const double TouchFontSize = 17;
 
     private readonly List<ChatMenuItem> _items;
     private readonly StackPanel _rows;
     private readonly Flyout _flyout;
+    private bool _isTouch;
 
     protected override Type StyleKeyOverride => typeof(Button);
 
@@ -46,13 +50,15 @@ internal sealed class ChatMenu : Button
         ArgumentNullException.ThrowIfNull(page);
 
         _rows.Children.Clear();
-        _rows.Children.Add(CreateRow(Back, title, string.Empty, false, ShowItems));
+        _rows.Children.Add(CreateRow(Back, title, false, ShowItems));
         _rows.Children.Add(page);
     }
 
-    public void OpenToTheLeft()
+    public void UseTouch()
     {
+        _isTouch = true;
         _flyout.Placement = PlacementMode.BottomEdgeAlignedRight;
+        _flyout.VerticalOffset = -PaneLayout.TouchButtonSize;
     }
 
     public void Close()
@@ -71,7 +77,7 @@ internal sealed class ChatMenu : Button
                 _rows.Children.Add(new Separator());
             }
 
-            var row = CreateRow(item.Icon, item.Label, item.Details, item.IsPage, () => Run(item));
+            var row = CreateRow(item.Icon, item.Label, item.IsPage, () => Run(item));
             row.IsEnabled = item.IsEnabled;
             _rows.Children.Add(row);
         }
@@ -87,27 +93,32 @@ internal sealed class ChatMenu : Button
         item.Action();
     }
 
-    private static Button CreateRow(string icon, string label, string details, bool isPage, Action action)
+    private Button CreateRow(string icon, string label, bool isPage, Action action)
     {
         var drawing = CreateDrawing(icon, 1.4);
-        drawing.Margin = new Thickness(0, 0, 12, 0);
+        drawing.Margin = _isTouch ? new Thickness(2, 0, 16, 0) : new Thickness(0, 0, 12, 0);
+        drawing.RenderTransform = _isTouch ? new ScaleTransform(TouchIconScale, TouchIconScale) : null;
         var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
-        var more = new TextBlock { Text = details, VerticalAlignment = VerticalAlignment.Center };
-        more.Classes.Add("secondary");
         Grid.SetColumn(name, 1);
-        Grid.SetColumn(more, 2);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Children = { drawing, name, more } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { drawing, name } };
 
         if (isPage)
         {
             var arrow = CreateDrawing(Forward, 1.4);
             arrow.Margin = new Thickness(6, 0, 0, 0);
-            Grid.SetColumn(arrow, 3);
+            arrow.Classes.Add("secondary");
+            Grid.SetColumn(arrow, 2);
             row.Children.Add(arrow);
         }
 
         var button = new Button { Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         button.Classes.Add("menu");
+
+        if (_isTouch)
+        {
+            button.FontSize = TouchFontSize;
+        }
+
         button.Click += (_, _) => action();
         return button;
     }

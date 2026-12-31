@@ -40,6 +40,13 @@
     <Style Selector="Button.menu">
       <Setter Property="Padding" Value="8,12" />
     </Style>
+    <Style Selector="FlyoutPresenter">
+      <Setter Property="CornerRadius" Value="28" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="FlyoutPresenter Separator">
+      <Setter Property="Margin" Value="8,4" />
+    </Style>
     <Style Selector="SelectableTextBlock.paragraph">
       <Setter Property="LineHeight" Value="24" />
     </Style>
@@ -97,16 +104,14 @@
       <Border x:Name="ConnectSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
     </Border>
     <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
-        <StackPanel Margin="20,12,20,20" Spacing="16">
-          <Panel Margin="-8,0">
-            <Button x:Name="KeepNameButton" Classes="round" AutomationProperties.Name="Close">
-              <Path Data="M1,1 L11,11 M11,1 L1,11" />
-            </Button>
-            <TextBlock Text="Rename" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Panel>
+      <Border x:Name="RenameCard" Classes="question">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Rename" FontSize="18" FontWeight="Medium" />
           <TextBox x:Name="NameBox" PlaceholderText="Automatic name" AutomationProperties.Name="Name" />
-          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="KeepNameButton" Classes="wide" Content="Cancel" />
+            <Button x:Name="RenameButton" Grid.Column="1" Classes="wide accent" Content="Save" />
+          </Grid>
         </StackPanel>
       </Border>
     </Border>

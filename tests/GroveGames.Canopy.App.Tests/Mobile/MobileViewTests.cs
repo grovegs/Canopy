@@ -10,6 +10,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Mobile;
@@ -656,8 +657,11 @@ public sealed class MobileViewTests
             Assert.True(box.IsShown());
             Assert.True(box.IsFocused);
             Assert.Equal("Game", box.Text);
+            Assert.False(Find(window, "Save")!.IsEffectivelyEnabled);
 
             box.Text = "Other";
+            Assert.True(Find(window, "Save")!.IsEffectivelyEnabled);
+            Assert.NotNull(Find(window, "Cancel"));
             Assert.True(view.GoBack());
             Assert.False(box.IsShown());
             Assert.True(ShowsChat(window));
@@ -1070,6 +1074,26 @@ public sealed class MobileViewTests
             Assert.Equal(20, FindLeft(window.GetLogicalDescendants().OfType<TextBlock>().First(static text => text.Name == "ProjectsTitle" && text.IsShown()), window));
             Assert.Equal(12, FindLeft(Find(window, "Back")!, window));
             await Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Menu_OnPhone_OpensOverItsButton()
+    {
+        return RunAsync(async (window, _, _, _) =>
+        {
+            Click(FindTab(window)!);
+            await WaitForAsync(() => FindInput(window) is not null);
+            var corner = window.GetLogicalDescendants().OfType<Border>().Single(static border => border.Name == "Corner" && border.IsShown());
+            var top = GetTop(window, "Corner");
+            var menu = window.GetLogicalDescendants().OfType<ChatMenu>().Single(static menu => menu.IsShown());
+
+            menu.Flyout!.ShowAt(menu);
+            await WaitForFramesAsync(window, () => window.GetVisualDescendants().OfType<FlyoutPresenter>().Any(shown => shown.TranslatePoint(default, window) is { } place && place.Y == top));
+            Assert.Equal(0, corner.Opacity);
+
+            menu.Close();
+            Assert.Equal(1, corner.Opacity);
         });
     }
 

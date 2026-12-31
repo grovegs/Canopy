@@ -203,7 +203,16 @@ public sealed partial class ChatPane : UserControl
         Header.Classes.Remove("secondary");
         Header.FontWeight = FontWeight.Medium;
         Corner.Classes.Add("capsule");
-        _menu.OpenToTheLeft();
+        var usage = (UsageButton)UsageHost.Child!;
+        _menu.UseTouch();
+        usage.UseTouch();
+
+        foreach (var menu in new[] { _menu.Flyout!, usage.Flyout! })
+        {
+            menu.Opened += (_, _) => Corner.Opacity = 0;
+            menu.Closed += (_, _) => Corner.Opacity = 1;
+        }
+
         MessageBox.CornerRadius = new CornerRadius(28);
 
         _options.Padding = _mode.Padding = new Thickness(12, 0);

@@ -133,7 +133,7 @@ public sealed partial class WorkspaceView : UserControl
 
         if (_workspace.Info.EngineName.Length > 0)
         {
-            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizes, startsGroup: true, isPage: true, details: () => GameSizeMenu.Describe(_workspace.State.Size)));
+            _menu.Add(new ChatMenuItem(Icons.Size, "Game size", ShowSizes, startsGroup: true, isPage: true));
         }
 
         _menu.Add(new ChatMenuItem(CloseIcon, "Close tab", () => CloseRequested?.Invoke(), startsGroup: true));
