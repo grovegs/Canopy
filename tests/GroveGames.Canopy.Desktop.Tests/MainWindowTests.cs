@@ -142,7 +142,6 @@ public sealed class MainWindowTests
 
         public string Name => "Engine";
         public ImmutableArray<EngineCommand> Commands => [new EngineCommand("play", "Run the game")];
-        public ImmutableArray<string> IgnoredFiles => ["Cache/"];
         public string Icon => "M0,0 L16,16";
         public List<string> Calls => _calls;
         public Queue<EngineResult> OpenResults => _openResults;
@@ -181,6 +180,11 @@ public sealed class MainWindowTests
         {
             var path = Path.Combine(directory, "icon.png");
             return File.Exists(path) ? path : null;
+        }
+
+        public string GetIgnoreTemplate(string directory)
+        {
+            return "Unity";
         }
 
         public string GetInstructions(string directory)
@@ -287,7 +291,7 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory, Updater? updater = null)
     {
-        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory);
+        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory, new HttpClient(new TestHandler()));
         window.Show();
         return window;
     }
@@ -722,11 +726,11 @@ public sealed class MainWindowTests
             await WaitForAsync(() => IsShown(window, "One is already open"));
 
             Click(window, "Close");
-            Assert.True(IsShown(window, "Each tab has its own"));
+            Assert.False(IsShown(window, "One is already open"));
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.True(IsShown(window, "Each tab has its own"));
+            Assert.False(IsShown(window, "One is already open"));
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
             Click(window, "Go to its tab");
@@ -737,7 +741,7 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task SetUpGit_FromASecondTab_CreatesTheRepositoryAndOpensTheTab()
+    public Task SetUpGit_WhenASecondTabIsWanted_MakesItPossible()
     {
         return RunAsync(async (root, engine) =>
         {
@@ -748,10 +752,15 @@ public sealed class MainWindowTests
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
 
-            Click(window, "Set up git and open a tab");
+            Click(window, "Set up git");
+            await WaitForAsync(() => IsShown(window, "Git is set up"));
+            Assert.Equal(["One"], Tabs(window));
+
+            Click(window, "OK");
+            Choose(window, "One");
             await WaitForAsync(() => Tabs(window).Count == 2);
 
-            Assert.Contains("Cache/", await File.ReadAllTextAsync(Path.Combine(game, ".gitignore"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            Assert.Contains("github/gitignore/blob/main/Unity.gitignore", await File.ReadAllTextAsync(Path.Combine(game, ".gitignore"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
             await CloseAsync(window);
             MakeWritable(root);
         });

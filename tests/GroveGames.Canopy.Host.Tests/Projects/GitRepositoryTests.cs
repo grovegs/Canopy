@@ -36,9 +36,9 @@ public sealed class GitRepositoryTests : IDisposable
         return result.Output.Trim();
     }
 
-    private Task<string> CreateAsync()
+    private Task<string> CreateAsync(string? ignored = "/Library/\n")
     {
-        return GitRepository.CreateAsync(_game, ["/Library/"], TestContext.Current.CancellationToken);
+        return GitRepository.CreateAsync(_game, _ => Task.FromResult(ignored), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -81,10 +81,19 @@ public sealed class GitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_WithoutTheInternet_ChangesNothing()
+    {
+        Assert.Contains("internet connection", await CreateAsync(ignored: null), StringComparison.Ordinal);
+
+        Assert.False(Path.Exists(Path.Combine(_game, ".git")));
+        Assert.False(Path.Exists(Path.Combine(_game, ".gitignore")));
+    }
+
+    [Fact]
     public async Task CreateAsync_FolderAroundTheHomeFolder_IsRefused()
     {
         var home = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))!;
 
-        Assert.Contains("more than one project", await GitRepository.CreateAsync(home, [], TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("more than one project", await GitRepository.CreateAsync(home, _ => Task.FromResult<string?>(string.Empty), TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 }

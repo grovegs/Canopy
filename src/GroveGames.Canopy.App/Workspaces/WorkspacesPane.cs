@@ -16,6 +16,7 @@ internal sealed class WorkspacesPane : Panel
     private readonly Func<IWorkspace, IGameView?>? _openLocalGame;
     private readonly Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? _findProjects;
     private readonly StartPane _start;
+    private readonly StartDialog _dialog;
     private readonly StackPanel _strip;
     private readonly List<WorkspaceTab> _tabs;
     private WorkspaceTab? _selected;
@@ -24,6 +25,7 @@ internal sealed class WorkspacesPane : Panel
     private RemoteComputer? _lost;
 
     public Control Strip => _strip;
+    public StartDialog Dialog => _dialog;
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
@@ -44,7 +46,8 @@ internal sealed class WorkspacesPane : Panel
         _computerName = computerName;
         _openLocalGame = openLocalGame;
         _findProjects = findProjects;
-        _start = new StartPane(computerName, layout.IsTouch);
+        _start = new StartPane(computerName);
+        _dialog = new StartDialog(layout.IsTouch);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
         IsVisible = false;
@@ -54,8 +57,9 @@ internal sealed class WorkspacesPane : Panel
         _start.TabChosen += Reopen;
         _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
         _start.RemoveRequested += AskToRemove;
-        _start.SetupRequested += SetUpAndOpen;
-        _start.SwitchRequested += id => Select(Find(id));
+        _dialog.ProjectChosen += Open;
+        _dialog.SetupRequested += SetUp;
+        _dialog.SwitchRequested += id => Select(Find(id));
         workspaces.Changed += ShowTabs;
         ShowTabs();
     }
@@ -90,7 +94,7 @@ internal sealed class WorkspacesPane : Panel
 
     public bool GoBack()
     {
-        return _isShown && _start.IsVisible && _start.GoBack();
+        return _dialog.Close();
     }
 
     public bool HandleShortcut(Key key)
@@ -129,6 +133,7 @@ internal sealed class WorkspacesPane : Panel
             }
         }
 
+        _dialog.Hide();
         _start.IsVisible = selected is null;
         _start.SetOpening(null);
 
@@ -181,7 +186,7 @@ internal sealed class WorkspacesPane : Panel
         {
             Select(_tabs.Count > 0 && !_layout.IsTouch ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
         }
-        else if (_selected is null && _start.IsShowingProjects)
+        else if (_selected is null)
         {
             _start.ShowProjects(_workspaces.Recent);
         }
@@ -216,7 +221,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
             _start.SetOpening(null);
-            _start.ShowAlreadyOpen(project, result.Id, result.Reason, result.CanCreateRepository);
+            _dialog.ShowAlreadyOpen(project, result.Id, result.Reason, result.CanCreateRepository);
             return;
         }
 
@@ -238,7 +243,7 @@ internal sealed class WorkspacesPane : Panel
             return;
         }
 
-        _start.ShowFound(directory, found);
+        _dialog.ShowFound(directory, found);
     }
 
     private void AskToSetUp(WorkspaceView view)
@@ -258,23 +263,23 @@ internal sealed class WorkspacesPane : Panel
         }
     }
 
-    private async void SetUpAndOpen(RecentProject project)
+    private async void SetUp(RecentProject project)
     {
-        _start.SetSettingUp();
+        _dialog.ShowSettingUp();
         var problem = await CreateRepositoryAsync(project.Directory);
 
-        if (!_start.IsVisible)
+        if (!_dialog.IsVisible)
         {
             return;
         }
 
         if (problem.Length > 0)
         {
-            _start.ShowMessage("Git was not set up", problem);
+            _dialog.ShowMessage("Git was not set up", problem);
             return;
         }
 
-        Open(project);
+        _dialog.ShowMessage("Git is set up", $"{project.Name} can have several tabs now.");
     }
 
     private async Task<string> CreateRepositoryAsync(string directory)
@@ -292,7 +297,7 @@ internal sealed class WorkspacesPane : Panel
     {
         if (project.IsOpen)
         {
-            _start.ShowMessage($"{project.Name} is open", "Close its tabs first. Then you can remove it from the list.");
+            _dialog.ShowMessage($"{project.Name} is open", "Close its tabs first. Then you can remove it from the list.");
             return;
         }
 
@@ -304,7 +309,7 @@ internal sealed class WorkspacesPane : Panel
     {
         if (!await _workspaces.RemoveFromListAsync(project.Directory))
         {
-            _start.ShowMessage($"{project.Name} is still in the list", _computerName.Length > 0 ? $"The connection is lost, or {_computerName} needs a newer Canopy." : "It has an open tab. Close that first.");
+            _dialog.ShowMessage($"{project.Name} is still in the list", _computerName.Length > 0 ? $"The connection is lost, or {_computerName} needs a newer Canopy." : "It has an open tab. Close that first.");
         }
     }
 
@@ -332,7 +337,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.Failed)
         {
             _start.SetOpening(null);
-            _start.ShowMessage(failure, result.Reason.Length > 0 ? result.Reason : reason);
+            _dialog.ShowMessage(failure, result.Reason.Length > 0 ? result.Reason : reason);
         }
         else if (Find(result.Id) is { } tab)
         {

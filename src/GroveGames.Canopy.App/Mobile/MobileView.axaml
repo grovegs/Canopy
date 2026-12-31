@@ -93,6 +93,7 @@
         </StackPanel>
       </Border>
     </Border>
+    <Panel x:Name="Dialogs" />
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
         <StackPanel Margin="20" Spacing="12">

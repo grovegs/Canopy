@@ -173,6 +173,11 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
+        if (_panes.Values.Any(static pane => pane.GoBack()))
+        {
+            return true;
+        }
+
         if (_home.IsVisible || Welcome.IsVisible)
         {
             return false;
@@ -181,11 +186,6 @@ public sealed partial class MobileView : UserControl
         if (IsOnGame)
         {
             ShowGame(false);
-            return true;
-        }
-
-        if (_panes.Values.Any(static pane => pane.GoBack()))
-        {
             return true;
         }
 
@@ -279,6 +279,8 @@ public sealed partial class MobileView : UserControl
         pane.StateChanged += ShowBar;
         _examplePane = pane;
         Pages.Children.Add(pane);
+        Dialogs.Children.Add(pane.Dialog);
+        pane.Dialog.SetBottom(ConfirmSheet.Padding.Bottom);
         _workspace = _examples.All[0];
         pane.Select(_workspace);
         Refresh();
@@ -294,6 +296,7 @@ public sealed partial class MobileView : UserControl
         _examplePane = null;
         pane.Show(false);
         Pages.Children.Remove(pane);
+        Dialogs.Children.Remove(pane.Dialog);
         _examples!.Dispose();
         _examples = null;
     }
@@ -440,6 +443,8 @@ public sealed partial class MobileView : UserControl
             computer.Workspaces.Changed += Refresh;
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);
+            Dialogs.Children.Add(pane.Dialog);
+            pane.Dialog.SetBottom(ConfirmSheet.Padding.Bottom);
         }
 
         foreach (var (computer, pane) in _panes)
@@ -449,6 +454,7 @@ public sealed partial class MobileView : UserControl
                 computer.Workspaces.Changed -= Refresh;
                 _panes.Remove(computer);
                 Pages.Children.Remove(pane);
+                Dialogs.Children.Remove(pane.Dialog);
             }
         }
     }
@@ -563,6 +569,11 @@ public sealed partial class MobileView : UserControl
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
         ComputersHost.Padding = ConfirmSheet.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
+
+        foreach (var dialog in Dialogs.Children.OfType<StartDialog>())
+        {
+            dialog.SetBottom(bottom);
+        }
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {

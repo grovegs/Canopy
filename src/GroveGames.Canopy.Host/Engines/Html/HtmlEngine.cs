@@ -13,7 +13,6 @@ public sealed class HtmlEngine : IEngine
     private const string KeepBrowserAnswer = "keep-browser";
     private const string WrapperNote = "- The page is wrapped in a Unity project for the stores. The game is only the page, and Canopy keeps Unity closed. Use Unity only when the person asks for something in the app around the page.";
     private static readonly string[] s_icons = ["icon.png", "favicon.png", "apple-touch-icon.png", "icon-512.png", "icon-192.png"];
-    private static readonly ImmutableArray<string> s_ignored = ["node_modules/"];
     private static readonly ImmutableArray<EngineCommand> s_commands = [new(Restart, "Start the game again"), new("errors", "Show what is wrong with the game")];
 
     private readonly string _dataDirectory;
@@ -23,7 +22,6 @@ public sealed class HtmlEngine : IEngine
 
     public string Name => "HTML game";
     public ImmutableArray<EngineCommand> Commands => s_commands;
-    public ImmutableArray<string> IgnoredFiles => s_ignored;
     public string Icon => "M1,3 L15,3 L15,13 L1,13 Z M1,6 L15,6 M6,8 L4,9.5 L6,11 M10,8 L12,9.5 L10,11";
 
     public HtmlEngine(string dataDirectory, TimeProvider timeProvider)
@@ -48,6 +46,13 @@ public sealed class HtmlEngine : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         return HtmlFiles.FindPage(directory) is not null;
+    }
+
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return File.Exists(Path.Combine(directory, "package.json")) ? "Node" : string.Empty;
     }
 
     public string GetInstructions(string directory)

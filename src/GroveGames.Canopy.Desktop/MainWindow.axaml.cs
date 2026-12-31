@@ -51,7 +51,7 @@ public sealed partial class MainWindow : Window
 
     private WorkspacesPane Shown => _computer is not null && _panes.TryGetValue(_computer, out var pane) ? pane : _here;
 
-    internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, VideoLibrary? video, TimeProvider timeProvider, string? directory)
+    internal MainWindow(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, IPEndPoint remoteEndPoint, Updater updater, VideoLibrary? video, TimeProvider timeProvider, string? directory, HttpClient? http = null)
     {
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -59,7 +59,7 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _video = video;
-        _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider);
+        _workspaces = new LocalWorkspaces(agents, engines, createLink, dataDirectory, timeProvider, http);
         _layout = new PaneLayout(dataDirectory);
         var first = _workspaces.Restore(directory);
         _here = new WorkspacesPane(_workspaces, string.Empty, _layout, OpenLocalGame, _workspaces.FindProjectsAsync);
@@ -75,6 +75,7 @@ public sealed partial class MainWindow : Window
         _connection = new ConnectionBar(timeProvider);
         InitializeComponent();
         Pages.Children.AddRange([_here, _connectPage, _computerPage]);
+        Dialogs.Children.Add(_here.Dialog);
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
         MenuHost.Child = _menu;
@@ -460,6 +461,7 @@ public sealed partial class MainWindow : Window
             computer.Workspaces.Changed += ShowRemote;
             _panes.Add(computer, pane);
             Pages.Children.Add(pane);
+            Dialogs.Children.Add(pane.Dialog);
         }
 
         foreach (var (computer, pane) in _panes)
@@ -469,6 +471,7 @@ public sealed partial class MainWindow : Window
                 computer.Workspaces.Changed -= ShowRemote;
                 _panes.Remove(computer);
                 Pages.Children.Remove(pane);
+                Dialogs.Children.Remove(pane.Dialog);
             }
         }
     }
@@ -575,7 +578,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
+        if (SettingsPanel.IsVisible || ConfirmPanel.IsVisible || AllowPanel.IsVisible || Shown.Dialog.IsVisible || !TabsScroller.IsVisible || e.KeyModifiers != s_commandKey)
         {
             return;
         }

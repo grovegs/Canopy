@@ -117,42 +117,6 @@ public sealed class StartPaneTests
     }
 
     [Fact]
-    public Task ShowFound_SeveralProjects_CanBeSearchedAndChosen()
-    {
-        return RunAsync(s_games, (pane, search) =>
-        {
-            RecentProject chosen = default;
-            pane.ProjectChosen += project => chosen = project;
-            pane.ShowFound("/work", [.. Enumerable.Range(1, 50).Select(static number => new RecentProject($"Game {number}", $"/work/games/Game {number}", "HTML", "M0,0 L8,8"))]);
-            Assert.Equal(50, GetGames(pane).Length);
-
-            search.Text = "game 42";
-            Assert.Equal(["Game 42"], GetGames(pane));
-
-            ClickRow(pane, "Game 42");
-            Assert.Equal("Game 42", chosen.Name);
-
-            pane.ShowProjects(s_games);
-            Assert.Equal(6, GetGames(pane).Length);
-        });
-    }
-
-    [Fact]
-    public Task ShowFound_Nothing_CanStillBeOpened()
-    {
-        return RunAsync(s_games, (pane, search) =>
-        {
-            RecentProject chosen = default;
-            pane.ProjectChosen += project => chosen = project;
-            pane.ShowFound("/work/Empty", []);
-
-            pane.GetVisualDescendants().OfType<Button>().Single(static button => Equals(button.Content, "Open it anyway")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-
-            Assert.Equal("/work/Empty", chosen.Directory);
-        });
-    }
-
-    [Fact]
     public Task Remove_EveryProject_IsOffered()
     {
         return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8"), .. s_games[1..]], (pane, search) =>

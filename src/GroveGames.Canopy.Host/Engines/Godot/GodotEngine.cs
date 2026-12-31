@@ -9,7 +9,6 @@ public sealed class GodotEngine : IEngine
 {
     private const string Restart = "restart";
     private const string CSharpNote = "- Canopy also builds the C# code before it runs the game. When that fails, the game stops and the errors are in the same file.\n";
-    private static readonly ImmutableArray<string> s_ignored = ["/.godot/", "/android/", "*.apk", "*.aab"];
     private static readonly ImmutableArray<EngineCommand> s_commands = [new(Restart, "Start the game again"), new("errors", "Show what is wrong with the game")];
 
     private readonly string _dataDirectory;
@@ -19,7 +18,6 @@ public sealed class GodotEngine : IEngine
 
     public string Name => "Godot";
     public ImmutableArray<EngineCommand> Commands => s_commands;
-    public ImmutableArray<string> IgnoredFiles => s_ignored;
     public string Icon => "M3,6 L3,3 L5,4 L6.5,2 L9.5,2 L11,4 L13,3 L13,6 L14.5,8 L14.5,11 Q8,16.5 1.5,11 L1.5,8 Z M5.5,8.5 L5.5,9.5 M10.5,8.5 L10.5,9.5 M8,9 L8,11";
 
     public GodotEngine(string dataDirectory, string? editor, TimeProvider timeProvider)
@@ -36,6 +34,13 @@ public sealed class GodotEngine : IEngine
     public bool Supports(string directory)
     {
         return GodotProject.Exists(directory);
+    }
+
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return "Godot";
     }
 
     public string GetInstructions(string directory)

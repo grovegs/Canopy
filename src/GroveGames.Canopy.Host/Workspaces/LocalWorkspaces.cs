@@ -12,6 +12,8 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private const string ClosedFolder = "tabs";
     private const string LooseFolder = "loose";
 
+    private static readonly TimeSpan s_downloadTime = TimeSpan.FromSeconds(20);
+
     private readonly ImmutableArray<IAgent> _agents;
     private readonly ImmutableArray<IEngine> _engines;
     private readonly Func<Project, GameLink?> _createLink;
@@ -21,6 +23,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private readonly GameSizes _sizes;
     private readonly GitWorktrees _worktrees;
     private readonly ProjectTabs _tabs;
+    private readonly IgnoreTemplates _ignoreTemplates;
     private readonly SemaphoreSlim _gate;
     private readonly HashSet<string> _deleting;
     private readonly List<LocalWorkspace> _all;
@@ -40,7 +43,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
     public event Action<LocalWorkspace, string>? QuitAnswered;
 
-    public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider)
+    public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider, HttpClient? http = null)
     {
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -55,6 +58,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _sizes = new GameSizes(dataDirectory);
         _worktrees = new GitWorktrees(dataDirectory, timeProvider);
         _tabs = new ProjectTabs(dataDirectory);
+        _ignoreTemplates = new IgnoreTemplates(http ?? new HttpClient { Timeout = s_downloadTime });
         _gate = new SemaphoreSlim(1, 1);
         _deleting = [];
         _all = [];
@@ -266,9 +270,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         {
             if (await GitRepository.CanCreateAsync(project.Directory, CancellationToken.None))
             {
-                var ignored = _engines.Where(engine => engine.Supports(project.Directory)).SelectMany(static engine => engine.IgnoredFiles);
+                var templates = _engines.Where(engine => engine.Supports(project.Directory)).Select(engine => engine.GetIgnoreTemplate(project.Directory));
 
-                if (await GitRepository.CreateAsync(project.Directory, ignored, CancellationToken.None) is { Length: > 0 } problem)
+                if (await GitRepository.CreateAsync(project.Directory, token => _ignoreTemplates.GetAsync(templates, token), CancellationToken.None) is { Length: > 0 } problem)
                 {
                     return problem;
                 }

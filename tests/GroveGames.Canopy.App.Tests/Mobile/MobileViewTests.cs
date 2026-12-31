@@ -174,7 +174,6 @@ public sealed class MobileViewTests
         public string Name => "Engine";
         public string Icon => "M0,0 L16,16";
         public ImmutableArray<EngineCommand> Commands => [];
-        public ImmutableArray<string> IgnoredFiles => [];
 
         public bool Supports(string directory)
         {
@@ -184,6 +183,11 @@ public sealed class MobileViewTests
         public string? FindGameIcon(string directory)
         {
             return null;
+        }
+
+        public string GetIgnoreTemplate(string directory)
+        {
+            return "Unity";
         }
 
         public string GetInstructions(string directory)

@@ -7,7 +7,7 @@ internal static class GitRepository
     private const string IgnoreFile = ".gitignore";
     private const string DefaultBranch = "main";
 
-    private static readonly string[] s_ignored = [".DS_Store", "Thumbs.db", ".idea/", ".vs/", ".env", ".env.*", "!.env.example", "*.keystore", "*.jks"];
+    private static readonly string[] s_secrets = [".env", ".env.*", "!.env.example", "*.keystore", "*.jks"];
 
     private static readonly KeyValuePair<string, string>[] s_canopy =
     [
@@ -31,10 +31,10 @@ internal static class GitRepository
                 && await GitCommand.RunAsync(directory, ["rev-parse", "--verify", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false) is null);
     }
 
-    public static async Task<string> CreateAsync(string directory, IEnumerable<string> ignored, CancellationToken cancellationToken)
+    public static async Task<string> CreateAsync(string directory, Func<CancellationToken, Task<string?>> getIgnored, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
-        ArgumentNullException.ThrowIfNull(ignored);
+        ArgumentNullException.ThrowIfNull(getIgnored);
 
         if (Project.Resolve(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).StartsWith(Project.Resolve(directory), StringComparison.OrdinalIgnoreCase))
         {
@@ -45,13 +45,20 @@ internal static class GitRepository
         var ignore = Path.Combine(directory, IgnoreFile);
         var isNew = GitWorktrees.ReadRepository(directory) is null && !Path.Exists(git);
         var isIgnoreNew = !Path.Exists(ignore);
+        var ignored = isIgnoreNew ? await getIgnored(cancellationToken).ConfigureAwait(false) : string.Empty;
+
+        if (ignored is null)
+        {
+            return "Canopy could not get the .gitignore from GitHub. Check the internet connection, then try again.";
+        }
+
         var problem = "Git could not commit the project. Nothing was changed.";
 
         try
         {
             if (isIgnoreNew)
             {
-                await File.WriteAllTextAsync(ignore, string.Join('\n', ignored.Concat(s_ignored).Distinct()) + "\n", cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(ignore, ignored, cancellationToken).ConfigureAwait(false);
             }
 
             problem = await CommitAsync(directory, isNew, problem, cancellationToken).ConfigureAwait(false);
@@ -78,6 +85,9 @@ internal static class GitRepository
             {
                 return failure;
             }
+
+            var info = Directory.CreateDirectory(Path.Combine(directory, GitFolder, "info")).FullName;
+            await File.AppendAllLinesAsync(Path.Combine(info, "exclude"), s_secrets, cancellationToken).ConfigureAwait(false);
         }
 
         if (await GitCommand.ListAsync(directory, ["ls-files", "--others", "--exclude-standard", "-z"], [], cancellationToken).ConfigureAwait(false) is not { } files)

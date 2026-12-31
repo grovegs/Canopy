@@ -39,7 +39,6 @@ public sealed class UnityCli : IEngine
     private static readonly TimeSpan s_logInterval = TimeSpan.FromMilliseconds(500);
 
     private static readonly TimeSpan s_dialogGrace = TimeSpan.FromSeconds(8);
-    private static readonly ImmutableArray<string> s_ignored = ["/Library/", "/Temp/", "/Obj/", "/Logs/", "/UserSettings/", "/.utmp/", "/mono_crash.*", "/MemoryCaptures/", "/Recordings/", "/Build/", "/Builds/", "/*.csproj", "/*.sln", "/*.slnx", "*.apk", "*.aab"];
     private static readonly ImmutableArray<EngineCommand> s_commands =
     [
         new("play", "Compile and run the game from the start"),
@@ -58,7 +57,6 @@ public sealed class UnityCli : IEngine
     public string Name => "Unity";
 
     public ImmutableArray<EngineCommand> Commands => s_commands;
-    public ImmutableArray<string> IgnoredFiles => s_ignored;
     public string Icon => "M8,1 L14,4.5 L14,11.5 L8,15 L2,11.5 L2,4.5 Z M2,4.5 L8,8 L14,4.5 M8,8 L8,15";
 
     public UnityCli(string dataDirectory, TimeProvider timeProvider)
@@ -77,6 +75,13 @@ public sealed class UnityCli : IEngine
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
         return File.Exists(Path.Combine(directory, "ProjectSettings", "ProjectVersion.txt"));
+    }
+
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return "Unity";
     }
 
     public string GetInstructions(string directory)
