@@ -26,10 +26,13 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private readonly IgnoreTemplates _ignoreTemplates;
     private readonly SemaphoreSlim _gate;
     private readonly HashSet<string> _deleting;
+    private readonly Lock _emptyLock;
+    private readonly CancellationTokenSource _closing;
     private readonly List<LocalWorkspace> _all;
     private readonly List<string> _recent;
     private Task<bool> _closeTask;
     private Task _tidyTask;
+    private Task _emptyTask;
     private int _selected;
     private bool _isWaitingToClose;
     private bool _isQuitting;
@@ -61,10 +64,13 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _ignoreTemplates = new IgnoreTemplates(http ?? new HttpClient { Timeout = s_downloadTime });
         _gate = new SemaphoreSlim(1, 1);
         _deleting = [];
+        _emptyLock = new Lock();
+        _closing = new CancellationTokenSource();
         _all = [];
         _recent = [];
         _closeTask = Task.FromResult(true);
         _tidyTask = Task.CompletedTask;
+        _emptyTask = Task.CompletedTask;
     }
 
     public IWorkspace? Restore(string? directory)
@@ -255,7 +261,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         }
 
         Changed?.Invoke();
-        _ = Task.Run(_worktrees.EmptyRemoved);
+        EmptyRemoved();
         return true;
     }
 
@@ -390,8 +396,38 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await _closing.CancelAsync();
         await Task.WhenAll(_all.Select(static workspace => workspace.DisposeAsync().AsTask()));
         await _tidyTask;
+        Task emptying;
+
+        lock (_emptyLock)
+        {
+            emptying = _emptyTask;
+        }
+
+        await emptying;
+    }
+
+    private void EmptyRemoved()
+    {
+        lock (_emptyLock)
+        {
+            _emptyTask = EmptyAsync(_emptyTask);
+        }
+
+        async Task EmptyAsync(Task earlier)
+        {
+            await earlier.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+
+            try
+            {
+                _worktrees.EmptyRemoved(_closing.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
     }
 
     private LocalWorkspace? Find(Project project)
@@ -597,7 +633,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
             _gate.Release();
         }
 
-        _ = Task.Run(_worktrees.EmptyRemoved);
+        EmptyRemoved();
     }
 
     private async Task PutAwayAsync(ProjectTab tab)
@@ -647,7 +683,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
         await ForgetAsync(tab);
         Changed?.Invoke();
-        _ = Task.Run(_worktrees.EmptyRemoved);
+        EmptyRemoved();
         return true;
     }
 
@@ -722,7 +758,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
             _gate.Release();
         }
 
-        _ = Task.Run(_worktrees.EmptyRemoved);
+        EmptyRemoved();
     }
 
     private void FreePlace(Worktree worktree)

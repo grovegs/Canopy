@@ -38,7 +38,7 @@ public sealed class MacUpdateInstallerTests
         var root = Directory.CreateTempSubdirectory("canopy-test-").FullName;
         var installed = CreateApp(Directory.CreateDirectory(Path.Combine(root, "installed")).FullName, "ours");
         var image = Path.Combine(root, "new.dmg");
-        Run("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", Path.GetDirectoryName(CreateApp(Directory.CreateDirectory(Path.Combine(root, "image")).FullName, "theirs"))!, image);
+        Run("/usr/bin/hdiutil", "makehybrid", "-quiet", "-hfs", "-o", image, Path.GetDirectoryName(CreateApp(Directory.CreateDirectory(Path.Combine(root, "image")).FullName, "theirs"))!);
         var installer = new MacUpdateInstaller(installed);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => installer.PrepareAsync(image, TestContext.Current.CancellationToken));

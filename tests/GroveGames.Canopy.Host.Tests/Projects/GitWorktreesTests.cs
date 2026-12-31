@@ -214,6 +214,21 @@ public sealed class GitWorktreesTests : IDisposable
     }
 
     [Fact]
+    public void Delete_FolderWithALinkToAnother_LeavesTheOtherAlone()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Links need special rights on Windows.");
+        var other = Directory.CreateDirectory(Path.Combine(_root, "other")).FullName;
+        File.WriteAllText(Path.Combine(other, "work.txt"), "work");
+        var removed = Directory.CreateDirectory(Path.Combine(_root, "removed", "inside")).Parent!.FullName;
+        Directory.CreateSymbolicLink(Path.Combine(removed, "inside", "link"), other);
+
+        GitWorktrees.Delete(removed, TestContext.Current.CancellationToken);
+
+        Assert.False(Directory.Exists(removed));
+        Assert.Equal("work", File.ReadAllText(Path.Combine(other, "work.txt")));
+    }
+
+    [Fact]
     public async Task Remove_SecondTab_KeepsOnlyOneSetOfSideFiles()
     {
         var client = Path.Combine(_repository, "Client");
@@ -226,7 +241,7 @@ public sealed class GitWorktreesTests : IDisposable
         await _worktrees.RemoveAsync(client, Path.GetDirectoryName(first)!, Loose, TestContext.Current.CancellationToken);
         var next = (await _worktrees.CreateAsync(client, TestContext.Current.CancellationToken))!.Value;
         var other = (await _worktrees.CreateAsync(client, TestContext.Current.CancellationToken))!.Value;
-        _worktrees.EmptyRemoved();
+        _worktrees.EmptyRemoved(TestContext.Current.CancellationToken);
 
         Assert.Equal(second.Folder, next.Folder);
         Assert.Equal("second", await ReadAsync(Path.Combine(next.Directory, "Library", "cache")));

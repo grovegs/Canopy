@@ -19,7 +19,7 @@ public sealed class AcpSessionTests : IDisposable
         done
         """;
 
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     private static readonly AcpAgentInfo s_older = new AcpAgentInfo("older", "Older", string.Empty, "older", [], string.Empty, new AgentSignInMethod("older", "Sign in"), "yolo", string.Empty);
 

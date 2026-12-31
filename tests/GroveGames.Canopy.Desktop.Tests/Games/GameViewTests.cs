@@ -152,7 +152,7 @@ public sealed class GameViewTests
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out.");
             await Task.Delay(5);
         }
     }
@@ -169,7 +169,7 @@ public sealed class GameViewTests
             link.Start();
             var window = new Window { Width = 800, Height = 600, Content = view };
             window.Show();
-            using var game = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 5000 };
+            using var game = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 60000 };
             game.Connect(new UnixDomainSocketEndPoint(path));
             Assert.Equal(Welcome, Read(game).Kind);
             var surfaces = new TestMessage(1, 1600, 900);

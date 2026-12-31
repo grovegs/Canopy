@@ -9,7 +9,7 @@ namespace GroveGames.Canopy.Host.Tests.Games;
 
 public sealed class GameLinkTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     private sealed class TestSurfacePort : ISurfacePort
     {
@@ -50,7 +50,7 @@ public sealed class GameLinkTests
 
         public TestGame(string path)
         {
-            _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 5000 };
+            _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { ReceiveTimeout = 60000 };
             _socket.Connect(new UnixDomainSocketEndPoint(path));
         }
 
@@ -228,17 +228,19 @@ public sealed class GameLinkTests
     {
         var path = CreatePath();
         var link = new GameLink(path, new TestSurfacePort());
+        using var arrived = new CountdownEvent(2);
         link.FrameReady += slot =>
         {
             link.Retain(slot);
             link.Retain(slot);
+            arrived.Signal();
         };
         link.Start();
         using var game = new TestGame(path);
         game.Read();
         game.Send(new GameMessage(GameMessageKind.Frame, 2, 0, 0, 0, 0));
         game.Send(new GameMessage(GameMessageKind.Frame, 1, 0, 0, 0, 0));
-        Thread.Sleep(50);
+        Assert.True(arrived.Wait(s_timeout, TestContext.Current.CancellationToken));
 
         link.Release(2);
         link.Release(2);

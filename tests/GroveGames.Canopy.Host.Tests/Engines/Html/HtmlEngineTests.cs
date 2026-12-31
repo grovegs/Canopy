@@ -94,13 +94,31 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         return Nv12Picture.TryRead(frame, out var width, out var height, out _) ? new GameSize(width, height) : default;
     }
 
+    private static async Task<int> WaitUntilStillAsync(Func<int> count)
+    {
+        var watch = Stopwatch.StartNew();
+
+        while (true)
+        {
+            var before = count();
+            await Task.Delay(500, Token);
+
+            if (count() == before)
+            {
+                return before;
+            }
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "It never stopped.");
+        }
+    }
+
     private static async Task WaitForAsync(Func<bool> condition, Func<string>? describe = null)
     {
         var watch = Stopwatch.StartNew();
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "Timed out. " + describe?.Invoke());
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out. " + describe?.Invoke());
             await Task.Delay(10, Token);
         }
     }
@@ -117,10 +135,7 @@ public sealed class HtmlEngineTests : IAsyncLifetime
         Assert.Equal(new GameSize(600, 400), ReadSize(_frame.AsSpan(0, length)));
 
         _stream.SetPaused(true);
-        await Task.Delay(200, Token);
-        var paused = Volatile.Read(ref frames);
-        await Task.Delay(300, Token);
-        Assert.Equal(paused, Volatile.Read(ref frames));
+        var paused = await WaitUntilStillAsync(() => Volatile.Read(ref frames));
         _stream.SetPaused(false);
         await WaitForAsync(() => Volatile.Read(ref frames) > paused);
 

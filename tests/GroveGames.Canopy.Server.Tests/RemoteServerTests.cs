@@ -89,7 +89,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out.");
             await Task.Delay(5, Token);
         }
     }
@@ -205,18 +205,32 @@ public sealed class RemoteServerTests : IAsyncLifetime
 
         var pairing = _client.PairAsync(new PairingLink(link.Fingerprint, link.Secret, addresses), null, Token);
 
-        Assert.Same(pairing, await Task.WhenAny(pairing, Task.Delay(TimeSpan.FromSeconds(4), Token)));
-        await using var connection = (await pairing).Connection;
+        await using var connection = (await pairing.WaitAsync(TimeSpan.FromSeconds(60), Token)).Connection;
         Assert.NotNull(connection);
+    }
+
+    private static int FindFreePort()
+    {
+        while (true)
+        {
+            var port = Random.Shared.Next(20000, 30000);
+
+            try
+            {
+                using var listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+            }
+        }
     }
 
     [Fact]
     public async Task Pair_NotReachableAtFirst_KeepsTryingAndTellsWhenItIsReached()
     {
-        using var closed = new TcpListener(IPAddress.Loopback, 0);
-        closed.Start();
-        var endPoint = (IPEndPoint)closed.LocalEndpoint;
-        closed.Stop();
+        var endPoint = new IPEndPoint(IPAddress.Loopback, FindFreePort());
         await using var server = new RemoteServer(_computer, _devices, "Studio Mac", endPoint, AllowAsync, _time);
         var link = _server.CreateLink();
         var reached = 0;

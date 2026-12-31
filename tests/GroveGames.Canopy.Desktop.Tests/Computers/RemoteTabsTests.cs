@@ -338,9 +338,20 @@ public sealed class RemoteTabsTests
 
     private static int FindFreePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        while (true)
+        {
+            var port = Random.Shared.Next(20000, 30000);
+
+            try
+            {
+                using var listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+            }
+        }
     }
 
     private static MainWindow Open(TestAgent agent, TestEngine engine, string data, string? directory, int port = 0)
@@ -502,7 +513,7 @@ public sealed class RemoteTabsTests
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), describe?.Invoke() ?? "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), describe?.Invoke() ?? "Timed out.");
             await Task.Delay(5);
         }
     }

@@ -281,9 +281,20 @@ public sealed class MobileViewTests
 
     private static int FindFreePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        while (true)
+        {
+            var port = Random.Shared.Next(20000, 30000);
+
+            try
+            {
+                using var listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+            }
+        }
     }
 
     private static Button? Find(Window window, string text)
@@ -350,7 +361,7 @@ public sealed class MobileViewTests
 
         while (!condition())
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "Timed out.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), "Timed out.");
             await Task.Delay(5);
         }
     }

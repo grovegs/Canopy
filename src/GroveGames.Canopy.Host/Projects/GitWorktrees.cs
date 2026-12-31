@@ -275,7 +275,7 @@ public sealed class GitWorktrees
         }
     }
 
-    public void EmptyRemoved()
+    public void EmptyRemoved(CancellationToken cancellationToken)
     {
         var removed = Path.Combine(_root, RemovedFolder);
 
@@ -288,7 +288,7 @@ public sealed class GitWorktrees
         {
             try
             {
-                Delete(folder);
+                Delete(folder, cancellationToken);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -631,16 +631,40 @@ public sealed class GitWorktrees
         return Project.Resolve(Path.Combine(folder, prefix));
     }
 
-    internal static void Delete(string folder)
+    internal static void Delete(string folder, CancellationToken cancellationToken = default)
     {
-        if (OperatingSystem.IsWindows())
+        Exception? problem = null;
+
+        foreach (var entry in new DirectoryInfo(folder).GetFileSystemInfos())
         {
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
             {
-                file.Attributes = FileAttributes.Normal;
+                if (entry is DirectoryInfo && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    Delete(entry.FullName, cancellationToken);
+                    continue;
+                }
+
+                if (OperatingSystem.IsWindows() && entry is FileInfo)
+                {
+                    entry.Attributes = FileAttributes.Normal;
+                }
+
+                entry.Delete();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                problem ??= exception;
             }
         }
 
-        Directory.Delete(folder, recursive: true);
+        if (problem is not null)
+        {
+            throw new IOException(problem.Message, problem);
+        }
+
+        Directory.Delete(folder);
     }
 }

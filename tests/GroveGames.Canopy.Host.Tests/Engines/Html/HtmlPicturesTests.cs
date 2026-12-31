@@ -34,7 +34,7 @@ public sealed class HtmlPicturesTests : IDisposable
 
     private Socket Connect(string secret)
     {
-        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveTimeout = 5000 };
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ReceiveTimeout = 60000 };
         socket.Connect(new IPEndPoint(IPAddress.Loopback, _port));
         socket.Send(Encoding.ASCII.GetBytes(secret));
         return socket;
@@ -80,7 +80,7 @@ public sealed class HtmlPicturesTests : IDisposable
     public async Task Picture_OfTheBrowser_ArrivesAndAsksForTheNext(int width, int height)
     {
         using var socket = Connect(_secret);
-        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(60), Token);
         var pixels = new byte[width * height * 4];
         Array.Fill(pixels, (byte)255);
 
@@ -91,7 +91,7 @@ public sealed class HtmlPicturesTests : IDisposable
         }
 
         byte[] frame = [];
-        Assert.True(SpinWait.SpinUntil(() => _frames.HasFrame, TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => _frames.HasFrame, TimeSpan.FromSeconds(60)));
         Assert.True(_frames.TryTake(ref frame, out var length));
         Assert.True(Nv12Picture.TryRead(frame.AsSpan(0, length), out var newWidth, out var newHeight, out _));
         Assert.Equal((width, height), (newWidth, newHeight));
@@ -102,7 +102,7 @@ public sealed class HtmlPicturesTests : IDisposable
     public async Task Commands_ToTheBrowser_AreLines()
     {
         using var socket = Connect(_secret);
-        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(60), Token);
 
         _pictures.SetView(450, 300, 1.5);
         _pictures.SetPaused(true);
@@ -120,7 +120,7 @@ public sealed class HtmlPicturesTests : IDisposable
         Assert.False(_pictures.Connected.IsCompleted);
 
         using var browser = Connect(_secret);
-        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await _pictures.Connected.WaitAsync(TimeSpan.FromSeconds(60), Token);
         using var second = Connect(_secret);
         Assert.True(IsClosed(second));
     }

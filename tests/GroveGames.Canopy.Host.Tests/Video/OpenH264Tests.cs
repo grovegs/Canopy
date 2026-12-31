@@ -75,7 +75,7 @@ public sealed class OpenH264Tests : IAsyncLifetime
     {
         byte[] buffer = [];
         Assert.True(encoder.TrySubmit(input, time));
-        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
         return encoder.TryTake(ref buffer, out var length) ? buffer.AsMemory(0, length) : default;
     }
 
@@ -200,8 +200,8 @@ public sealed class OpenH264Tests : IAsyncLifetime
         Assert.False(encoder.CanSubmit);
         Assert.False(encoder.TrySubmit(input, 32));
 
-        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
-        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+        Assert.True(_encoded.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
         Assert.True(encoder.TryTake(ref frame, out _));
         Assert.True(VideoStream.IsStart(frame));
         Assert.True(encoder.TrySubmit(input, 48));

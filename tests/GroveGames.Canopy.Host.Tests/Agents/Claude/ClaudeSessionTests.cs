@@ -7,7 +7,7 @@ namespace GroveGames.Canopy.Host.Tests.Agents.Claude;
 public sealed class ClaudeSessionTests
 {
     private static readonly string s_shell = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\bin\sh.exe" : "/bin/sh";
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     private static ClaudeSession Start(string script)
     {

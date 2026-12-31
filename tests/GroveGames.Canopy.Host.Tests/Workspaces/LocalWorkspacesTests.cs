@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using GroveGames.Canopy.Host.Engines.Godot;
 using GroveGames.Canopy.Host.Engines.Html;
 using GroveGames.Canopy.Host.Processes;
@@ -171,6 +172,34 @@ public sealed class LocalWorkspacesTests
         }
 
         Assert.Empty(Directory.GetDirectories(kept));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_WhileRemovedFilesAreDeleted_LeavesTheRestForTheNextStart()
+    {
+        using var folder = new TestFolder();
+        var removed = Path.Combine(folder.Root, "data", "worktrees", ".removed", "one.done");
+
+        for (var i = 0; i < 2000; i++)
+        {
+            var file = Path.Combine(removed, (i / 100).ToString(CultureInfo.InvariantCulture), i.ToString(CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, string.Empty, TestContext.Current.CancellationToken);
+        }
+
+        await using (var workspaces = folder.Open())
+        {
+            await workspaces.RemoveFromListAsync("/nothing");
+        }
+
+        var left = Count();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal(left, Count());
+
+        int Count()
+        {
+            return Directory.Exists(removed) ? Directory.GetFileSystemEntries(removed, "*", SearchOption.AllDirectories).Length : 0;
+        }
     }
 
     [Fact]
