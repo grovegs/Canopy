@@ -38,6 +38,11 @@ internal sealed class ExampleWorkspaces : IWorkspaces, IDisposable
         return Task.FromResult(false);
     }
 
+    public Task<bool> RemoveFromListAsync(string directory)
+    {
+        return Task.FromResult(false);
+    }
+
     public Task<string> DescribeWorkAsync(string tabId)
     {
         return Task.FromResult(string.Empty);

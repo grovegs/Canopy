@@ -218,7 +218,7 @@ public sealed partial class ChatPane : UserControl
     private void ShowState()
     {
         var state = _workspace.State;
-        _project.Show(state.Repository, state.Branch);
+        _project.Show(state.Repository, state.Branch, state.IsStarted);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);

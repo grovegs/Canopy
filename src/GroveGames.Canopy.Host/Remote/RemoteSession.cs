@@ -264,6 +264,8 @@ public sealed class RemoteSession
                 return new RemoteReply(command.Request, true, reopened.Status, reopened.Id, [], null, null, text: reopened.Reason);
             case RemoteCommandKind.Delete:
                 return CreateReply(command, await _workspaces.DeleteAsync(command.Text));
+            case RemoteCommandKind.RemoveFromList:
+                return CreateReply(command, await _workspaces.RemoveFromListAsync(command.Text));
             case RemoteCommandKind.DescribeWork:
                 return new RemoteReply(command.Request, true, default, 0, [], null, null, text: await _workspaces.DescribeWorkAsync(command.Text));
         }

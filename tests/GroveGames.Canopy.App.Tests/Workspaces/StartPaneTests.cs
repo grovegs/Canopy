@@ -101,6 +101,19 @@ public sealed class StartPaneTests
     }
 
     [Fact]
+    public Task Remove_ProjectWithoutAnOpenTab_IsOffered()
+    {
+        return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8", canRemove: true), .. s_games[1..]], (pane, search) =>
+        {
+            RecentProject removed = default;
+            pane.RemoveRequested += project => removed = project;
+            GetGames(pane);
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button)?.StartsWith("Remove", StringComparison.Ordinal) == true).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Kingdom", removed.Name);
+        });
+    }
+
+    [Fact]
     public Task Tabs_ClosedOnes_AreBelowTheirProject()
     {
         RecentTab[] tabs = [.. Enumerable.Range(1, 5).Select(static number => new RecentTab($"id{number}", $"Work {number}", default, number > 1, false))];

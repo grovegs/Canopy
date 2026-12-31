@@ -11,6 +11,7 @@ internal sealed class WorkspacesPane : Panel
 {
     private readonly IWorkspaces _workspaces;
     private readonly PaneLayout _layout;
+    private readonly string _computerName;
     private readonly Func<IWorkspace, IGameView?>? _openLocalGame;
     private readonly StartPane _start;
     private readonly StackPanel _strip;
@@ -38,6 +39,7 @@ internal sealed class WorkspacesPane : Panel
 
         _workspaces = workspaces;
         _layout = layout;
+        _computerName = computerName;
         _openLocalGame = openLocalGame;
         _start = new StartPane(computerName);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -47,6 +49,7 @@ internal sealed class WorkspacesPane : Panel
         _start.ProjectChosen += Open;
         _start.TabChosen += Reopen;
         _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
+        _start.RemoveRequested += AskToRemove;
         _start.SwitchRequested += id => Select(Find(id));
         workspaces.Changed += ShowTabs;
         ShowTabs();
@@ -213,6 +216,22 @@ internal sealed class WorkspacesPane : Panel
     {
         _start.SetOpening(tab.Id);
         ShowOpened(await _workspaces.ReopenAsync(tab.Id), $"{tab.Title} did not open", "Its project is gone, or the connection is lost. Nothing was deleted.");
+    }
+
+    private void AskToRemove(RecentProject project)
+    {
+        if (_computerName.Length == 0)
+        {
+            Remove(project);
+            return;
+        }
+
+        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"Nothing is deleted. To see it here again, open its folder in Canopy on {_computerName}.", "Remove", () => Remove(project));
+    }
+
+    private async void Remove(RecentProject project)
+    {
+        await _workspaces.RemoveFromListAsync(project.Directory);
     }
 
     private async void AskToDelete(string tabId, string title)

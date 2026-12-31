@@ -1621,6 +1621,7 @@ public sealed class ChatPaneTests
         return RunSlowAsync((window, workspace) =>
         {
             var label = window.GetLogicalDescendants().OfType<ProjectLabel>().Single();
+            label.Show(string.Empty, string.Empty, isKnown: false);
             Assert.False(label.IsShown());
 
             workspace.ShowBranch("main", "Fireflies");
@@ -1630,7 +1631,8 @@ public sealed class ChatPaneTests
 
             workspace.ShowBranch(string.Empty);
 
-            Assert.False(label.IsShown());
+            Assert.Contains("No git", VisibleText(window));
+            Assert.Contains("several tabs", AutomationProperties.GetName(label));
             return Task.CompletedTask;
         });
     }

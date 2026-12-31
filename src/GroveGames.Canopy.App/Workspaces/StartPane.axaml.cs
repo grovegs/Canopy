@@ -26,6 +26,7 @@ public sealed partial class StartPane : UserControl
     public event Action<RecentProject>? ProjectChosen;
     public event Action<RecentTab>? TabChosen;
     public event Action<RecentTab>? DeleteRequested;
+    public event Action<RecentProject>? RemoveRequested;
     public event Action<ulong>? SwitchRequested;
 
     public StartPane(string computerName)
@@ -145,7 +146,7 @@ public sealed partial class StartPane : UserControl
             var button = CreateButton(CreateText(project, path, project.Directory == _opening), () => Choose(project));
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Classes.Add("row");
-            RecentList.Children.Add(button);
+            RecentList.Children.Add(project.CanRemove ? CreateRow(button, Icons.Cross, "Remove from list", $"Remove {project.Name} from list", () => RemoveRequested?.Invoke(project)) : button);
             AddTabs(project, tabs);
         }
 
@@ -176,7 +177,7 @@ public sealed partial class StartPane : UserControl
         RecentList.Children.Add(more);
     }
 
-    private Grid CreateTab(RecentTab tab)
+    private Control CreateTab(RecentTab tab)
     {
         var details = new TextBlock { Text = tab.IsKept ? "Its folder is still there" : tab.ChangedAt.LocalDateTime.ToString("MMM d yyyy, HH:mm", CultureInfo.InvariantCulture), FontSize = 11 };
         details.Classes.Add("secondary");
@@ -194,22 +195,21 @@ public sealed partial class StartPane : UserControl
         var open = CreateButton(content, () => TabChosen?.Invoke(tab));
         open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         open.Classes.Add("row");
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { open } };
+        return tab.CanDelete ? CreateRow(open, Icons.Bin, "Delete", "Delete " + tab.Title, () => DeleteRequested?.Invoke(tab)) : open;
+    }
 
-        if (tab.CanDelete)
-        {
-            var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Icons.Bin), Width = 14, Height = 14, Stretch = Stretch.Uniform, StrokeThickness = 1.2, StrokeJoin = PenLineJoin.Round };
-            icon.Classes.Add("icon");
-            var delete = CreateButton(icon, () => DeleteRequested?.Invoke(tab));
-            delete.Classes.Add("row");
-            delete.VerticalAlignment = VerticalAlignment.Stretch;
-            ToolTip.SetTip(delete, "Delete");
-            AutomationProperties.SetName(delete, "Delete " + tab.Title);
-            Grid.SetColumn(delete, 1);
-            row.Children.Add(delete);
-        }
-
-        return row;
+    private static Grid CreateRow(Button open, string iconData, string tip, string name, Action action)
+    {
+        var size = iconData == Icons.Cross ? 10 : 14;
+        var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(iconData), Width = size, Height = size, Margin = new Thickness((14 - size) / 2), Stretch = Stretch.Uniform, StrokeThickness = 1.2, StrokeJoin = PenLineJoin.Round };
+        icon.Classes.Add("icon");
+        var button = CreateButton(icon, action);
+        button.Classes.Add("row");
+        button.VerticalAlignment = VerticalAlignment.Stretch;
+        ToolTip.SetTip(button, tip);
+        AutomationProperties.SetName(button, name);
+        Grid.SetColumn(button, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { open, button } };
     }
 
     private void Reset(string title, string text)

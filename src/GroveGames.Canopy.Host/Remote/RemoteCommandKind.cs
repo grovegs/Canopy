@@ -30,4 +30,5 @@ internal enum RemoteCommandKind
     Reopen,
     Delete,
     DescribeWork,
+    RemoveFromList,
 }

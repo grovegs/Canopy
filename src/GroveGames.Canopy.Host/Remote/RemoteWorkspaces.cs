@@ -81,6 +81,13 @@ public sealed class RemoteWorkspaces : IWorkspaces
         return (await RequestAsync(RemoteCommandKind.DescribeWork, 0, tabId))?.Text ?? string.Empty;
     }
 
+    public async Task<bool> RemoveFromListAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return await RequestAsync(RemoteCommandKind.RemoveFromList, 0, directory) is { IsDone: true };
+    }
+
     public void AddSize(GameSize size)
     {
         Send(RemoteCommandKind.AddSize, 0, size.ToString(), 0);

@@ -265,6 +265,6 @@ internal sealed class ExampleWorkspace : IWorkspace, IDisposable
 
     private WorkspaceState CreateState(string activity, WorkspacePermission? permission)
     {
-        return new WorkspaceState(_title, string.Empty, isStarted: true, activity.Length > 0, isAsking: false, isGameRunning: true, hasSaved: false, canChooseAgent: false, activity, "Example", string.Empty, _size, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], default, _usage);
+        return new WorkspaceState(_title, string.Empty, isStarted: true, activity.Length > 0, isAsking: false, isGameRunning: true, hasSaved: false, canChooseAgent: false, activity, "Example", string.Empty, _size, null, new WorkspaceNotice(string.Empty, string.Empty, []), permission, null, [], default, _usage, _info.Name);
     }
 }

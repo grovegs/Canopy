@@ -258,6 +258,19 @@ public sealed class GitWorktrees
         }
     }
 
+    public void DropSideFiles(IEnumerable<string> listed)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+
+        try
+        {
+            _sideFiles.Drop(listed.Select(GetKey).ToHashSet(), Path.Combine(_root, RemovedFolder), RemovedMark);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     public void EmptyRemoved()
     {
         var removed = Path.Combine(_root, RemovedFolder);

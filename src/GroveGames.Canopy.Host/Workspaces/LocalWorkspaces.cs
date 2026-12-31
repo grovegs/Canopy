@@ -218,6 +218,33 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         }
     }
 
+    public async Task<bool> RemoveFromListAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        await _tidyTask;
+        await _gate.WaitAsync();
+
+        try
+        {
+            if (IsOpen(directory) || !_recent.Remove(directory))
+            {
+                return false;
+            }
+
+            Save();
+            _worktrees.DropSideFiles(_recent.Where(Directory.Exists));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        Changed?.Invoke();
+        _ = Task.Run(_worktrees.EmptyRemoved);
+        return true;
+    }
+
     public async Task<string> DescribeWorkAsync(string tabId)
     {
         ArgumentException.ThrowIfNullOrEmpty(tabId);
@@ -354,7 +381,12 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         var tabs = _tabs.All.Where(tab => tab.Project == project.Directory && FindOpen(tab) is null)
             .OrderByDescending(static tab => tab.ChangedAt)
             .Select(static tab => new RecentTab(tab.Id, tab.Title, tab.ChangedAt, tab.HasBranch, tab.HasBranch && tab.Folder.Length > 0));
-        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs]);
+        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs], !IsOpen(project.Directory));
+    }
+
+    private bool IsOpen(string project)
+    {
+        return _all.Exists(workspace => workspace.Project.Directory == project || _tabs.FindByDirectory(workspace.Project.Directory)?.Project == project);
     }
 
     private async Task<WorkspaceOpenResult> OpenOldCopyAsync(Project copy)
@@ -613,6 +645,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         try
         {
             _worktrees.FindRemoved();
+            _worktrees.DropSideFiles(_recent.Where(Directory.Exists));
 
             foreach (var tab in _tabs.All)
             {
