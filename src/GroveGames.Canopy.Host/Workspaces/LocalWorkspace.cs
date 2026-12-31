@@ -177,8 +177,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         }
 
         _isStarted = true;
-        _branch = GitWorktrees.ReadBranch(_project.Directory) ?? string.Empty;
-        _repository = GitWorktrees.ReadRepository(_project.Directory) ?? string.Empty;
+        ReadGit();
         _link?.Start();
         _ = _chat.StartAsync();
     }
@@ -340,6 +339,15 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     IGameStream? IWorkspace.OpenGame()
     {
         return OpenGame();
+    }
+
+    internal void ShowRepository()
+    {
+        if (_isStarted)
+        {
+            ReadGit();
+            Change();
+        }
     }
 
     private GameSize GetEngineSize()
@@ -630,8 +638,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
     private void OnTurnEnded()
     {
-        _branch = GitWorktrees.ReadBranch(_project.Directory) ?? string.Empty;
-        _repository = GitWorktrees.ReadRepository(_project.Directory) ?? string.Empty;
+        ReadGit();
 
         if (_isAgentAsked)
         {
@@ -645,6 +652,12 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
 
             StartEngine();
         }
+    }
+
+    private void ReadGit()
+    {
+        _branch = GitWorktrees.ReadBranch(_project.Directory) ?? string.Empty;
+        _repository = GitWorktrees.ReadRepository(_project.Directory) ?? string.Empty;
     }
 
     private void OnUsageChanged()

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroveGames.Canopy.App.Workspaces.StartDialog">
+  <Border x:Name="Shade" Background="#B0000000" Focusable="True" KeyboardNavigation.TabNavigation="Cycle" Padding="0,16">
+    <Border x:Name="Card" Classes="dialog" MaxHeight="560">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
+        <TextBlock x:Name="BodyText" Grid.Row="1" Classes="secondary" TextWrapping="Wrap" Margin="0,12,0,0" />
+        <Decorator x:Name="FilterHost" Grid.Row="2" Margin="0,12,0,0" />
+        <ScrollViewer x:Name="ListScroller" Grid.Row="3" Margin="-12,8,-12,0">
+          <StackPanel Spacing="2">
+            <StackPanel x:Name="List" Spacing="2" />
+            <TextBlock x:Name="NothingText" Classes="secondary" Text="No project matches." Margin="12,8" IsVisible="False" />
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel x:Name="Actions" Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,16,0,0" />
+        <UniformGrid x:Name="PhoneActions" Grid.Row="4" ColumnSpacing="8" RowSpacing="8" Margin="0,20,0,0" />
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

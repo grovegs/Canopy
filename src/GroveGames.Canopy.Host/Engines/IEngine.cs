@@ -12,6 +12,8 @@ public interface IEngine
     bool Supports(string directory);
     string GetInstructions(string directory);
 
+    string GetIgnoreTemplate(string directory);
+
     string? FindGameIcon(string directory);
 
     IGameStream? GetStream(string directory);

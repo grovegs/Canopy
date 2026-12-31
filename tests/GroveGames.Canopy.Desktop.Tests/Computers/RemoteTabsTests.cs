@@ -11,7 +11,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Chats;
 using GroveGames.Canopy.App.Games;
@@ -254,6 +256,11 @@ public sealed class RemoteTabsTests
             return true;
         }
 
+        public string GetIgnoreTemplate(string directory)
+        {
+            return "Unity";
+        }
+
         public string GetInstructions(string directory)
         {
             return string.Empty;
@@ -352,7 +359,7 @@ public sealed class RemoteTabsTests
         await WaitForAsync(() => IsShown(mac, "Copied."));
         var link = await mac.Clipboard!.TryGetTextAsync();
         ChooseInMenu(notebook, "Connect to another computer…");
-        notebook.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        notebook.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox" && box.IsShown()).Text = link;
         Click(notebook, "Connect");
         await WaitForAsync(() => IsShown(mac, "Allow “"));
         Click(mac, "Allow");
@@ -817,6 +824,12 @@ public sealed class RemoteTabsTests
             await WaitForAsync(() => IsShown(notebook, "Save first?"));
             Click(notebook, "Discard");
             await WaitForAsync(() => FindTab(mac) is null && FindTab(notebook) is null && !IsShown(notebook, "Goblins"));
+
+            notebook.GetVisualDescendants().OfType<Button>().Single(static button => button.IsShown() && AutomationProperties.GetName(button) == "Remove One from list").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitForAsync(() => IsShown(notebook, "are not deleted"));
+            Click(notebook, "Remove");
+            await WaitForAsync(() => !notebook.GetVisualDescendants().OfType<Button>().Any(static button => AutomationProperties.GetName(button) == "Remove One from list"));
+            Assert.True(Directory.Exists(game));
         });
     }
 

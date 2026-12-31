@@ -182,6 +182,11 @@ public sealed class MainWindowTests
             return File.Exists(path) ? path : null;
         }
 
+        public string GetIgnoreTemplate(string directory)
+        {
+            return "Unity";
+        }
+
         public string GetInstructions(string directory)
         {
             return string.Empty;
@@ -286,9 +291,17 @@ public sealed class MainWindowTests
 
     private static MainWindow Open(string root, TestEngine engine, string? directory, Updater? updater = null)
     {
-        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory);
+        var window = new MainWindow([new TestAgent()], [engine], _ => null, Path.Combine(root, "data"), new IPEndPoint(IPAddress.Loopback, 0), updater ?? new Updater(Path.Combine(root, "data"), default, new HttpClient(), null, TimeProvider.System), null, TimeProvider.System, directory, new HttpClient(new TestHandler()));
         window.Show();
         return window;
+    }
+
+    private static void MakeWritable(string root)
+    {
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
     }
 
     private static async Task CloseAsync(Window window)
@@ -339,7 +352,7 @@ public sealed class MainWindowTests
     private static void Connect(Window window, string link)
     {
         ChooseInMenu(window, "Connect to another computer…");
-        window.GetLogicalDescendants().OfType<TextBox>().Single(b => b.IsShown()).Text = link;
+        window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox" && box.IsShown()).Text = link;
         Click(window, "Connect");
     }
 
@@ -519,7 +532,7 @@ public sealed class MainWindowTests
             var window = Open(root, engine, null);
 
             Assert.Empty(Tabs(window));
-            Assert.True(IsShown(window, "Open your game"));
+            Assert.True(IsShown(window, "Each tab has its own"));
             Assert.Empty(engine.Calls);
             await CloseAsync(window);
         });
@@ -712,13 +725,81 @@ public sealed class MainWindowTests
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
 
-            Click(window, "Back");
+            Click(window, "Cancel");
+            Assert.False(IsShown(window, "One is already open"));
+            Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "One is already open"));
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.False(IsShown(window, "One is already open"));
             Choose(window, "One");
             await WaitForAsync(() => IsShown(window, "One is already open"));
             Click(window, "Go to its tab");
             Assert.Equal(["One"], Tabs(window));
             Assert.False(IsShown(window, "already open"));
             await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task SetUpGit_WhenASecondTabIsWanted_MakesItPossible()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var game = Path.Combine(root, "One");
+            await File.WriteAllTextAsync(Path.Combine(game, "a.txt"), "a", TestContext.Current.CancellationToken);
+            var window = Open(root, engine, game);
+            Click(window, "New tab");
+            Choose(window, "One");
+            await WaitForAsync(() => IsShown(window, "One is already open"));
+
+            Click(window, "Set up git");
+            await WaitForAsync(() => IsShown(window, "Git is set up"));
+            Assert.Equal(["One"], Tabs(window));
+
+            Click(window, "OK");
+            Choose(window, "One");
+            await WaitForAsync(() => Tabs(window).Count == 2);
+
+            Assert.Contains("github/gitignore/blob/main/Unity.gitignore", await File.ReadAllTextAsync(Path.Combine(game, ".gitignore"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            await CloseAsync(window);
+            MakeWritable(root);
+        });
+    }
+
+    [Fact]
+    public Task Connect_ToAnotherComputer_IsAskedOverTheTab()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            ChooseInMenu(window, "Connect to another computer…");
+            Assert.True(IsShown(window, "Engine is ready"));
+            Assert.True(window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox").IsShown());
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.False(window.GetLogicalDescendants().OfType<TextBox>().Single(static box => box.Name == "LinkBox").IsShown());
+            Assert.Equal(["One"], Tabs(window));
+            await CloseAsync(window);
+        });
+    }
+
+    [Fact]
+    public Task SetUpGit_BelowTheChat_AsksFirst()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var game = Path.Combine(root, "One");
+            var window = Open(root, engine, game);
+            Click(window, "Set up git");
+            Assert.True(IsShown(window, "Set up git for One?"));
+            Assert.False(Path.Exists(Path.Combine(game, ".git")));
+
+            Click(window, "Set up");
+            await WaitForAsync(() => !IsShown(window, "Set up git") && !IsShown(window, "Setting up git…"));
+
+            Assert.True(File.Exists(Path.Combine(game, ".git", "HEAD")));
+            await CloseAsync(window);
+            MakeWritable(root);
         });
     }
 
@@ -850,14 +931,14 @@ public sealed class MainWindowTests
             Connect(notebook, link);
             await WaitForAsync(() => IsShown(mac, $"Allow “{ThisComputer.Name[..Math.Min(ThisComputer.Name.Length, 40)]}”?"));
             Click(mac, "Allow");
-            await WaitForAsync(() => IsShown(notebook, "Open a game on"));
+            await WaitForAsync(() => IsShown(notebook, "Open a project on"));
             Assert.False(IsShown(notebook, "Engine is ready"));
             Assert.Empty(Tabs(notebook));
             await WaitForAsync(() => IsShown(mac, "Connected now"));
 
             ChooseInMenu(notebook, ThisComputer.Label);
             Assert.True(notebook.GetLogicalDescendants().OfType<WorkspaceTab>().Single().IsShown());
-            Assert.False(IsShown(notebook, "Open a game on"));
+            Assert.False(IsShown(notebook, "Open a project on"));
             ChooseInMenu(notebook, ThisComputer.Name);
 
             Click(mac, "Remove");
@@ -906,7 +987,7 @@ public sealed class MainWindowTests
 
             Click(notebook, "Cancel");
 
-            Assert.True(IsShown(notebook, "Open your game"));
+            Assert.True(IsShown(notebook, "Each tab has its own"));
             await WaitForAsync(() => !IsShown(mac, "Allow “"));
             Assert.False(IsShown(mac, "Devices"));
             await CloseAsync(notebook);

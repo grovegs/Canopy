@@ -36,8 +36,12 @@
     <Border x:Name="MenuPanel" Grid.Row="1" Background="Transparent" Padding="8,4" IsVisible="False">
       <Decorator x:Name="MenuHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
     </Border>
+    <Panel x:Name="Dialogs" Grid.RowSpan="2" />
     <Border x:Name="SettingsPanel" Grid.RowSpan="2" Focusable="True" KeyboardNavigation.TabNavigation="Cycle" Background="#B0000000" Padding="32" IsVisible="False">
       <Border x:Name="SettingsHost" Classes="dialog" Width="NaN" MaxWidth="920" MaxHeight="640" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True" />
+    </Border>
+    <Border x:Name="ConnectPanel" Grid.RowSpan="2" Focusable="True" KeyboardNavigation.TabNavigation="Cycle" Background="#B0000000" Padding="32" IsVisible="False">
+      <Border x:Name="ConnectHost" Classes="dialog" />
     </Border>
     <Border x:Name="ConfirmPanel" Grid.RowSpan="2" Background="#B0000000" IsVisible="False">
       <Border Classes="dialog">
@@ -45,7 +49,7 @@
           <TextBlock x:Name="ConfirmText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+            <Button x:Name="CancelButton" Classes="cancel" Content="Cancel" IsCancel="True" />
             <Button x:Name="ConfirmButton" Classes="accent" IsDefault="True" />
           </StackPanel>
         </StackPanel>

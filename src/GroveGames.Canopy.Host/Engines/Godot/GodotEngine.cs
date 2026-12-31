@@ -36,6 +36,13 @@ public sealed class GodotEngine : IEngine
         return GodotProject.Exists(directory);
     }
 
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return "Godot";
+    }
+
     public string GetInstructions(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);

@@ -61,6 +61,7 @@ public sealed partial class ChatPane : UserControl
 
     public event Action? GameRequested;
     public event Action? BackRequested;
+    public event Action? SetupRequested;
 
     public ChatPane(IWorkspace workspace, bool isTouch = false, Func<Action, bool>? allowSending = null, TimeProvider? timeProvider = null)
     {
@@ -91,13 +92,14 @@ public sealed partial class ChatPane : UserControl
         (isTouch ? OptionsHost : BelowOptionsHost).Child = _options;
         (isTouch ? ModeHost : BelowModeHost).Child = _mode;
         _project = new ProjectLabel(workspace.Info, isTouch);
+        _project.SetupRequested += () => SetupRequested?.Invoke();
         (isTouch ? ProjectHost : BelowProjectHost).Child = _project;
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
-        BackButton.Click += (_, _) => ShowSaved(false);
+        CloseHistoryButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
@@ -152,6 +154,22 @@ public sealed partial class ChatPane : UserControl
         }
     }
 
+    internal bool CloseHistory()
+    {
+        if (!HistoryView.IsVisible)
+        {
+            return false;
+        }
+
+        ShowSaved(false);
+        return true;
+    }
+
+    internal void SetSettingUp(bool isSettingUp)
+    {
+        _project.SetSettingUp(isSettingUp);
+    }
+
     internal void ShowGameButton(bool isShown)
     {
         _isGameElsewhere = isShown && _workspace.Info.EngineName.Length > 0;
@@ -174,6 +192,7 @@ public sealed partial class ChatPane : UserControl
     {
         BelowRow.IsVisible = false;
         LeaveButton.IsVisible = true;
+        CloseHistoryButton.IsVisible = false;
         LeaveButton.Click += (_, _) => BackRequested?.Invoke();
         GameButton.Click += (_, _) => GameRequested?.Invoke();
         HeaderRow.Margin = new Thickness(12, 8);
@@ -218,7 +237,7 @@ public sealed partial class ChatPane : UserControl
     private void ShowState()
     {
         var state = _workspace.State;
-        _project.Show(state.Repository, state.Branch);
+        _project.Show(state.Repository, state.Branch, state.IsStarted);
         var wasShown = ChatView.IsVisible;
         ShowNotice(state.Agent is null || _lost is null ? state.Agent : s_lost);
         ShowPermission(state.Permission);

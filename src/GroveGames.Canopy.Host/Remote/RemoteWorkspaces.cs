@@ -81,6 +81,20 @@ public sealed class RemoteWorkspaces : IWorkspaces
         return (await RequestAsync(RemoteCommandKind.DescribeWork, 0, tabId))?.Text ?? string.Empty;
     }
 
+    public async Task<bool> RemoveFromListAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return await RequestAsync(RemoteCommandKind.RemoveFromList, 0, directory) is { IsDone: true };
+    }
+
+    public async Task<string?> CreateRepositoryAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return await RequestAsync(RemoteCommandKind.CreateRepository, 0, directory) is { IsDone: true } reply ? reply.Text : null;
+    }
+
     public void AddSize(GameSize size)
     {
         Send(RemoteCommandKind.AddSize, 0, size.ToString(), 0);
@@ -211,7 +225,7 @@ public sealed class RemoteWorkspaces : IWorkspaces
 
     private static WorkspaceOpenResult ToResult(RemoteReply? reply)
     {
-        return reply is null ? default : new WorkspaceOpenResult(reply.Status, reply.Tab, reply.Text);
+        return reply is null ? default : new WorkspaceOpenResult(reply.Status, reply.Tab, reply.Text, reply.CanCreateRepository);
     }
 
     private void Send(RemoteCommand command)

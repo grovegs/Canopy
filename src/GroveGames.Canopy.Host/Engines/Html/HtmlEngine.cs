@@ -48,6 +48,13 @@ public sealed class HtmlEngine : IEngine
         return HtmlFiles.FindPage(directory) is not null;
     }
 
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return File.Exists(Path.Combine(directory, "package.json")) ? "Node" : string.Empty;
+    }
+
     public string GetInstructions(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);

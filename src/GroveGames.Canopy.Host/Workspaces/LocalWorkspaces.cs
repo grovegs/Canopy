@@ -12,6 +12,8 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private const string ClosedFolder = "tabs";
     private const string LooseFolder = "loose";
 
+    private static readonly TimeSpan s_downloadTime = TimeSpan.FromSeconds(20);
+
     private readonly ImmutableArray<IAgent> _agents;
     private readonly ImmutableArray<IEngine> _engines;
     private readonly Func<Project, GameLink?> _createLink;
@@ -21,6 +23,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
     private readonly GameSizes _sizes;
     private readonly GitWorktrees _worktrees;
     private readonly ProjectTabs _tabs;
+    private readonly IgnoreTemplates _ignoreTemplates;
     private readonly SemaphoreSlim _gate;
     private readonly HashSet<string> _deleting;
     private readonly List<LocalWorkspace> _all;
@@ -40,7 +43,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
     public event Action<LocalWorkspace, string>? QuitAnswered;
 
-    public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider)
+    public LocalWorkspaces(ImmutableArray<IAgent> agents, ImmutableArray<IEngine> engines, Func<Project, GameLink?> createLink, string dataDirectory, TimeProvider timeProvider, HttpClient? http = null)
     {
         ArgumentNullException.ThrowIfNull(createLink);
         ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
@@ -55,6 +58,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         _sizes = new GameSizes(dataDirectory);
         _worktrees = new GitWorktrees(dataDirectory, timeProvider);
         _tabs = new ProjectTabs(dataDirectory);
+        _ignoreTemplates = new IgnoreTemplates(http ?? new HttpClient { Timeout = s_downloadTime });
         _gate = new SemaphoreSlim(1, 1);
         _deleting = [];
         _all = [];
@@ -94,6 +98,14 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         Save();
     }
 
+    public async Task<ImmutableArray<RecentProject>> FindProjectsAsync(string directory, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var found = await ProjectSearch.FindAsync(Project.Resolve(directory), path => FindEngine(path) is not null, cancellationToken);
+        return [.. found.Select(CreateRecent)];
+    }
+
     public async Task<WorkspaceOpenResult> OpenAsync(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -110,7 +122,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
 
             if (!await _worktrees.CanBranchAsync(source.Directory, CancellationToken.None))
             {
-                return Find(source) is { } open ? AlreadyOpen(open, await _worktrees.DescribeProblemAsync(source.Directory, CancellationToken.None)) : Opened(Add(source.Directory));
+                return Find(source) is { } open
+                    ? AlreadyOpen(open, await _worktrees.DescribeProblemAsync(source.Directory, CancellationToken.None), await GitRepository.CanCreateAsync(source.Directory, CancellationToken.None))
+                    : Opened(Add(source.Directory));
             }
 
             if (await _worktrees.CreateAsync(source.Directory, CancellationToken.None) is not { } worktree)
@@ -216,6 +230,69 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         {
             _gate.Release();
         }
+    }
+
+    public async Task<bool> RemoveFromListAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        await _tidyTask;
+        await _gate.WaitAsync();
+
+        try
+        {
+            if (IsOpen(directory) || !_recent.Remove(directory))
+            {
+                return false;
+            }
+
+            Save();
+            _worktrees.DropSideFiles(_recent.Where(Directory.Exists));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        Changed?.Invoke();
+        _ = Task.Run(_worktrees.EmptyRemoved);
+        return true;
+    }
+
+    public async Task<string?> CreateRepositoryAsync(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        var project = new Project(directory, _dataDirectory);
+        await _gate.WaitAsync();
+
+        try
+        {
+            if (await GitRepository.CanCreateAsync(project.Directory, CancellationToken.None))
+            {
+                var templates = _engines.Where(engine => engine.Supports(project.Directory)).Select(engine => engine.GetIgnoreTemplate(project.Directory));
+
+                if (await GitRepository.CreateAsync(project.Directory, token => _ignoreTemplates.GetAsync(templates, token), CancellationToken.None) is { Length: > 0 } problem)
+                {
+                    return problem;
+                }
+            }
+            else if (await _worktrees.DescribeProblemAsync(project.Directory, CancellationToken.None) is { Length: > 0 } reason)
+            {
+                return reason;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        foreach (var workspace in _all)
+        {
+            workspace.ShowRepository();
+        }
+
+        return string.Empty;
     }
 
     public async Task<string> DescribeWorkAsync(string tabId)
@@ -332,9 +409,9 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         return _all.Find(workspace => workspace.Project.Directory == tab.Directory);
     }
 
-    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace, string reason = "")
+    private static WorkspaceOpenResult AlreadyOpen(LocalWorkspace workspace, string reason = "", bool canCreateRepository = false)
     {
-        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id, reason);
+        return new WorkspaceOpenResult(WorkspaceOpenStatus.AlreadyOpen, workspace.Info.Id, reason, canCreateRepository);
     }
 
     private static WorkspaceOpenResult Opened(LocalWorkspace workspace)
@@ -354,7 +431,12 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         var tabs = _tabs.All.Where(tab => tab.Project == project.Directory && FindOpen(tab) is null)
             .OrderByDescending(static tab => tab.ChangedAt)
             .Select(static tab => new RecentTab(tab.Id, tab.Title, tab.ChangedAt, tab.HasBranch, tab.HasBranch && tab.Folder.Length > 0));
-        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs]);
+        return new RecentProject(project.Name, project.Directory, engine?.Name ?? string.Empty, engine?.Icon ?? string.Empty, [.. tabs], IsOpen(project.Directory));
+    }
+
+    private bool IsOpen(string project)
+    {
+        return _all.Exists(workspace => workspace.Project.Directory == project || _tabs.FindByDirectory(workspace.Project.Directory)?.Project == project);
     }
 
     private async Task<WorkspaceOpenResult> OpenOldCopyAsync(Project copy)
@@ -613,6 +695,7 @@ public sealed class LocalWorkspaces : IWorkspaces, IAsyncDisposable
         try
         {
             _worktrees.FindRemoved();
+            _worktrees.DropSideFiles(_recent.Where(Directory.Exists));
 
             foreach (var tab in _tabs.All)
             {

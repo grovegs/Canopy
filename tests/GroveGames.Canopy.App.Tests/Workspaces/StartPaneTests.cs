@@ -64,7 +64,7 @@ public sealed class StartPaneTests
             search.Text = "pong";
             Assert.Equal(["Pong"], GetGames(pane));
 
-            pane.GetVisualDescendants().OfType<Button>().Single(static button => button.Classes.Contains("row")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pane.GetVisualDescendants().OfType<Button>().First(static button => button.Classes.Contains("row")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             pane.ShowProjects(s_games);
 
             Assert.Equal(6, GetGames(pane).Length);
@@ -101,6 +101,35 @@ public sealed class StartPaneTests
     }
 
     [Fact]
+    public Task NewTab_BelowEveryProject_OpensThatProject()
+    {
+        return RunAsync(s_games, (pane, search) =>
+        {
+            RecentProject chosen = default;
+            pane.ProjectChosen += project => chosen = project;
+            GetGames(pane);
+            Assert.Equal(s_games.Length, pane.GetVisualDescendants().OfType<TextBlock>().Count(static text => text.Text == "New tab"));
+
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button) == "New tab in Tower").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal("Tower", chosen.Name);
+        });
+    }
+
+    [Fact]
+    public Task Remove_EveryProject_IsOffered()
+    {
+        return RunAsync([new("Kingdom", "/games/Kingdom", "Unity", "M0,0 L8,8"), .. s_games[1..]], (pane, search) =>
+        {
+            RecentProject removed = default;
+            pane.RemoveRequested += project => removed = project;
+            GetGames(pane);
+            pane.GetVisualDescendants().OfType<Button>().Single(static button => Avalonia.Automation.AutomationProperties.GetName(button) == "Remove Kingdom from list").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Kingdom", removed.Name);
+        });
+    }
+
+    [Fact]
     public Task Tabs_ClosedOnes_AreBelowTheirProject()
     {
         RecentTab[] tabs = [.. Enumerable.Range(1, 5).Select(static number => new RecentTab($"id{number}", $"Work {number}", default, number > 1, false))];
@@ -118,6 +147,7 @@ public sealed class StartPaneTests
 
             search.Text = "work 4";
             Assert.Equal(["Kingdom", "Work 4"], GetGames(pane));
+            Assert.DoesNotContain(pane.GetVisualDescendants().OfType<TextBlock>(), static text => text.Text == "New tab");
 
             ClickRow(pane, "Work 4");
             Assert.Equal("id4", chosen.Id);
@@ -148,7 +178,7 @@ public sealed class StartPaneTests
     {
         Dispatcher.UIThread.RunJobs();
         pane.UpdateLayout();
-        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text).OfType<string>()];
+        return [.. pane.GetVisualDescendants().OfType<Button>().Where(static button => button.Classes.Contains("row")).Select(static button => button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text).OfType<string>().Where(static text => text != "New tab")];
     }
 
     private static void ClickRow(StartPane pane, string text)

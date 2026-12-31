@@ -1545,6 +1545,11 @@ public sealed class ChatPaneTests
             workspace.Saved.SetResult([]);
 
             await WaitForAsync(() => VisibleText(window).Contains("No earlier chats."));
+
+            var chat = window.GetLogicalDescendants().OfType<ChatPane>().Single();
+            Assert.True(chat.CloseHistory());
+            Assert.DoesNotContain("No earlier chats.", VisibleText(window));
+            Assert.False(chat.CloseHistory());
         });
     }
 
@@ -1621,6 +1626,7 @@ public sealed class ChatPaneTests
         return RunSlowAsync((window, workspace) =>
         {
             var label = window.GetLogicalDescendants().OfType<ProjectLabel>().Single();
+            label.Show(string.Empty, string.Empty, isKnown: false);
             Assert.False(label.IsShown());
 
             workspace.ShowBranch("main", "Fireflies");
@@ -1630,7 +1636,18 @@ public sealed class ChatPaneTests
 
             workspace.ShowBranch(string.Empty);
 
-            Assert.False(label.IsShown());
+            var requests = 0;
+            label.SetupRequested += () => requests++;
+            Click(window, "Set up git");
+            Assert.Equal(1, requests);
+
+            label.SetSettingUp(true);
+            Assert.False(FindButton(window, "Setting up git…").IsEffectivelyEnabled);
+            label.SetSettingUp(false);
+
+            workspace.ShowBranch("main", "Fireflies");
+            Assert.Contains("Fireflies", VisibleText(window));
+            Assert.DoesNotContain("Set up git", VisibleText(window));
             return Task.CompletedTask;
         });
     }

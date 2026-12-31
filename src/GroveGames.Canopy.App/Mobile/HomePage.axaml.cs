@@ -104,12 +104,12 @@ public sealed partial class HomePage : UserControl
 
         if (Tabs.Children.Count == 0 && shown.Workspaces.All.Count > 0)
         {
-            var nothing = new TextBlock { Text = "No game matches.", Margin = new Thickness(12, 8) };
+            var nothing = new TextBlock { Text = "No tab matches.", Margin = new Thickness(12, 8) };
             nothing.Classes.Add("secondary");
             Tabs.Children.Add(nothing);
         }
 
-        var open = new TextBlock { Text = "Open a game", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
+        var open = new TextBlock { Text = "Open a project", FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
         open.Classes.Add("secondary");
         var add = ListRow.Create(ListRow.AddIcon, open, null, () => Chosen?.Invoke(shown, null));
         add.IsEnabled = shown.Workspaces.IsLoaded;

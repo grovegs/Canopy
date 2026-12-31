@@ -81,26 +81,43 @@
     </Grid>
     <mobile:WelcomePage x:Name="Welcome" IsVisible="False" />
     <Border x:Name="ComputersPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}" />
+      <Border x:Name="ComputersHost" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+        <DockPanel>
+          <Panel DockPanel.Dock="Top" Margin="16,16,16,0">
+            <Button x:Name="CloseComputersButton" Classes="round" AutomationProperties.Name="Close">
+              <Path Data="M1,1 L11,11 M11,1 L1,11" />
+            </Button>
+            <TextBlock Text="Computers" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
+          <Decorator x:Name="ComputersList" />
+        </DockPanel>
+      </Border>
     </Border>
     <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
       <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
-        <StackPanel Margin="20" Spacing="12">
-          <TextBlock Text="Rename" FontSize="20" FontWeight="Medium" />
+        <StackPanel Margin="16" Spacing="16">
+          <Panel>
+            <Button x:Name="KeepNameButton" Classes="round" AutomationProperties.Name="Close">
+              <Path Data="M1,1 L11,11 M11,1 L1,11" />
+            </Button>
+            <TextBlock Text="Rename" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
           <TextBox x:Name="NameBox" PlaceholderText="Automatic name" AutomationProperties.Name="Name" />
-          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" Margin="0,8,0,0" />
-          <Button x:Name="KeepNameButton" Classes="wide" Content="Cancel" />
+          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" />
         </StackPanel>
       </Border>
     </Border>
+    <Panel x:Name="Dialogs" />
     <Border x:Name="ConfirmPanel" Background="#B0000000" IsVisible="False">
-      <Border x:Name="ConfirmSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
-        <StackPanel Margin="20" Spacing="12">
-          <TextBlock x:Name="ConfirmText" FontSize="20" FontWeight="Medium" TextWrapping="Wrap" />
+      <Border Classes="question">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="ConfirmText" FontSize="18" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmDetails" Classes="secondary" TextWrapping="Wrap" />
           <Button x:Name="ConfirmPrivacyButton" Classes="quiet" Content="How Canopy treats your data" Padding="0,4" />
-          <Button x:Name="ConfirmButton" Classes="wide accent" Margin="0,8,0,0" />
-          <Button x:Name="CancelButton" Classes="wide" Content="Cancel" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,8,0,0">
+            <Button x:Name="CancelButton" Classes="wide" Content="Cancel" />
+            <Button x:Name="ConfirmButton" Grid.Column="1" Classes="wide accent" />
+          </Grid>
         </StackPanel>
       </Border>
     </Border>

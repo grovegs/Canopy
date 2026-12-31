@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Collections.Immutable;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using GroveGames.Canopy.App.Games;
@@ -11,8 +12,11 @@ internal sealed class WorkspacesPane : Panel
 {
     private readonly IWorkspaces _workspaces;
     private readonly PaneLayout _layout;
+    private readonly string _computerName;
     private readonly Func<IWorkspace, IGameView?>? _openLocalGame;
+    private readonly Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? _findProjects;
     private readonly StartPane _start;
+    private readonly StartDialog _dialog;
     private readonly StackPanel _strip;
     private readonly List<WorkspaceTab> _tabs;
     private WorkspaceTab? _selected;
@@ -21,16 +25,17 @@ internal sealed class WorkspacesPane : Panel
     private RemoteComputer? _lost;
 
     public Control Strip => _strip;
+    public StartDialog Dialog => _dialog;
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
     public event Action? StateChanged;
     public event Action? CloseStarted;
 
-    public event Action<string, string, string, Action>? ConfirmRequested;
+    public event Action<string, string, string, Action, bool>? ConfirmRequested;
     public event Action<IWorkspace>? RenameRequested;
 
-    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null)
+    public WorkspacesPane(IWorkspaces workspaces, string computerName, PaneLayout layout, Func<IWorkspace, IGameView?>? openLocalGame = null, Func<string, CancellationToken, Task<ImmutableArray<RecentProject>>>? findProjects = null)
     {
         ArgumentNullException.ThrowIfNull(workspaces);
         ArgumentNullException.ThrowIfNull(computerName);
@@ -38,16 +43,23 @@ internal sealed class WorkspacesPane : Panel
 
         _workspaces = workspaces;
         _layout = layout;
+        _computerName = computerName;
         _openLocalGame = openLocalGame;
+        _findProjects = findProjects;
         _start = new StartPane(computerName);
+        _dialog = new StartDialog(layout.IsTouch);
         _strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         _tabs = [];
         IsVisible = false;
         Children.Add(_start);
         _start.ProjectChosen += Open;
+        _start.FolderChosen += Find;
         _start.TabChosen += Reopen;
         _start.DeleteRequested += tab => AskToDelete(tab.Id, tab.Title);
-        _start.SwitchRequested += id => Select(Find(id));
+        _start.RemoveRequested += AskToRemove;
+        _dialog.ProjectChosen += Open;
+        _dialog.SetupRequested += SetUp;
+        _dialog.SwitchRequested += id => Select(Find(id));
         workspaces.Changed += ShowTabs;
         ShowTabs();
     }
@@ -78,6 +90,11 @@ internal sealed class WorkspacesPane : Panel
     public void Select(IWorkspace? workspace)
     {
         Select(workspace is null ? null : Find(workspace.Info.Id));
+    }
+
+    public bool CloseHistory()
+    {
+        return _isShown && _selected?.View.CloseHistory() == true;
     }
 
     public bool HandleShortcut(Key key)
@@ -116,6 +133,7 @@ internal sealed class WorkspacesPane : Panel
             }
         }
 
+        _dialog.Hide();
         _start.IsVisible = selected is null;
         _start.SetOpening(null);
 
@@ -168,7 +186,7 @@ internal sealed class WorkspacesPane : Panel
         {
             Select(_tabs.Count > 0 && !_layout.IsTouch ? _tabs[Math.Min(index, _tabs.Count - 1)] : null);
         }
-        else if (_selected is null && _start.IsShowingProjects)
+        else if (_selected is null)
         {
             _start.ShowProjects(_workspaces.Recent);
         }
@@ -180,6 +198,7 @@ internal sealed class WorkspacesPane : Panel
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
         tab.View.RenameRequested += () => Rename(tab);
+        tab.View.SetupRequested += () => AskToSetUp(tab.View);
         tab.View.DeleteRequested += () => AskToDelete(workspace.Info.TabId, workspace.State.Title);
         workspace.StateChanged += () => StateChanged?.Invoke();
         tab.View.SetLost(_lost);
@@ -202,11 +221,70 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.AlreadyOpen)
         {
             _start.SetOpening(null);
-            _start.ShowAlreadyOpen(project, result.Id, result.Reason);
+            _dialog.ShowAlreadyOpen(project, result.Id, result.Reason, result.CanCreateRepository);
             return;
         }
 
         ShowOpened(result, $"{project.Name} did not open", "Its folder is gone, or the connection is lost.");
+    }
+
+    private async void Find(string directory)
+    {
+        var found = _findProjects is null ? [] : await _findProjects(directory, CancellationToken.None);
+
+        if (!_start.IsVisible)
+        {
+            return;
+        }
+
+        if (found.Length == 1)
+        {
+            Open(found[0]);
+            return;
+        }
+
+        _dialog.ShowFound(directory, found);
+    }
+
+    private void AskToSetUp(WorkspaceView view)
+    {
+        ConfirmRequested?.Invoke($"Set up git for {view.Workspace.Info.Name}?", $"{GitSetup.Benefit} {GitSetup.Details}", "Set up", () => SetUp(view), false);
+    }
+
+    private async void SetUp(WorkspaceView view)
+    {
+        view.SetSettingUp(true);
+        var problem = await CreateRepositoryAsync(view.Workspace.Info.Directory);
+        view.SetSettingUp(false);
+
+        if (problem.Length > 0)
+        {
+            ConfirmRequested?.Invoke("Git was not set up", problem, "Try again", () => SetUp(view), false);
+        }
+    }
+
+    private async void SetUp(RecentProject project)
+    {
+        _dialog.ShowSettingUp();
+        var problem = await CreateRepositoryAsync(project.Directory);
+
+        if (!_dialog.IsVisible)
+        {
+            return;
+        }
+
+        if (problem.Length > 0)
+        {
+            _dialog.ShowMessage("Git was not set up", problem);
+            return;
+        }
+
+        _dialog.ShowMessage("Git is set up", $"{project.Name} can have several tabs now.");
+    }
+
+    private async Task<string> CreateRepositoryAsync(string directory)
+    {
+        return await _workspaces.CreateRepositoryAsync(directory) ?? $"The connection is lost, or {_computerName} needs a newer Canopy.";
     }
 
     private async void Reopen(RecentTab tab)
@@ -215,10 +293,30 @@ internal sealed class WorkspacesPane : Panel
         ShowOpened(await _workspaces.ReopenAsync(tab.Id), $"{tab.Title} did not open", "Its project is gone, or the connection is lost. Nothing was deleted.");
     }
 
+    private void AskToRemove(RecentProject project)
+    {
+        if (project.IsOpen)
+        {
+            _dialog.ShowMessage($"{project.Name} is open", "Close its tabs first. Then you can remove it from the list.");
+            return;
+        }
+
+        var place = _computerName.Length > 0 ? $" on {_computerName}" : string.Empty;
+        ConfirmRequested?.Invoke($"Remove {project.Name} from the list?", $"The project folder, its tabs and their chats are not deleted. They are back when you add the project again{place}.", "Remove", () => Remove(project), false);
+    }
+
+    private async void Remove(RecentProject project)
+    {
+        if (!await _workspaces.RemoveFromListAsync(project.Directory))
+        {
+            _dialog.ShowMessage($"{project.Name} is still in the list", _computerName.Length > 0 ? $"The connection is lost, or {_computerName} needs a newer Canopy." : "It has an open tab. Close that first.");
+        }
+    }
+
     private async void AskToDelete(string tabId, string title)
     {
         var details = await _workspaces.DescribeWorkAsync(tabId);
-        ConfirmRequested?.Invoke($"Delete {title}?", details.Length > 0 ? details : "Its changes and this chat will be deleted. You cannot get them back.", "Delete", () => Delete(tabId));
+        ConfirmRequested?.Invoke($"Delete {title}?", details.Length > 0 ? details : "Its changes and this chat will be deleted. You cannot get them back.", "Delete", () => Delete(tabId), true);
     }
 
     private async void Delete(string tabId)
@@ -239,7 +337,7 @@ internal sealed class WorkspacesPane : Panel
         if (result.Status == WorkspaceOpenStatus.Failed)
         {
             _start.SetOpening(null);
-            _start.ShowMessage(failure, result.Reason.Length > 0 ? result.Reason : reason);
+            _dialog.ShowMessage(failure, result.Reason.Length > 0 ? result.Reason : reason);
         }
         else if (Find(result.Id) is { } tab)
         {
@@ -273,7 +371,7 @@ internal sealed class WorkspacesPane : Panel
             return;
         }
 
-        ConfirmRequested?.Invoke($"Close {state.Title}?", "The agent is still working and will stop. Its changes and the chat are kept.", "Stop and close", () => Close(workspace));
+        ConfirmRequested?.Invoke($"Close {state.Title}?", "The agent is still working and will stop. Its changes and the chat are kept.", "Stop and close", () => Close(workspace), false);
     }
 
     private async void Close(IWorkspace workspace)

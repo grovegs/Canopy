@@ -77,6 +77,13 @@ public sealed class UnityCli : IEngine
         return File.Exists(Path.Combine(directory, "ProjectSettings", "ProjectVersion.txt"));
     }
 
+    public string GetIgnoreTemplate(string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directory);
+
+        return "Unity";
+    }
+
     public string GetInstructions(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);

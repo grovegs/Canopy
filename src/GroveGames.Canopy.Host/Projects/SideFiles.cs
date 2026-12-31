@@ -64,6 +64,26 @@ internal sealed class SideFiles
         Directory.Delete(kept, recursive: true);
     }
 
+    public void Drop(IReadOnlySet<string> listed, string removed, string mark)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+        ArgumentException.ThrowIfNullOrEmpty(removed);
+        ArgumentNullException.ThrowIfNull(mark);
+
+        if (!Directory.Exists(_root))
+        {
+            return;
+        }
+
+        foreach (var kept in Directory.GetDirectories(_root))
+        {
+            if (!listed.Contains(Path.GetFileName(kept)))
+            {
+                Move(kept, Path.Combine(removed, Guid.NewGuid().ToString("N") + mark));
+            }
+        }
+    }
+
     public static void KeepLoose(string from, string to, string[] paths)
     {
         ArgumentNullException.ThrowIfNull(paths);

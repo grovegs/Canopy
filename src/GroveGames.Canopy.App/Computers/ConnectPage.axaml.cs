@@ -9,6 +9,7 @@ namespace GroveGames.Canopy.App.Computers;
 
 public sealed partial class ConnectPage : UserControl
 {
+    private const double DialogTitleSize = 16;
     private const string Title = "Connect to another computer";
     private const string Help = "In Canopy on the other computer, open the menu in front of the tabs, choose “Use … from another device” and copy the link. Then paste it here.";
     private const string PhoneTitle = "Connect to your computer";
@@ -52,6 +53,21 @@ public sealed partial class ConnectPage : UserControl
         }
     }
 
+    internal void Close()
+    {
+        Stop();
+        Closed?.Invoke();
+    }
+
+    internal void UseDialog()
+    {
+        TitleText.FontSize = DialogTitleSize;
+        Body.Margin = default;
+        Buttons.HorizontalAlignment = HorizontalAlignment.Right;
+        Buttons.Children.Move(0, 1);
+        CancelButton.Classes.Add("cancel");
+    }
+
     internal void UseThumbReach()
     {
         _isPhone = true;
@@ -66,12 +82,6 @@ public sealed partial class ConnectPage : UserControl
     public void Stop()
     {
         _attempt?.Cancel();
-    }
-
-    private void Close()
-    {
-        Stop();
-        Closed?.Invoke();
     }
 
     private async Task ConnectAsync()

@@ -129,6 +129,51 @@ public sealed class LocalWorkspacesTests
     }
 
     [Fact]
+    public async Task RemoveFromListAsync_FinishedProject_FreesItsSideFilesAndKeepsTheWork()
+    {
+        using var folder = new TestFolder();
+        var game = await folder.CreateGameAsync();
+        await File.WriteAllTextAsync(Path.Combine(game, ".git", "info", "exclude"), "Library/\n", TestContext.Current.CancellationToken);
+        var kept = Path.Combine(folder.Root, "data", "worktrees", ".kept");
+        await using var workspaces = folder.Open();
+        await workspaces.OpenAsync(game);
+        var tab = workspaces.All[0];
+        tab.Rename("Fix the jump");
+        await File.WriteAllTextAsync(Path.Combine(tab.Info.Directory, "new.txt"), "work", TestContext.Current.CancellationToken);
+        Directory.CreateDirectory(Path.Combine(tab.Info.Directory, "Library"));
+        await File.WriteAllTextAsync(Path.Combine(tab.Info.Directory, "Library", "cache"), "cache", TestContext.Current.CancellationToken);
+
+        Assert.True(Assert.Single(workspaces.Recent).IsOpen);
+        Assert.False(await workspaces.RemoveFromListAsync(game));
+
+        await workspaces.CloseAsync(tab);
+        Assert.False(Assert.Single(workspaces.Recent).IsOpen);
+        Assert.True(await workspaces.RemoveFromListAsync(game));
+        Assert.Empty(workspaces.Recent);
+        Assert.Empty(Directory.GetDirectories(kept));
+        Assert.True(File.Exists(Path.Combine(game, "a.txt")));
+
+        await workspaces.OpenAsync(game);
+        await workspaces.ReopenAsync(Assert.Single(Assert.Single(workspaces.Recent).Tabs).Id);
+        Assert.Equal("work", await File.ReadAllTextAsync(Path.Combine(workspaces.All[1].Info.Directory, "new.txt"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Restore_ProjectWhoseFolderIsGone_FreesItsSideFiles()
+    {
+        using var folder = new TestFolder();
+        var kept = Path.Combine(folder.Root, "data", "worktrees", ".kept");
+        Directory.CreateDirectory(Path.Combine(kept, "0123456789abcdef", "Game-1", "Library"));
+
+        await using (var workspaces = folder.Open())
+        {
+            await workspaces.RemoveFromListAsync("/nothing");
+        }
+
+        Assert.Empty(Directory.GetDirectories(kept));
+    }
+
+    [Fact]
     public async Task CloseAsync_TabWithNothingInIt_LeavesNothing()
     {
         using var folder = new TestFolder();

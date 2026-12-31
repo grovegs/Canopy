@@ -18,6 +18,7 @@ internal sealed class RemoteReply
     private readonly ImmutableArray<AgentCommand> _commands;
     private readonly ImmutableArray<string> _files;
     private readonly string _text;
+    private readonly bool _canCreateRepository;
 
     public int Request => _request;
     public bool IsDone => _isDone;
@@ -29,9 +30,10 @@ internal sealed class RemoteReply
     public ImmutableArray<AgentCommand> Commands => _commands;
     public ImmutableArray<string> Files => _files;
     public string Text => _text;
+    public bool CanCreateRepository => _canCreateRepository;
 
     [JsonConstructor]
-    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon, string? path, ImmutableArray<AgentCommand> commands = default, ImmutableArray<string> files = default, string text = "")
+    public RemoteReply(int request, bool isDone, WorkspaceOpenStatus status, ulong tab, ImmutableArray<SavedChat> saved, byte[]? icon, string? path, ImmutableArray<AgentCommand> commands = default, ImmutableArray<string> files = default, string text = "", bool canCreateRepository = false)
     {
         _request = request;
         _isDone = isDone;
@@ -43,5 +45,6 @@ internal sealed class RemoteReply
         _commands = commands.IsDefault ? [] : commands;
         _files = files.IsDefault ? [] : files;
         _text = text ?? string.Empty;
+        _canCreateRepository = canCreateRepository;
     }
 }
