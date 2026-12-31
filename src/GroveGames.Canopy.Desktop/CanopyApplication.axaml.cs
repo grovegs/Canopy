@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Desktop.Settings;
 using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Agents;
@@ -40,7 +41,9 @@ public sealed class CanopyApplication : Application
             var arguments = desktop.Args ?? [];
             var data = Project.DefaultDataDirectory;
             var updater = Updater.CreateForThisApp(data, TimeProvider.System);
-            desktop.MainWindow = new MainWindow(CreateAgents(), [new HtmlEngine(data, TimeProvider.System), new GodotEngine(data, Environment.GetEnvironmentVariable("CANOPY_GODOT"), TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, updater, VideoLibrary.CreateIfNeeded(data, TimeProvider.System), TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
+            var window = new MainWindow(CreateAgents(), [new HtmlEngine(data, TimeProvider.System), new GodotEngine(data, Environment.GetEnvironmentVariable("CANOPY_GODOT"), TimeProvider.System), new UnityCli(data, TimeProvider.System)], CreateGameLink, data, RemoteServer.DefaultEndPoint, updater, VideoLibrary.CreateIfNeeded(data, TimeProvider.System), TimeProvider.System, arguments.Length > 0 ? arguments[0] : null);
+            Motion.SetCurrent(window, new Motion(TimeProvider.System, SystemMotion.IsAllowed));
+            desktop.MainWindow = window;
             desktop.Exit += (_, _) => updater.Install();
             updater.Start();
         }

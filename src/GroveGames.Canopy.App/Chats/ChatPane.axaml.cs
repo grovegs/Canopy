@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -30,6 +31,7 @@ public sealed partial class ChatPane : UserControl
     private const string HistoryIcon = "M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,4.5 V8 L10.5,9.5";
 
     private static readonly WorkspaceNotice s_lost = new("Not connected", "This goes on when the computer is back.", []);
+    private static readonly TimeSpan s_appearing = TimeSpan.FromMilliseconds(200);
     private static readonly bool s_isPhone = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
 
     private readonly IWorkspace _workspace;
@@ -39,6 +41,7 @@ public sealed partial class ChatPane : UserControl
     private readonly ModeButton _mode;
     private readonly ProjectLabel _project;
     private readonly bool _isTouch;
+    private readonly Overlay _history;
     private readonly Func<Action, bool>? _allowSending;
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
@@ -99,6 +102,7 @@ public sealed partial class ChatPane : UserControl
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
         CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
+        _history = new Overlay(HistoryView, HistoryView, isTouch ? OverlayKind.Page : OverlayKind.Menu);
         CloseHistoryButton.Click += (_, _) => ShowSaved(false);
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
@@ -148,7 +152,7 @@ public sealed partial class ChatPane : UserControl
         HistoryText.IsVisible &= lost is null;
         ShowState();
 
-        if (isBack && HistoryView.IsVisible)
+        if (isBack && _history.IsOpen)
         {
             ShowSaved(true);
         }
@@ -156,7 +160,7 @@ public sealed partial class ChatPane : UserControl
 
     internal bool CloseHistory()
     {
-        if (!HistoryView.IsVisible)
+        if (!_history.IsOpen)
         {
             return false;
         }
@@ -373,7 +377,7 @@ public sealed partial class ChatPane : UserControl
         _isAnswered = false;
         PermissionButtons.IsEnabled = _isUsable;
         _permission = permission;
-        PermissionCard.IsVisible = permission is not null;
+        Motion.Appear(PermissionCard, permission is not null, s_appearing);
         PermissionTitle.Text = permission?.Title;
         var text = permission?.Text.Trim('\r', '\n');
         PermissionText.Text = permission is not null && string.IsNullOrWhiteSpace(text) ? $"{_workspace.State.AgentName} did not say what exactly it wants to do." : text;
@@ -499,7 +503,7 @@ public sealed partial class ChatPane : UserControl
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         TopFade.IsVisible = Scroller.Offset.Y > 0;
-        EndButton.IsVisible = Scroller.Offset.Y + Scroller.Viewport.Height < Scroller.Extent.Height - EndDistance;
+        Motion.Appear(EndButton, Scroller.Offset.Y + Scroller.Viewport.Height < Scroller.Extent.Height - EndDistance, s_appearing);
 
         if (e.ViewportDelta == default)
         {
@@ -516,20 +520,21 @@ public sealed partial class ChatPane : UserControl
 
     private async void ShowSaved(bool isShown)
     {
-        HistoryView.IsVisible = isShown;
-        HistoryList.IsEnabled = _isUsable;
-        HistoryList.Children.Clear();
-        HistoryText.IsVisible = HistoryWaiting.IsVisible = false;
+        _history.Show(isShown);
 
         if (!isShown)
         {
             return;
         }
 
+        HistoryList.IsEnabled = _isUsable;
+        HistoryList.Children.Clear();
+        HistoryText.IsVisible = false;
+
         HistoryWaiting.IsVisible = true;
         var saved = await _workspace.GetSavedAsync();
 
-        if (!HistoryView.IsVisible)
+        if (!_history.IsOpen)
         {
             return;
         }

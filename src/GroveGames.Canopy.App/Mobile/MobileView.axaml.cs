@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Examples;
+using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Remote;
@@ -37,12 +38,18 @@ public sealed partial class MobileView : UserControl
     private readonly ConnectPage _connectPage;
     private readonly ComputerPage _computerPage;
     private readonly Dictionary<RemoteComputer, WorkspacesPane> _panes;
+    private readonly PageSlide _slide;
+    private readonly Overlay _computersOverlay;
+    private readonly Overlay _renameOverlay;
+    private readonly Overlay _confirmOverlay;
+    private MobilePage? _page;
     private string _shownId;
     private RemoteComputer? _computer;
     private IWorkspace? _workspace;
     private IWorkspace? _renamed;
     private ExampleWorkspaces? _examples;
     private WorkspacesPane? _examplePane;
+    private Action? _removeExample;
     private Action? _confirmed;
     private TopLevel? _top;
     private DateTimeOffset _leftAt;
@@ -79,11 +86,15 @@ public sealed partial class MobileView : UserControl
         _connectPage.UseThumbReach();
         _computerPage = new ComputerPage { IsVisible = false };
         _panes = [];
+        _slide = new PageSlide();
         InitializeComponent();
+        _computersOverlay = new Overlay(ComputersPanel, ComputersHost, OverlayKind.Sheet);
+        _renameOverlay = new Overlay(RenamePanel, RenameSheet, OverlayKind.Sheet);
+        _confirmOverlay = new Overlay(ConfirmPanel, ConfirmCard, OverlayKind.Dialog);
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _connectPage, _computerPage, _settings]);
         ComputersList.Child = _sheet;
-        CloseComputersButton.Click += (_, _) => ComputersPanel.IsVisible = false;
+        CloseComputersButton.Click += (_, _) => ShowComputers(false);
         ConnectionHost.Child = _connection;
         _connection.LostChanged += ShowConnection;
         BackButton.Click += (_, _) => GoBack();
@@ -129,6 +140,7 @@ public sealed partial class MobileView : UserControl
     {
         _isAway = true;
         _leftAt = _timeProvider.GetUtcNow();
+        _slide.Cancel();
         Refresh();
     }
 
@@ -157,19 +169,19 @@ public sealed partial class MobileView : UserControl
 
     public bool GoBack()
     {
-        if (ConfirmPanel.IsVisible)
+        if (_confirmOverlay.IsOpen)
         {
             EndConfirm(false);
             return true;
         }
 
-        if (RenamePanel.IsVisible)
+        if (_renameOverlay.IsOpen)
         {
             EndRename(false);
             return true;
         }
 
-        if (ComputersPanel.IsVisible)
+        if (_computersOverlay.IsOpen)
         {
             ShowComputers(false);
             return true;
@@ -180,7 +192,7 @@ public sealed partial class MobileView : UserControl
             return true;
         }
 
-        if (_home.IsVisible || Welcome.IsVisible)
+        if (_page is { Depth: 0 })
         {
             return false;
         }
@@ -284,6 +296,7 @@ public sealed partial class MobileView : UserControl
         pane.RenameRequested += StartRename;
         pane.SelectionChanged += OnExampleSelected;
         pane.StateChanged += ShowBar;
+        pane.SelectedClosed += GoHome;
         _examplePane = pane;
         Pages.Children.Add(pane);
         Dialogs.Children.Add(pane.Dialog);
@@ -299,12 +312,16 @@ public sealed partial class MobileView : UserControl
             return;
         }
 
+        var examples = _examples!;
         _examplePane = null;
-        pane.Show(false);
-        Pages.Children.Remove(pane);
-        Dialogs.Children.Remove(pane.Dialog);
-        _examples!.Dispose();
         _examples = null;
+        _removeExample = () =>
+        {
+            pane.Show(false);
+            Pages.Children.Remove(pane);
+            Dialogs.Children.Remove(pane.Dialog);
+            examples.Dispose();
+        };
     }
 
     private void OnExampleSelected()
@@ -323,7 +340,7 @@ public sealed partial class MobileView : UserControl
         _isConnecting = false;
         _computer = null;
         _workspace = null;
-        ComputersPanel.IsVisible = false;
+        _computersOverlay.Close();
         Refresh();
     }
 
@@ -336,7 +353,7 @@ public sealed partial class MobileView : UserControl
 
     private void ShowComputers(bool isShown)
     {
-        ComputersPanel.IsVisible = isShown;
+        _computersOverlay.Show(isShown);
         ShowHome();
     }
 
@@ -347,7 +364,7 @@ public sealed partial class MobileView : UserControl
             _home.Show(_computers.All, Shown);
         }
 
-        if (ComputersPanel.IsVisible)
+        if (_computersOverlay.IsOpen)
         {
             _sheet.Show(_computers.All, Shown);
         }
@@ -377,31 +394,117 @@ public sealed partial class MobileView : UserControl
     private void Refresh()
     {
         UpdatePanes();
-        var isReady = _computer is { Workspaces.IsKnown: true, Status: not RemoteComputerStatus.Removed };
-        _connectPage.IsVisible = _isConnecting;
-        _computerPage.IsVisible = _computer is not null && !isReady;
-        var isHome = _computer is null && _examplePane is null && !_isConnecting && !_isInSettings;
-        _settings.IsVisible = _isInSettings;
-        Welcome.IsVisible = isHome && Shown is null;
-        _home.IsVisible = isHome && Shown is not null;
-        _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
-
-        foreach (var (computer, pane) in _panes)
-        {
-            pane.Show(isReady && computer == _computer && !_isAway);
-        }
-
-        _examplePane?.Show(!_isAway);
-        _connection.Show(isReady ? _computer : null);
+        var page = FindPage();
+        Turn(page);
+        ShowPages(page);
+        _connection.Show(_computer is not null && page.View is WorkspacesPane ? _computer : null);
         ShowConnection();
 
-        if (_computerPage.IsVisible)
+        if (page.View == _computerPage)
         {
             _computerPage.Show(_computer!);
         }
 
         ShowHome();
         ShowBar();
+    }
+
+    private MobilePage FindPage()
+    {
+        if (_isConnecting)
+        {
+            return new MobilePage(_connectPage, 1, hasBar: false);
+        }
+
+        if (_isInSettings)
+        {
+            return new MobilePage(_settings, 1, hasBar: true);
+        }
+
+        if (_computer is not null && _computer is not { Workspaces.IsKnown: true, Status: not RemoteComputerStatus.Removed })
+        {
+            return new MobilePage(_computerPage, 1, hasBar: true);
+        }
+
+        if ((_computer is null ? _examplePane : _panes.GetValueOrDefault(_computer)) is { } pane)
+        {
+            return IsOnGame ? new MobilePage(pane, 2, hasBar: true) : new MobilePage(pane, 1, hasBar: _computer is not null && _workspace is null);
+        }
+
+        return new MobilePage(Shown is null ? Welcome : _home, 0, hasBar: false);
+    }
+
+    private void Turn(MobilePage page)
+    {
+        if (_page is not { } last)
+        {
+            _page = page;
+            return;
+        }
+
+        _page = page;
+
+        if (last.View == page.View && last.Depth == page.Depth)
+        {
+            return;
+        }
+
+        _slide.Cancel();
+
+        if (last.Depth == page.Depth)
+        {
+            return;
+        }
+
+        var isSameView = last.View == page.View;
+        Control[] leaving = [.. isSameView ? Array.Empty<Control>() : [last.View], .. last.HasBar ? [Bar] : Array.Empty<Control>()];
+        Control[] arriving = [.. isSameView ? Array.Empty<Control>() : [page.View], .. page.HasBar ? [Bar] : Array.Empty<Control>()];
+        page.View.IsVisible = true;
+        Bar.IsVisible = last.HasBar || page.HasBar;
+
+        if (_slide.Start(this, leaving, arriving, page.Depth > last.Depth, Refresh) && last.View is WorkspacesPane pane && !isSameView)
+        {
+            pane.Hold();
+        }
+    }
+
+    private void ShowPages(MobilePage page)
+    {
+        Show(_connectPage, page);
+        Show(_computerPage, page);
+        Show(_settings, page);
+        Show(Welcome, page);
+        Show(_home, page);
+
+        if (page.View != Welcome)
+        {
+            page.View.Margin = new Thickness(0, page.HasBar && page.Depth == 1 ? PaneLayout.BarHeight : 0, 0, 0);
+        }
+
+        var isPaneLeaving = Pages.Children.OfType<WorkspacesPane>().Any(_slide.IsLeaving);
+
+        if (!isPaneLeaving)
+        {
+            _layout.SetMode(HasRoomForBoth ? PaneMode.Both : IsOnGame ? PaneMode.Game : PaneMode.Chat);
+        }
+
+        foreach (var pane in _panes.Values)
+        {
+            pane.Show((pane == page.View && !_isAway) || _slide.IsLeaving(pane));
+        }
+
+        _examplePane?.Show(!_isAway);
+
+        if (_removeExample is { } remove && !isPaneLeaving)
+        {
+            _removeExample = null;
+            remove();
+        }
+    }
+
+    private void Show(Control view, MobilePage page)
+    {
+        view.IsVisible = view == page.View || _slide.IsLeaving(view);
     }
 
     private void ShowConnection()
@@ -416,9 +519,15 @@ public sealed partial class MobileView : UserControl
 
     private void ShowBar()
     {
+        if (_page is not { } page || _slide.IsLeaving(Bar))
+        {
+            return;
+        }
+
         var isOnGame = IsOnGame;
-        Bar.IsVisible = _isInSettings || isOnGame || (_computer is not null && (_workspace is null || _computerPage.IsVisible));
-        if (!Bar.IsVisible)
+        Bar.IsVisible = page.HasBar;
+
+        if (!page.HasBar)
         {
             return;
         }
@@ -444,6 +553,7 @@ public sealed partial class MobileView : UserControl
             pane.ConfirmRequested += Confirm;
             pane.RenameRequested += StartRename;
             pane.SelectionChanged += () => OnSelectionChanged(computer, pane);
+            pane.SelectedClosed += () => OnSelectedClosed(computer);
             pane.StateChanged += OnTabChanged;
             pane.CloseStarted += GoHome;
             computer.Workspaces.Changed += Refresh;
@@ -482,6 +592,14 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
+    private void OnSelectedClosed(RemoteComputer computer)
+    {
+        if (computer == _computer)
+        {
+            GoHome();
+        }
+    }
+
     private void OnTabChanged()
     {
         ShowHome();
@@ -503,7 +621,7 @@ public sealed partial class MobileView : UserControl
         ConfirmButton.Classes.Set("accent", !isLoss);
         ConfirmButton.Classes.Set("danger", isLoss);
         ConfirmPrivacyButton.IsVisible = false;
-        ConfirmPanel.IsVisible = true;
+        _confirmOverlay.Open();
         _top?.FocusManager?.Focus(null);
     }
 
@@ -511,7 +629,7 @@ public sealed partial class MobileView : UserControl
     {
         _renamed = workspace;
         NameBox.Text = workspace.State.Title;
-        RenamePanel.IsVisible = true;
+        _renameOverlay.Open();
         NameBox.Focus();
         NameBox.SelectAll();
     }
@@ -520,7 +638,7 @@ public sealed partial class MobileView : UserControl
     {
         var workspace = _renamed;
         _renamed = null;
-        RenamePanel.IsVisible = false;
+        _renameOverlay.Close();
         _top?.FocusManager?.Focus(null);
         var name = NameBox.Text?.Trim() ?? string.Empty;
 
@@ -561,7 +679,7 @@ public sealed partial class MobileView : UserControl
     {
         var confirmed = _confirmed;
         _confirmed = null;
-        ConfirmPanel.IsVisible = false;
+        _confirmOverlay.Close();
 
         if (isConfirmed)
         {
