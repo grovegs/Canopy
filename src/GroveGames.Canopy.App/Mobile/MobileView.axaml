@@ -94,14 +94,16 @@
       </Border>
     </Border>
     <Border x:Name="RenamePanel" Background="#B0000000" IsVisible="False">
-      <Border Classes="question">
-        <StackPanel Spacing="12">
-          <TextBlock Text="Rename" FontSize="18" FontWeight="Medium" />
+      <Border x:Name="RenameSheet" MaxWidth="480" CornerRadius="24,24,0,0" VerticalAlignment="Bottom" Background="{StaticResource RaisedBrush}">
+        <StackPanel Margin="16" Spacing="16">
+          <Panel>
+            <Button x:Name="KeepNameButton" Classes="round" AutomationProperties.Name="Close">
+              <Path Data="M1,1 L11,11 M11,1 L1,11" />
+            </Button>
+            <TextBlock Text="Rename" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
           <TextBox x:Name="NameBox" PlaceholderText="Automatic name" AutomationProperties.Name="Name" />
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,8,0,0">
-            <Button x:Name="KeepNameButton" Classes="wide" Content="Cancel" />
-            <Button x:Name="RenameButton" Grid.Column="1" Classes="wide accent" Content="Save" />
-          </Grid>
+          <Button x:Name="RenameButton" Classes="wide accent" Content="Save" />
         </StackPanel>
       </Border>
     </Border>

@@ -575,8 +575,8 @@ public sealed partial class MobileView : UserControl
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? pane.OccludedRect.Height : 0;
 
         var bottom = keyboard > 0 && !OperatingSystem.IsAndroid() ? Math.Max(safe.Bottom, keyboard) : safe.Bottom + keyboard;
-        ComputersHost.Padding = new Thickness(0, 0, 0, bottom);
-        ConfirmPanel.Padding = RenamePanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
+        ComputersHost.Padding = RenameSheet.Padding = new Thickness(0, 0, 0, bottom);
+        ConfirmPanel.Padding = Dialogs.Margin = new Thickness(0, 0, 0, keyboard > 0 ? bottom : 0);
 
         if (keyboard == 0 && OperatingSystem.IsIOS())
         {

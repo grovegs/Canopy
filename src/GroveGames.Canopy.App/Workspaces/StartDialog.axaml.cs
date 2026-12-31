@@ -164,6 +164,7 @@ internal sealed partial class StartDialog : UserControl
     private void AddCancel()
     {
         AddAction("Cancel", false, () => Close());
+        Actions.Children.FirstOrDefault()?.Classes.Add("cancel");
 
         if (PhoneActions.Children.Count == 2)
         {

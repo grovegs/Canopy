@@ -65,6 +65,7 @@ public sealed partial class ConnectPage : UserControl
         Body.Margin = default;
         Buttons.HorizontalAlignment = HorizontalAlignment.Right;
         Buttons.Children.Move(0, 1);
+        CancelButton.Classes.Add("cancel");
     }
 
     internal void UseThumbReach()
