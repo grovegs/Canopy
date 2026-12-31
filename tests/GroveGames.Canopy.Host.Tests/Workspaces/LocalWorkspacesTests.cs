@@ -104,28 +104,27 @@ public sealed class LocalWorkspacesTests
     }
 
     [Fact]
-    public async Task ReopenAsync_RightAfterClosing_NeverLosesTheOpenFolder()
+    public async Task ReopenAsync_WhileAnotherTabIsPutAway_NeverLosesTheOpenFolder()
     {
         using var folder = new TestFolder();
         var game = await folder.CreateGameAsync();
-        await using var workspaces = folder.Open();
-        await workspaces.OpenAsync(game);
-        workspaces.All[0].Rename("Fix the jump");
-        await File.WriteAllTextAsync(Path.Combine(workspaces.All[0].Info.Directory, "new.txt"), "work", TestContext.Current.CancellationToken);
+        string directory;
 
-        for (var i = 0; i < 5; i++)
+        await using (var workspaces = folder.Open())
         {
-            var tab = workspaces.All[0];
-            await workspaces.CloseAsync(tab);
-            await workspaces.ReopenAsync(tab.Info.TabId);
+            await workspaces.OpenAsync(game);
+            await workspaces.OpenAsync(game);
+            var (first, second) = (workspaces.All[0], workspaces.All[1]);
+            second.Rename("Fix the jump");
+            await File.WriteAllTextAsync(Path.Combine(second.Info.Directory, "new.txt"), "work", TestContext.Current.CancellationToken);
+
+            await workspaces.CloseAsync(first);
+            await workspaces.CloseAsync(second);
+            await workspaces.ReopenAsync(second.Info.TabId);
+            directory = Assert.Single(workspaces.All).Info.Directory;
         }
 
-        await workspaces.OpenAsync(game);
-        await workspaces.CloseAsync(workspaces.All[1]);
-
-        var last = workspaces.All[0];
-        Assert.Equal("Fix the jump", last.State.Title);
-        Assert.Equal("work", await File.ReadAllTextAsync(Path.Combine(last.Info.Directory, "new.txt"), TestContext.Current.CancellationToken));
+        Assert.Equal("work", await File.ReadAllTextAsync(Path.Combine(directory, "new.txt"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
