@@ -11,6 +11,7 @@ internal sealed partial class StartDialog : UserControl
 {
     private const double SheetRadius = 24;
     private const double SheetWidth = 480;
+    private const double SheetTitleSize = 20;
 
     private readonly bool _isTouch;
     private readonly GameFilter _filter;
@@ -38,6 +39,8 @@ internal sealed partial class StartDialog : UserControl
         if (isTouch)
         {
             Card.Margin = default;
+            Card.BorderThickness = default;
+            TitleText.FontSize = SheetTitleSize;
             Card.Width = double.NaN;
             Card.MaxWidth = SheetWidth;
             Card.CornerRadius = new CornerRadius(SheetRadius, SheetRadius, 0, 0);
@@ -58,6 +61,7 @@ internal sealed partial class StartDialog : UserControl
         {
             Open($"No project in {name}", "Canopy found none here or in the folders inside. The agent can still work there, for example to start a new game.");
             AddAction("Open it anyway", true, () => Choose(new RecentProject(name, directory, string.Empty, string.Empty)));
+            AddCancel();
             return;
         }
 
@@ -88,6 +92,8 @@ internal sealed partial class StartDialog : UserControl
         {
             AddAction(GitSetup.Label, false, () => SetupRequested?.Invoke(project));
         }
+
+        AddCancel();
     }
 
     public void ShowMessage(string title, string text)
@@ -136,7 +142,7 @@ internal sealed partial class StartDialog : UserControl
         TitleText.Text = title;
         BodyText.Text = text;
         Actions.Children.Clear();
-        CloseButton.IsVisible = true;
+        CloseButton.IsVisible = !_isTouch;
         FilterHost.IsVisible = false;
         ListScroller.IsVisible = false;
         NothingText.IsVisible = false;
@@ -165,6 +171,14 @@ internal sealed partial class StartDialog : UserControl
     {
         Close();
         ProjectChosen?.Invoke(project);
+    }
+
+    private void AddCancel()
+    {
+        if (_isTouch)
+        {
+            AddAction("Cancel", false, () => Close());
+        }
     }
 
     private void AddAction(string label, bool isPrimary, Action action)

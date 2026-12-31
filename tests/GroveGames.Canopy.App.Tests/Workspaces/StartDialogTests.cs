@@ -62,11 +62,25 @@ public sealed class StartDialogTests
         });
     }
 
-    private static Task RunAsync(Action<StartDialog> test)
+    [Fact]
+    public Task Cancel_OnAPhone_TakesThePlaceOfTheCross()
+    {
+        return RunAsync(dialog =>
+        {
+            dialog.ShowAlreadyOpen(new RecentProject("Game", "/work/Game", string.Empty, string.Empty), 1, string.Empty, canSetUp: true);
+            Assert.False(Find(dialog, "Close").IsEffectivelyVisible);
+
+            Click(Find(dialog, "Cancel"));
+
+            Assert.False(dialog.IsVisible);
+        }, isTouch: true);
+    }
+
+    private static Task RunAsync(Action<StartDialog> test, bool isTouch = false)
     {
         return HeadlessApplication.RunAsync(() =>
         {
-            var dialog = new StartDialog(isTouch: false);
+            var dialog = new StartDialog(isTouch);
             var window = new Window { Width = 500, Height = 800, Content = dialog };
             window.Show();
             test(dialog);
