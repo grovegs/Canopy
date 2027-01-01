@@ -39,10 +39,10 @@ public sealed class PictureLinkTests
             _socket.Send(MemoryMarshal.AsBytes(new ReadOnlySpan<GameMessage>(in message)));
         }
 
-        public void SendPicture(byte[] picture)
+        public void SendPicture(byte[] picture, int? length = null)
         {
-            Send(new GameMessage(GameMessageKind.Picture, (uint)picture.Length, 0, 0, 0, 0));
-            _socket.Send(picture);
+            var message = new GameMessage(GameMessageKind.Picture, (uint)(length ?? picture.Length), 0, 0, 0, 0);
+            _socket.Send([.. MemoryMarshal.AsBytes(new ReadOnlySpan<GameMessage>(in message)), .. picture]);
         }
 
         public GameMessage? Read()
@@ -160,10 +160,10 @@ public sealed class PictureLinkTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(100)]
-    [InlineData(int.MaxValue)]
-    public void Read_BrokenPicture_LeavesTheGame(int length)
+    [InlineData(0, 0)]
+    [InlineData(100, 100)]
+    [InlineData(int.MaxValue, 0)]
+    public void Read_BrokenPicture_LeavesTheGame(int length, int sent)
     {
         using var folder = new TestFolder(usesPort: true);
         using var link = folder.CreateLink();
@@ -171,11 +171,9 @@ public sealed class PictureLinkTests
         using var game = new TestGame(folder);
         Greet(game);
 
-        game.Send(new GameMessage(GameMessageKind.Picture, (uint)length, 0, 0, 0, 0));
-        game.Send(new GameMessage(GameMessageKind.Surfaces, Width, Height, 0, 0, 0));
-        game.SendPicture(CreatePicture());
+        game.SendPicture(new byte[sent], length);
 
-        Assert.Null(ReadToEnd(game));
+        Assert.Null(game.Read());
         Assert.False(link.HasFrame);
     }
 
@@ -247,17 +245,5 @@ public sealed class PictureLinkTests
         }
 
         Assert.Equal(before, allocated);
-    }
-
-    private static GameMessage? ReadToEnd(TestGame game)
-    {
-        try
-        {
-            return game.Read();
-        }
-        catch (SocketException)
-        {
-            return null;
-        }
     }
 }
