@@ -6,6 +6,7 @@
     <AssemblyName>Canopy</AssemblyName>
     <IsPackable>false</IsPackable>
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ApplicationId>com.grovegames.canopy</ApplicationId>
     <ApplicationTitle>Canopy</ApplicationTitle>
@@ -19,13 +20,6 @@
     <ApplicationId>com.grovegames.canopy.dev</ApplicationId>
     <ApplicationTitle>Canopy Dev</ApplicationTitle>
     <AppIcon>AppIconDev</AppIcon>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">
-    <ValidateXcodeVersion>false</ValidateXcodeVersion>
-    <MtouchLink>SdkOnly</MtouchLink>
-    <Registrar>dynamic</Registrar>
-    <MtouchExtraArgs>--registrar:dynamic</MtouchExtraArgs>
   </PropertyGroup>
 
   <ItemGroup>
