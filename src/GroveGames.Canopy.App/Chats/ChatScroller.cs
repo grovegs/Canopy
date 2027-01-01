@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using GroveGames.Canopy.App.Motions;
 
 namespace GroveGames.Canopy.App.Chats;
 
@@ -15,7 +16,6 @@ internal sealed class ChatScroller : ScrollViewer
     private const double LongestGlide = 0.7;
     private const double GlideSpeed = 12000;
     private const double Stiffness = 14;
-    private const double Resistance = 0.55;
     private const double FastestBounce = 3000;
 
     private readonly TimeProvider _timeProvider;
@@ -143,7 +143,7 @@ internal sealed class ChatScroller : ScrollViewer
 
         _bounceStart ??= time;
         var elapsed = (time - _bounceStart.Value).TotalSeconds;
-        var shift = (_bounceFrom + ((_bounceSpeed + (Stiffness * _bounceFrom)) * elapsed)) * Math.Exp(-Stiffness * elapsed);
+        var shift = Elastic.Settle(_bounceFrom, _bounceSpeed, Stiffness, elapsed);
 
         if ((elapsed > 1 / Stiffness && Math.Abs(shift) < 0.5) || !RequestFrame(MoveBack))
         {
@@ -178,19 +178,6 @@ internal sealed class ChatScroller : ScrollViewer
         _held = Offset.Y;
     }
 
-    private double Stretch(double pull)
-    {
-        var height = Math.Max(1, Viewport.Height);
-        return Math.CopySign(height * (1 - (1 / ((Math.Abs(pull) * Resistance / height) + 1))), pull);
-    }
-
-    private double Unstretch(double shift)
-    {
-        var height = Math.Max(1, Viewport.Height);
-        var size = Math.Min(Math.Abs(shift), height * 0.9);
-        return Math.CopySign(height * size / (height - size) / Resistance, shift);
-    }
-
     private void OnFlingStarting(object? sender, ScrollGestureInertiaStartingEventArgs e)
     {
         _fling = e.Id;
@@ -222,7 +209,7 @@ internal sealed class ChatScroller : ScrollViewer
         if (_isBouncing)
         {
             _isBouncing = false;
-            _pull = Unstretch(Shift);
+            _pull = Elastic.Unstretch(Shift, Math.Max(1, Viewport.Height));
         }
 
         if (_pull == 0)
@@ -255,7 +242,7 @@ internal sealed class ChatScroller : ScrollViewer
         }
 
         _hasMoved = false;
-        _shift.Y = -Stretch(_pull);
+        _shift.Y = -Elastic.Stretch(_pull, Math.Max(1, Viewport.Height));
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)

@@ -9,7 +9,11 @@ public sealed class Motion
 {
     public static readonly AttachedProperty<Motion?> CurrentProperty = AvaloniaProperty.RegisterAttached<Motion, Control, Motion?>("Current", inherits: true);
 
+    private const double Stiffness = 22;
+    private const int SpringFrames = 20;
+
     private static readonly SplineEasing s_easing = new(0.32, 0.72, 0, 1);
+    private static readonly LinearEasing s_linear = new();
 
     private readonly TimeProvider _timeProvider;
     private readonly Func<bool> _isAllowed;
@@ -70,6 +74,39 @@ public sealed class Motion
     internal void Move(Visual visual, Vector3D from, Vector3D to, TimeSpan duration)
     {
         Animate(visual, "Translation", from, to, duration);
+    }
+
+    internal static void Place(Visual visual, Vector3D offset)
+    {
+        ElementComposition.GetElementVisual(visual)?.Translation = offset;
+    }
+
+    internal void Spring(Visual visual, Vector3D from, Vector3D to, Vector3D speed, TimeSpan duration)
+    {
+        if (ElementComposition.GetElementVisual(visual) is not { } target)
+        {
+            return;
+        }
+
+        var animation = target.Compositor.CreateVector3DKeyFrameAnimation();
+        animation.Duration = duration;
+
+        for (var frame = 0; frame < SpringFrames; frame++)
+        {
+            var progress = (float)frame / SpringFrames;
+            var seconds = duration.TotalSeconds * progress;
+            var x = Elastic.Settle(from.X - to.X, speed.X, Stiffness, seconds);
+            var y = Elastic.Settle(from.Y - to.Y, speed.Y, Stiffness, seconds);
+            animation.InsertKeyFrame(progress, new Vector3D(to.X + x, to.Y + y, 0), s_linear);
+        }
+
+        animation.InsertKeyFrame(1, to, s_linear);
+        target.StartAnimation("Translation", animation);
+    }
+
+    internal static double LimitSpeed(double distance, double speed)
+    {
+        return distance < 0 ? Math.Min(speed, -distance * Stiffness) : Math.Max(speed, -distance * Stiffness);
     }
 
     internal void Resize(Visual visual, Point origin, double from, double to, TimeSpan duration)

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GroveGames.Canopy.App.Computers;
 using GroveGames.Canopy.App.Examples;
+using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;
 using GroveGames.Canopy.Host.Agents;
@@ -21,8 +22,6 @@ public sealed partial class MobileView : UserControl
     private const double HomeIndicatorOverlap = 12;
     private const double MinWidthForBoth = 640;
     private const double MinHeightForBoth = 480;
-    private const double EdgeWidth = 28;
-    private const double SwipeLength = 80;
     private const int FirstFrames = 2;
     private static readonly TimeSpan s_longAway = TimeSpan.FromSeconds(10);
 
@@ -54,7 +53,6 @@ public sealed partial class MobileView : UserControl
     private Action? _confirmed;
     private TopLevel? _top;
     private DateTimeOffset _leftAt;
-    private Point? _swipeStart;
     private bool _isGameShown;
     private bool _isAway;
     private bool _isTyping;
@@ -95,6 +93,7 @@ public sealed partial class MobileView : UserControl
         TopLevel.SetAutoSafeAreaPadding(this, false);
         Pages.Children.AddRange([_home, _computerPage, _settings]);
         ComputersList.Child = _sheet;
+        ComputersHost.Margin = ConnectSheet.Margin = new Thickness(0, 0, 0, -Overlay.SheetReserve);
         ConnectSheet.Child = _connectPage;
         CloseComputersButton.Click += (_, _) => ShowComputers(false);
         ConnectionHost.Child = _connection;
@@ -129,7 +128,13 @@ public sealed partial class MobileView : UserControl
         computers.Changed += () => Dispatcher.Post(Refresh);
         SizeChanged += OnSizeChanged;
         Pages.AddHandler(PointerPressedEvent, OnPagePressed, RoutingStrategies.Tunnel);
-        Pages.AddHandler(PointerReleasedEvent, OnPageReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var swipe = new SwipeRecognizer(isHorizontal: true, CanSwipe, StartSwipe);
+        swipe.Moved += _slide.MoveTo;
+        swipe.Released += EndSwipe;
+        swipe.Cancelled += () => EndSwipe(double.NegativeInfinity);
+        GestureRecognizers.Add(swipe);
+        _computersOverlay.CloseBySwipe(() => ShowComputers(false));
+        _connectOverlay.CloseBySwipe(_connectPage.Close);
         Refresh();
     }
 
@@ -516,7 +521,7 @@ public sealed partial class MobileView : UserControl
 
     private void Show(Control view, MobilePage page)
     {
-        view.IsVisible = view == page.View || _slide.IsLeaving(view);
+        view.IsVisible = view == page.View || _slide.IsLeaving(view) || _slide.IsBelow(view);
     }
 
     private void ShowConnection()
@@ -718,7 +723,7 @@ public sealed partial class MobileView : UserControl
             bottom = Math.Max(0, bottom - HomeIndicatorOverlap);
         }
 
-        ComputersHost.Padding = ConnectSheet.Padding = new Thickness(0, 0, 0, bottom);
+        ComputersHost.Padding = ConnectSheet.Padding = new Thickness(0, 0, 0, bottom + Overlay.SheetReserve);
         ComputersPanel.Padding = ConnectPanel.Padding = new Thickness(0, safe.Top, 0, 0);
         _isTyping = keyboard > 0;
         Screen.Margin = new Thickness(safe.Left, safe.Top, safe.Right, bottom);
@@ -732,27 +737,45 @@ public sealed partial class MobileView : UserControl
         Refresh();
     }
 
-    private void OnPageReleased(object? sender, PointerReleasedEventArgs e)
+    private bool CanSwipe(object? source)
     {
-        if (_swipeStart is not { } start)
+        return _page is { Depth: 1 }
+            && !_slide.IsMoving
+            && source is Visual pressed
+            && (pressed == this || Screen.IsVisualAncestorOf(pressed))
+            && pressed.FindAncestorOfType<TextBox>(includeSelf: true) is null
+            && pressed.FindAncestorOfType<IGameView>(includeSelf: true) is null
+            && !Pages.Children.OfType<WorkspacesPane>().Any(static pane => pane.IsHistoryOpen);
+    }
+
+    private bool StartSwipe()
+    {
+        if (_page is not { Depth: 1 } page || _slide.IsMoving)
         {
-            return;
+            return false;
         }
 
-        _swipeStart = null;
-        var moved = e.GetPosition(this) - start;
+        Control below = Shown is null ? Welcome : _home;
+        below.IsVisible = true;
 
-        if (moved.X >= SwipeLength && Math.Abs(moved.Y) < moved.X / 2)
+        if (!_slide.Follow(this, page.HasBar ? [page.View, Bar] : [page.View], [below]))
         {
-            GoBack();
+            below.IsVisible = false;
+            return false;
         }
+
+        _home.Margin = default;
+        ShowHome();
+        return true;
+    }
+
+    private void EndSwipe(double speed)
+    {
+        _slide.Release(this, speed, () => GoBack(), Refresh);
     }
 
     private void OnPagePressed(object? sender, PointerPressedEventArgs e)
     {
-        var position = e.GetPosition(this);
-        _swipeStart = position.X <= EdgeWidth && !IsOnGame ? position : null;
-
         if (_isTyping && e.Source is Visual pressed && pressed.FindAncestorOfType<TextBox>(includeSelf: true) is null && pressed.FindAncestorOfType<Button>(includeSelf: true) is null)
         {
             _top?.FocusManager?.Focus(null);
