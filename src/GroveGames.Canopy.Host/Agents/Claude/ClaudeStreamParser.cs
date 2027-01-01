@@ -217,8 +217,14 @@ internal sealed class ClaudeStreamParser
         }
 
         var reason = AgentJson.GetString(root, "terminal_reason"u8);
-        var wasInterrupted = reason is not null && reason.StartsWith("aborted", StringComparison.Ordinal);
-        var isError = !wasInterrupted && root.TryGetProperty("is_error"u8, out var error) && error.ValueKind == JsonValueKind.True;
+
+        if (reason is not null && reason.StartsWith("aborted", StringComparison.Ordinal))
+        {
+            output.Add(AgentEvent.TurnInterrupted());
+            return;
+        }
+
+        var isError = root.TryGetProperty("is_error"u8, out var error) && error.ValueKind == JsonValueKind.True;
         var text = isError ? AgentJson.GetString(root, "result"u8) ?? "The agent stopped because of an error." : string.Empty;
         output.Add(AgentEvent.TurnCompleted(isError, text));
     }

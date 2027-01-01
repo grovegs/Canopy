@@ -945,6 +945,76 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
+    public Task SendNow_Twice_StopsTheAgentOnce()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            agent.Session.TakeMessages();
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Send(window, "second");
+            await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
+
+            Click(window, "Send now");
+            Click(window, "Send now");
+            agent.Session.Raise(AgentEvent.TextReceived("Half done."));
+            agent.Session.Raise(AgentEvent.MessageCompleted());
+            agent.Session.Raise(AgentEvent.TurnInterrupted());
+            await WaitForAsync(() => VisibleText(window).Contains("Half done."));
+            Click(window, "Send now");
+            agent.Session.Read("second");
+
+            await WaitForAsync(() => GetWaiting(window).Length == 0);
+            Assert.Equal(["send first", "give second", "interrupt"], agent.Session.Calls);
+            Assert.Contains("Thinking…", VisibleText(window));
+        });
+    }
+
+    [Fact]
+    public Task SendNow_MessageReadBeforeTheStop_GoesOutAgain()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            agent.Session.TakeMessages();
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Send(window, "second");
+            await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
+
+            Click(window, "Send now");
+            agent.Session.Read("second");
+            agent.Session.Raise(AgentEvent.TurnInterrupted());
+
+            await WaitForAsync(() => agent.Session.Calls.Count == 4);
+            Assert.Equal(["send first", "give second", "interrupt", "send second"], agent.Session.Calls);
+            var shown = VisibleText(window);
+            Assert.Equal(shown.IndexOf("second"), shown.LastIndexOf("second"));
+        });
+    }
+
+    [Fact]
+    public Task Stop_AfterSendNow_LeavesTheAgentStopped()
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            agent.Session.TakeMessages();
+            Send(window, "first");
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            Send(window, "second");
+            await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
+
+            Click(window, "Send now");
+            agent.Session.Read("second");
+            await WaitForAsync(() => GetWaiting(window).Length == 0);
+            window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "StopButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            agent.Session.Raise(AgentEvent.TurnInterrupted());
+
+            await WaitForAsync(() => !VisibleText(window).Contains("Stopping…"));
+            Assert.Equal(["send first", "give second", "interrupt", "interrupt"], agent.Session.Calls);
+        });
+    }
+
+    [Fact]
     public Task Permission_AfterAScrolledOne_ShowsItsStart()
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
