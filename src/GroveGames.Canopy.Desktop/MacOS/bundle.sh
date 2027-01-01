@@ -13,6 +13,9 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 dotnet publish "$project" -c Release -r osx-arm64 -o "$app/Contents/MacOS" --nologo -v q ${VERSION:+-p:Version="$VERSION"}
 rm -rf "$app/Contents/MacOS/Canopy.dSYM"
 rm -f "$app"/Contents/MacOS/*.pdb
+for library in "$app"/Contents/MacOS/*.dylib; do
+  lipo "$library" -thin arm64 -output "$library"
+done
 cp "$project/MacOS/Info.plist" "$app/Contents/Info.plist"
 cp "$project/MacOS/$icon.icns" "$app/Contents/Resources/Canopy.icns"
 plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"

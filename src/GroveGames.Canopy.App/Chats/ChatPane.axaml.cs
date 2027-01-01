@@ -27,6 +27,7 @@ public sealed partial class ChatPane : UserControl
     private const double EndDistance = 120;
     private const double LostHeight = 40;
     private const double OpenRowSpacing = 4;
+    private const int MessagesAtOnce = 20;
     private const double ClosedInputInset = -4;
     private const double TouchLostHeight = 52;
     private const string NewIcon = "M13,9 V13 A1,1 0 0 1 12,14 H3 A1,1 0 0 1 2,13 V4 A1,1 0 0 1 3,3 H7 M6.5,9.5 L7,7.3 L12.3,2 L14,3.7 L8.7,9 Z";
@@ -461,7 +462,7 @@ public sealed partial class ChatPane : UserControl
             }
             else
             {
-                shown.Add(CreateMessage(message));
+                shown.Add(i < messages.Count - MessagesAtOnce ? new LateMessage(message, CreateMessage) : CreateMessage(message));
             }
 
             if (i > 0)
@@ -516,7 +517,7 @@ public sealed partial class ChatPane : UserControl
 
     private bool IsAtEnd()
     {
-        return Scroller.Offset.Y + Scroller.Viewport.Height >= Scroller.Extent.Height - 40;
+        return Scroller.Offset.Y + Scroller.Viewport.Height >= Scroller.Extent.Height - MessagesPanel.EndDistance;
     }
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
@@ -531,7 +532,7 @@ public sealed partial class ChatPane : UserControl
 
         var end = Scroller.Offset.Y - e.OffsetDelta.Y + Scroller.Viewport.Height - e.ViewportDelta.Y;
 
-        if (end >= Scroller.Extent.Height - e.ExtentDelta.Y - 40)
+        if (end >= Scroller.Extent.Height - e.ExtentDelta.Y - MessagesPanel.EndDistance)
         {
             Dispatcher.Post(Scroller.ScrollToEnd, DispatcherPriority.Loaded);
         }

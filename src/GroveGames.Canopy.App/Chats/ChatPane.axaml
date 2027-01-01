@@ -30,7 +30,7 @@
 
     <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto,Auto" IsVisible="False">
       <chats:ChatScroller x:Name="Scroller">
-        <StackPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,24" Spacing="16" />
+        <chats:MessagesPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,24" Spacing="16" />
       </chats:ChatScroller>
       <Border x:Name="TopFade" Height="24" VerticalAlignment="Top" Background="{StaticResource FadeDownBrush}" IsHitTestVisible="False" IsVisible="False" />
       <Border Height="24" VerticalAlignment="Bottom" Background="{StaticResource FadeUpBrush}" IsHitTestVisible="False" />
