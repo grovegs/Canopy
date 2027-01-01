@@ -16,18 +16,32 @@ concurrency:
 
 jobs:
   format:
-    name: Format
-    uses: grovegs/workflows/.github/workflows/package-format.yml@v2
+    name: Format Package
+    uses: grovegs/workflows/.github/workflows/package-format.yml@v3
     with:
       runs-on: ubuntu-latest
       files: "**/*.{json,md}"
       dotnet-project: .
       global-json-file: global.json
       unity-package: src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy
+    secrets:
+      client-id: ${{ secrets.CLIENT_ID }}
+      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+  check:
+    name: Check Package
+    needs: format
+    if: needs.format.outputs.committed != 'true'
+    uses: grovegs/workflows/.github/workflows/package-checks.yml@v3
+    with:
+      runs-on: ubuntu-latest
+      unity-package: src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy
 
   test:
     name: Test
-    uses: grovegs/workflows/.github/workflows/package-tests.yml@v2
+    needs: format
+    if: needs.format.outputs.committed != 'true'
+    uses: grovegs/workflows/.github/workflows/package-tests.yml@v3
     with:
       runs-on: macos-latest
       dotnet-test-project: '["tests/GroveGames.Canopy.Host.Tests", "tests/GroveGames.Canopy.Server.Tests", "tests/GroveGames.Canopy.App.Tests", "tests/GroveGames.Canopy.Desktop.Tests"]'
@@ -35,14 +49,16 @@ jobs:
 
   installers:
     name: Installers
+    needs: format
+    if: needs.format.outputs.committed != 'true'
     uses: ./.github/workflows/installers.yml
     with:
       version: 0.0.0-check
 
   checks-passed:
     name: Checks Passed
-    needs: [format, test, installers]
-    if: always()
+    needs: [format, check, test, installers]
+    if: always() && needs.format.outputs.committed != 'true'
     runs-on: ubuntu-latest
 
     steps:
