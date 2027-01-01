@@ -523,16 +523,14 @@ public sealed partial class ChatPane : UserControl
         }
     }
 
-    private static Control CreateMessage(ChatMessage message)
+    private Control CreateMessage(ChatMessage message)
     {
         switch (message.Kind)
         {
             case ChatMessageKind.User:
-                var text = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap };
-                text.Classes.Add("paragraph");
-                var bubble = new Border { Child = text };
-                bubble.Classes.Add("user");
-                return bubble;
+                var sent = new SentMessage(message.Text, _isTouch, () => _isUsable && _edited is null);
+                sent.EditRequested += WriteAgain;
+                return sent;
             case ChatMessageKind.Result:
                 var result = new ChatText { Text = message.Text, TextWrapping = TextWrapping.Wrap };
                 result.Classes.Add("secondary");
@@ -546,6 +544,13 @@ public sealed partial class ChatPane : UserControl
                 view.SetText(message.Text);
                 return view;
         }
+    }
+
+    private void WriteAgain(string text)
+    {
+        Input.Text = string.IsNullOrWhiteSpace(Input.Text) ? text : $"{Input.Text}\n{text}";
+        Input.CaretIndex = Input.Text.Length;
+        Input.Focus();
     }
 
     private void CompleteReply()

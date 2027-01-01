@@ -1333,6 +1333,55 @@ public sealed class ChatPaneTests
         });
     }
 
+    [Theory]
+    [InlineData("make it higher", "make it higher")]
+    [InlineData("like this\n\nFiles: jump.png", "like this")]
+    public Task Sent_EditAndSendAgain_PutsTheTextIntoTheBoxAndKeepsTheDraft(string sent, string written)
+    {
+        return RunAsync(AgentStatus.Ready, async (window, agent) =>
+        {
+            Send(window, sent);
+            await WaitForAsync(() => agent.Session.Calls.Count == 1);
+            var input = window.GetLogicalDescendants().OfType<TextBox>().Single();
+            input.Text = "a draft";
+            window.UpdateLayout();
+            var message = window.GetLogicalDescendants().OfType<SentMessage>().Single();
+            message.ContextFlyout!.ShowAt(message);
+            var rows = ((Panel)((Flyout)message.ContextFlyout).Content!).Children.OfType<CommandRow>().ToArray();
+
+            rows.Single(static row => row.Label == "Copy").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await WaitForAsync(() => !message.ContextFlyout.IsOpen);
+            rows.Single(static row => row.Label == "Edit and send again").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(sent, await window.Clipboard!.TryGetTextAsync());
+            Assert.Equal($"a draft\n{written}", input.Text);
+            Assert.Single(agent.Session.Calls);
+        });
+    }
+
+    [Fact]
+    public Task Sent_Held_OpensTheMenuWithoutCoveringTheMessage()
+    {
+        return HeadlessApplication.RunAsync(async () =>
+        {
+            var message = new SentMessage("make it higher", true, static () => true) { Margin = new Thickness(0, 100, 20, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            var window = new Window { Width = 400, Height = 700, Content = message };
+            window.Show();
+            window.UpdateLayout();
+            var bounds = new Rect(message.TranslatePoint(default, window)!.Value, message.Bounds.Size);
+
+            using var finger = window.TouchBegin(bounds.Center);
+            await WaitForAsync(() => message.ContextFlyout!.IsOpen);
+            window.TouchEnd(finger, bounds.Center);
+
+            Assert.True(message.ContextFlyout!.IsOpen);
+            var menu = (Control)((Flyout)message.ContextFlyout).Content!;
+            await WaitForAsync(() => menu.Bounds.Height > 0);
+            Assert.True(window.PointToClient(menu.PointToScreen(default)).Y > bounds.Bottom);
+            window.Close();
+        });
+    }
+
     [Fact]
     public Task Waiting_SeveralMessages_StackUntilOpened()
     {
