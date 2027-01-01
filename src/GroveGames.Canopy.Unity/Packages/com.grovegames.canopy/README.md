@@ -10,6 +10,6 @@ https://github.com/grovegs/Canopy.git#upm/v0.6.0-dev
 
 There is nothing to set up, and nothing changes in the game while Canopy is closed. The package works only in the Editor and adds nothing to builds.
 
-Canopy opens the Editor with `-canopyHidden`, which keeps it out of sight. An Editor you open yourself stays visible.
+Canopy opens the Editor with `-canopyHidden`, and in batch mode on Windows and Linux, which keeps it out of sight. An Editor you open yourself stays visible.
 
-Requires macOS and the Input System package.
+Requires Unity 6 or later on macOS, Windows or Linux, and the Input System package. On Windows and Linux the graphics card needs compute shaders, which nearly all have.

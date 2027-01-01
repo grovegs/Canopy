@@ -809,7 +809,7 @@ public sealed class UnityCli : IEngine
 
         if (_command is null)
         {
-            _command = LoginShell.Find(CommandName, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".unity", "bin"));
+            _command = LoginShell.Find(CommandName, LoginShell.AddUserFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".unity", "bin")));
         }
 
         return _command is not null;

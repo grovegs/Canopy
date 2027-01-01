@@ -38,7 +38,7 @@ dotnet test
 dotnet run --project src/GroveGames.Canopy.Desktop -- sandbox/HtmlGame
 ```
 
-`sandbox/HtmlGame` is a small game to try things with. For a Unity project use `sandbox/UnityApplication`, on a Mac with the [Unity CLI](https://docs.unity.com/en-us/unity-cli).
+`sandbox/HtmlGame` is a small game to try things with. For a Unity project use `sandbox/UnityApplication`, with the [Unity CLI](https://docs.unity.com/en-us/unity-cli).
 
 Some parts need more:
 
@@ -78,7 +78,7 @@ Unreal, GameMaker, Defold, your own engine, another coding agent: all are welcom
 
 The picture can come in two ways. If the engine can share it on the graphics card, as Unity does on a Mac, that is the fastest. Otherwise send every picture as NV12, the format video encoders take: a header of 16 bytes, one byte of light for each pixel, then one pair of color bytes for every four pixels, in BT.601 video range. `Nv12Picture` writes the header and checks what arrives. Convert the colors on the graphics card if you can, and never send JPEG or PNG: making and reading them is too slow for 60 pictures a second.
 
-`Html` is the easiest one to read first, because it needs no engine. `Godot` shows a game that sends its picture over a socket, `Unity` one that shares it on the graphics card.
+`Html` is the easiest one to read first, because it needs no engine. `Godot` shows a game that sends its picture over a socket, `Unity` does both: it shares the picture on the graphics card on a Mac, and sends NV12 elsewhere.
 
 **An agent** here is a coding agent for the command line, such as Claude Code or Codex, not a model such as Claude Opus or GPT. People install it and sign in to it themselves, and it asks before it does something. If it speaks the [Agent Client Protocol](https://agentclientprotocol.com), it is mostly an entry in `AcpAgentInfo` and a line in `CanopyApplication`. If not, it implements `IAgent`, as `ClaudeAgent` does. Record what the real tool sends, and test against the recording.
 

@@ -53,8 +53,10 @@ So Canopy keeps what a person still has to do, and moves the rest out of the way
 | Engine              | macOS (Apple silicon) | Windows | Linux |
 | ------------------- | :-------------------: | :-----: | :---: |
 | HTML games          |           ✓           |    ✓    |   ✓   |
-| Unity 6             |           ✓           |         |       |
+| Unity 6             |           ✓           |  ✓ \*   | ✓ \*  |
 | Godot 4.6 and later |           ✓           |    ✓    |   ✓   |
+
+\* New. It works from opening the project to closing it, but was only tried on machines without a graphics card, so we cannot say how fast it is. [Tell us](https://github.com/grovegs/Canopy/issues) how it runs on yours.
 
 ### Coding agents
 
