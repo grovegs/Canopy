@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Engines;
+using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Engines.Unity;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Unity;

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Styling;
 
 namespace GroveGames.Canopy.App.Tests;

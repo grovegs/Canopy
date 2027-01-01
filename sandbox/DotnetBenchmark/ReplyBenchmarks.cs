@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Avalonia.Controls;
 using BenchmarkDotNet.Attributes;
 using GroveGames.Canopy.App.Chats;

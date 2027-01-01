@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using GroveGames.Canopy.Host.Games;
 using static GroveGames.Canopy.Host.Video.AppleMedia;

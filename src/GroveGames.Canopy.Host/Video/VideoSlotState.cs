@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Video;
+namespace GroveGames.Canopy.Host.Video;
 
 internal enum VideoSlotState
 {

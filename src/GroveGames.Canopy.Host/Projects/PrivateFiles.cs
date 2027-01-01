@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Projects;
+namespace GroveGames.Canopy.Host.Projects;
 
 internal static class PrivateFiles
 {

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Projects;
+namespace GroveGames.Canopy.Host.Projects;
 
 internal sealed class IgnoreTemplates
 {

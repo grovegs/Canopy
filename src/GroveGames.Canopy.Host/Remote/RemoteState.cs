@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.Host.Remote;

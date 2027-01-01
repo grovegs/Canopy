@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Games;
+namespace GroveGames.Canopy.Host.Games;
 
 public interface IGameStream
 {

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Projects;
+namespace GroveGames.Canopy.Host.Projects;
 
 public readonly struct SavedWork
 {

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Workspaces;
+namespace GroveGames.Canopy.Host.Workspaces;
 
 internal sealed class WorkspaceActions
 {

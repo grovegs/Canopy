@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using GroveGames.Canopy.Host.Games;
 using static GroveGames.Canopy.Host.Video.AppleMedia;
 

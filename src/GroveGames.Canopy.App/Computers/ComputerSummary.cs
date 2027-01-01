@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Remote;
+using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
 
 namespace GroveGames.Canopy.App.Computers;

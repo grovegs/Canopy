@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using System.Net.WebSockets;
 
 namespace GroveGames.Canopy.Host.Remote;

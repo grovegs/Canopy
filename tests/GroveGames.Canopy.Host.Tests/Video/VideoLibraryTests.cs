@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Tests.Video;

@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Net;
 using GroveGames.Canopy.Host.Projects;
 using GroveGames.Canopy.Host.Remote;

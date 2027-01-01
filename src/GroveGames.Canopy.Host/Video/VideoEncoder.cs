@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Video;
+namespace GroveGames.Canopy.Host.Video;
 
 // One frame can wait while another is encoded.
 internal sealed class VideoEncoder : IVideoEncoder

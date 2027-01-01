@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Engines.Godot;
+using GroveGames.Canopy.Host.Engines.Godot;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Godot;
 

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Engines.Html;
+namespace GroveGames.Canopy.Host.Engines.Html;
 
 internal static class HtmlFiles
 {

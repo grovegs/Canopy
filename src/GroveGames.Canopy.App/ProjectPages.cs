@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App;
+namespace GroveGames.Canopy.App;
 
 internal static class ProjectPages
 {

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Workspaces;
+namespace GroveGames.Canopy.App.Workspaces;
 
 internal static class GitSetup
 {

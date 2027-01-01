@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.App.Examples;
+using GroveGames.Canopy.App.Examples;
 using GroveGames.Canopy.Host.Agents;
 
 namespace GroveGames.Canopy.App.Tests.Examples;

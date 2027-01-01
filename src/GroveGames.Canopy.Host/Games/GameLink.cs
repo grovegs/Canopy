@@ -1,4 +1,4 @@
-﻿using System.Net.Sockets;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using GroveGames.Canopy.Host.Projects;
 

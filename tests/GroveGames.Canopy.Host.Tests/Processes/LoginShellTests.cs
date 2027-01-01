@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Processes;
+using GroveGames.Canopy.Host.Processes;
 
 namespace GroveGames.Canopy.Host.Tests.Processes;
 

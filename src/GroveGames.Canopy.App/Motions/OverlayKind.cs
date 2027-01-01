@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Motions;
+namespace GroveGames.Canopy.App.Motions;
 
 internal enum OverlayKind
 {

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Unity
+namespace GroveGames.Canopy.Unity
 {
     internal enum GameMessageKind : uint
     {

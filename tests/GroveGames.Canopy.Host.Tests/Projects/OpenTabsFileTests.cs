@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Projects;
+using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Tests.Projects;
 

@@ -1,4 +1,4 @@
-﻿using Avalonia.Automation;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using GroveGames.Canopy.App.Motions;
 using GroveGames.Canopy.App.Workspaces;

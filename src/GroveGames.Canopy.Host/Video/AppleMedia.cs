@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Video;

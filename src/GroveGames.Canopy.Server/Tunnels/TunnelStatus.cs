@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Server.Tunnels;
+namespace GroveGames.Canopy.Server.Tunnels;
 
 public enum TunnelStatus
 {

@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Workspaces;
 

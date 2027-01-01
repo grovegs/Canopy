@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Agents;
+namespace GroveGames.Canopy.Host.Agents;
 
 public enum AgentPermissionAnswer
 {

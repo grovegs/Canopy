@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Examples;
+namespace GroveGames.Canopy.App.Examples;
 
 internal enum ExampleChange
 {

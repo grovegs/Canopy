@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using GroveGames.Canopy.Host.Engines.Unity;
 using GroveGames.Canopy.Host.Games;

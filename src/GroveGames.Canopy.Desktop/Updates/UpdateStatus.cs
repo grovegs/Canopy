@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Desktop.Updates;
+namespace GroveGames.Canopy.Desktop.Updates;
 
 internal enum UpdateStatus
 {

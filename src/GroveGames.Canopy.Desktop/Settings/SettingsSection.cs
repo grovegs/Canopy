@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Desktop.Settings;
+namespace GroveGames.Canopy.Desktop.Settings;
 
 internal enum SettingsSection
 {

@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using GroveGames.Canopy.App.Chats;
 

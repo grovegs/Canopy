@@ -1,4 +1,4 @@
-﻿using System.Formats.Tar;
+using System.Formats.Tar;
 using System.IO.Compression;
 using GroveGames.Canopy.Host.Processes;
 using GroveGames.Canopy.Host.Projects;
