@@ -20,12 +20,12 @@ public sealed class AgentUsageTests
     }
 
     [Fact]
-    public void GetLeft_WindowHasEnded_IsFullAgain()
+    public void GetUsed_WindowHasEnded_StartsAgain()
     {
         var reset = new DateTimeOffset(2026, 12, 30, 19, 0, 0, TimeSpan.Zero);
         var meter = new AgentMeter("5 hours", string.Empty, 90.4, reset);
 
-        Assert.Equal((10, 100), (meter.GetLeft(reset.AddSeconds(-1)), meter.GetLeft(reset)));
-        Assert.Equal(0, new AgentMeter("Week", string.Empty, 130, null).GetLeft(reset));
+        Assert.Equal((90, 0), (meter.GetUsed(reset.AddSeconds(-1)), meter.GetUsed(reset)));
+        Assert.Equal(100, new AgentMeter("Week", string.Empty, 130, null).GetUsed(reset));
     }
 }
