@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using GroveGames.Canopy.App.Games;
 using GroveGames.Canopy.Host.Remote;
 using GroveGames.Canopy.Host.Workspaces;
@@ -107,6 +108,11 @@ internal sealed class WorkspacesPane : Panel
         Select(workspace is null ? null : Find(workspace.Info.Id));
     }
 
+    public void ShowSelectedTab()
+    {
+        Dispatcher.UIThread.Post(() => _selected?.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
     public bool CloseHistory()
     {
         return _isShown && _selected?.View.CloseHistory() == true;
@@ -161,6 +167,7 @@ internal sealed class WorkspacesPane : Panel
             selected.View.Show();
         }
 
+        ShowSelectedTab();
         SelectionChanged?.Invoke();
     }
 
@@ -227,6 +234,13 @@ internal sealed class WorkspacesPane : Panel
         var tab = new WorkspaceTab(new WorkspaceView(workspace, _workspaces, _layout, _openLocalGame) { IsVisible = false });
         tab.Selected += Select;
         tab.CloseRequested += AskToClose;
+        tab.SizeChanged += (_, _) =>
+        {
+            if (tab == _selected)
+            {
+                ShowSelectedTab();
+            }
+        };
         tab.View.RenameRequested += () => Rename(tab);
         tab.View.SetupRequested += () => AskToSetUp(tab.View);
         tab.View.DeleteRequested += () => AskToDelete(workspace.Info.TabId, workspace.State.Title);

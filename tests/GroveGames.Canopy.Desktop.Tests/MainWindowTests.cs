@@ -305,6 +305,17 @@ public sealed class MainWindowTests
         }
     }
 
+    private static double RightOf(Window window, string label)
+    {
+        var button = window.GetLogicalDescendants().OfType<Button>().Single(b => b.IsShown() && AutomationProperties.GetName(b) == label);
+        return button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X;
+    }
+
+    private static bool IsInView(WorkspaceTab tab, ScrollViewer scroller)
+    {
+        return tab.Bounds.Left >= scroller.Offset.X - 1 && tab.Bounds.Right <= scroller.Offset.X + scroller.Viewport.Width + 1;
+    }
+
     private static async Task CloseAsync(Window window)
     {
         var isClosed = false;
@@ -558,6 +569,37 @@ public sealed class MainWindowTests
 
             await CloseAsync(window);
             Assert.Equal(["open Two", "close Two"], engine.Calls);
+        });
+    }
+
+    [Fact]
+    public Task Tabs_ThatDoNotFit_ScrollAndKeepTheButtonsInTheWindow()
+    {
+        return RunAsync(async (root, engine) =>
+        {
+            var window = Open(root, engine, Path.Combine(root, "One"));
+            await CloseAsync(window);
+            window = Open(root, engine, Path.Combine(root, "Two"));
+            var tabs = window.GetLogicalDescendants().OfType<WorkspaceTab>().ToList();
+            var scroller = tabs[0].FindLogicalAncestorOfType<ScrollViewer>()!;
+            window.Width = 1280;
+            await WaitForAsync(() => scroller.Bounds.Width > 0 && RightOf(window, "New tab") < 640);
+
+            tabs[0].View.Workspace.Rename("A title that is much too long for a small window");
+            tabs[1].View.Workspace.Rename("Another title that is too long for a small window");
+            window.Width = 640;
+            await WaitForAsync(() => scroller.Extent.Width > scroller.Viewport.Width && IsInView(tabs[1], scroller));
+            Assert.InRange(RightOf(window, "New tab"), 1, 640);
+            Assert.InRange(RightOf(window, "Settings"), 1, 640);
+            Assert.False(IsInView(tabs[0], scroller));
+
+            window.KeyPress(Key.D1, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.Digit1, "1");
+            await WaitForAsync(() => IsInView(tabs[0], scroller));
+            Assert.Equal(0, scroller.Offset.X);
+
+            window.MouseWheel(scroller.TranslatePoint(new Point(20, 10), window)!.Value, new Vector(0, -1));
+            Assert.True(scroller.Offset.X > 0);
+            await CloseAsync(window);
         });
     }
 

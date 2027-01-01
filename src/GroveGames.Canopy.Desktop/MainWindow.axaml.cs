@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Net;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -27,6 +28,8 @@ namespace GroveGames.Canopy.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    private const double TabsWheelStep = 50;
+
     private static readonly KeyModifiers s_commandKey = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     private readonly LocalWorkspaces _workspaces;
@@ -98,6 +101,8 @@ public sealed partial class MainWindow : Window
         ConfirmButton.Click += (_, _) => EndConfirm(true);
         CancelButton.Click += (_, _) => EndConfirm(false);
         NewTabButton.Click += (_, _) => Shown.Select(null);
+        TabsScroller.SizeChanged += (_, _) => Shown.ShowSelectedTab();
+        TabsScroller.AddHandler(PointerWheelChangedEvent, OnTabsWheel, RoutingStrategies.Tunnel);
         ComputerButton.Click += (_, _) => ShowMenu(!_menuOverlay.IsOpen);
         UpdateButton.Click += (_, _) => OfferUpdate();
         MenuPanel.PointerPressed += OnMenuPanelPressed;
@@ -364,6 +369,17 @@ public sealed partial class MainWindow : Window
     private void LeaveSettings()
     {
         _settingsOverlay.Close();
+    }
+
+    private void OnTabsWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (e.Delta.X != 0 || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        TabsScroller.Offset = new Vector(TabsScroller.Offset.X - (e.Delta.Y * TabsWheelStep), 0);
+        e.Handled = true;
     }
 
     private void HideTabs()
