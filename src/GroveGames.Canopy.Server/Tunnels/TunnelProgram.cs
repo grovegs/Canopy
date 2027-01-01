@@ -1,5 +1,6 @@
 ﻿using System.Formats.Tar;
 using System.IO.Compression;
+using GroveGames.Canopy.Host.Processes;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Server.Tunnels;
@@ -54,6 +55,7 @@ internal sealed class TunnelProgram
                 File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
+            await NewProgram.WaitUntilItStartsAsync(program, _timeProvider, cancellationToken).ConfigureAwait(false);
             File.Move(program, path, overwrite: true);
             return path;
         }

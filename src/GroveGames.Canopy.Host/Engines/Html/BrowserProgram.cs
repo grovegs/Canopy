@@ -70,6 +70,7 @@ internal sealed class BrowserProgram
                 await VerifiedDownload.SaveAsync(_http, release.Address, release.Hash, archive, _timeProvider, cancellationToken).ConfigureAwait(false);
                 PrivateFiles.CreateDirectory(unfinished);
                 await ExtractAsync(archive, unfinished, cancellationToken).ConfigureAwait(false);
+                await NewProgram.WaitUntilItStartsAsync(Path.Combine(unfinished, s_program), _timeProvider, cancellationToken).ConfigureAwait(false);
                 Directory.Move(unfinished, Folder);
             }
             finally
