@@ -12,12 +12,15 @@ namespace GroveGames.Canopy.Unity
         private static readonly EditorApplication.CallbackFunction? s_wakeEditor = (EditorApplication.CallbackFunction?)Delegate.CreateDelegate(typeof(EditorApplication.CallbackFunction), typeof(EditorApplication), "SignalTick", false, false);
 
         private readonly RemoteInput _input;
+        private IGamePictures? _pictures;
         private CanopyLink? _link;
         private RenderTexture? _target;
         private bool _isStreaming;
         private bool _runInBackground;
         private int _frameRate;
         private int _vSyncCount;
+
+        private static bool UsesSurfaces => Application.platform == RuntimePlatform.OSXEditor;
 
         public GameStream()
         {
@@ -34,10 +37,9 @@ namespace GroveGames.Canopy.Unity
 
         private void OnEnable()
         {
-            SurfacePlugin.SetSocket(-1);
             var key = ProjectKey.Get();
-            SurfacePlugin.SetService(ProjectKey.GetSurfaceService(key));
-            _link = new CanopyLink(_input, ProjectKey.GetSocketPath(key));
+            _pictures = UsesSurfaces ? new SurfacePictures(ProjectKey.GetSurfaceService(key)) : new SharedPictures();
+            _link = new CanopyLink(_input, _pictures, ProjectKey.GetSocketPath(key), ProjectKey.GetPortPath(key));
             StartCoroutine(Capture());
         }
 
@@ -46,6 +48,8 @@ namespace GroveGames.Canopy.Unity
             StopStreaming();
             _link?.Dispose();
             _link = null;
+            _pictures?.Dispose();
+            _pictures = null;
         }
 
         private void Update()
@@ -77,7 +81,7 @@ namespace GroveGames.Canopy.Unity
                 Application.targetFrameRate = DefaultFrameRate;
             }
 
-            SurfacePlugin.KeepAwake(true);
+            _pictures?.SetActive(true);
             EditorApplication.update += s_wakeEditor;
             _input.Start();
         }
@@ -92,8 +96,8 @@ namespace GroveGames.Canopy.Unity
             _isStreaming = false;
             _input.Stop();
             EditorApplication.update -= s_wakeEditor;
-            SurfacePlugin.KeepAwake(false);
-            SurfacePlugin.SetSource(IntPtr.Zero);
+            _pictures?.SetActive(false);
+            _pictures?.SetSource(null);
             ReleaseTarget();
             Application.runInBackground = _runInBackground;
             Application.targetFrameRate = _frameRate;
@@ -102,7 +106,7 @@ namespace GroveGames.Canopy.Unity
 
         private IEnumerator Capture()
         {
-            var endOfFrame = Application.isBatchMode ? null : new WaitForEndOfFrame();
+            var endOfFrame = UsesSurfaces && Application.isBatchMode ? null : new WaitForEndOfFrame();
 
             while (true)
             {
@@ -112,7 +116,7 @@ namespace GroveGames.Canopy.Unity
                 {
                     PrepareTarget();
                     ScreenCapture.CaptureScreenshotIntoRenderTexture(_target);
-                    GL.IssuePluginEvent(SurfacePlugin.GetRenderEvent(), 0);
+                    _pictures?.Capture();
                 }
             }
         }
@@ -126,7 +130,7 @@ namespace GroveGames.Canopy.Unity
 
             var target = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.BGRA32) { name = "Canopy", hideFlags = HideFlags.HideAndDontSave };
             target.Create();
-            SurfacePlugin.SetSource(target.GetNativeTexturePtr());
+            _pictures?.SetSource(target);
             ReleaseTarget();
             _target = target;
             _input.SetSize(target.width, target.height);

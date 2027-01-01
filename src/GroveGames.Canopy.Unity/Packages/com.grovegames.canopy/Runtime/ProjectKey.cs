@@ -29,6 +29,11 @@ namespace GroveGames.Canopy.Unity
             return Path.Combine(GetDirectory(key), "game.sock");
         }
 
+        public static string GetPortPath(string key)
+        {
+            return Path.Combine(GetDirectory(key), "game.port");
+        }
+
         public static string GetSurfaceService(string key)
         {
             return "com.grovegames.canopy.surfaces." + key;
@@ -36,6 +41,11 @@ namespace GroveGames.Canopy.Unity
 
         private static string Resolve(string path)
         {
+            if (Application.platform == RuntimePlatform.WindowsEditor)
+            {
+                return Path.GetFullPath(path);
+            }
+
             var resolved = realpath(path, IntPtr.Zero);
 
             if (resolved == IntPtr.Zero)

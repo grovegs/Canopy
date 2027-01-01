@@ -165,7 +165,7 @@ One rule for each kind of thing, so nothing has to be learned twice:
 - The **Host** is a library inside the desktop app, not a separate executable.
 - How a picture gets to Canopy depends on the engine, the system and the graphics card, and is chosen while Canopy runs:
     1. An engine that can share its picture on the graphics card does. The pixels never pass through the processor. That is Unity and HTML games on macOS.
-    2. Every other engine sends the **shared picture format**, `Nv12Picture`: a small header, the light of every pixel, then one color for four pixels (NV12, BT.601). It is what a video encoder takes, needs three eighths of the bytes of a plain picture, and costs little to make on a graphics card. That is Godot and HTML games, and the way in for a new engine.
+    2. Every other engine sends the **shared picture format**, `Nv12Picture`: a small header, the light of every pixel, then one color for four pixels (NV12, BT.601). It is what a video encoder takes, needs three eighths of the bytes of a plain picture, and costs little to make on a graphics card. That is Godot, HTML games and Unity on Windows and Linux, and the way in for a new engine.
 - There is no JPEG on any of these ways. Making and reading one costs more than the bytes it saves on the same computer, and between devices H.264 is smaller.
 - Mobile receives **encoded video** from the Host, because a GPU texture can't leave the machine.
 - The agent is a **process that speaks JSON lines**. Host turns them into a few `AgentEvent`s.
@@ -315,9 +315,9 @@ The log of the Unity Editor stays in `engine.log`, which the agent is not told a
 
 ### 5.1 Running Unity out of sight
 
-Only on macOS for now: the picture reaches Canopy through an IOSurface, and hiding the Editor is done with macOS. Elsewhere the tab says so. A picture in the shared format, as Godot sends it, would work everywhere (Q14).
+On macOS the Editor runs with its windows hidden, and on Windows and Linux in batch mode, where it has none (see the end of this section).
 
-Tested on Unity 6000.3.26f1 and 6000.7.0f1. The package hides the Editor when it is started with `-canopyHidden`:
+Tested on Unity 6000.3.26f1 and 6000.7.0f1. On macOS the package hides the Editor when it is started with `-canopyHidden`:
 
 | Way to start                                       | Result                                                                                                                           |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -352,6 +352,16 @@ macOS itself asks once whether Canopy may use the folder a project is in. Until 
 Canopy uses the `unity` CLI (1.0.1) to open and close: `unity open --until-ready` and `unity close --if-saved`. The agent uses `unity recompile` and `unity command editor.playmode start` and `stop`. They need `com.unity.pipeline`, which the Canopy package depends on.
 
 **The package.** When a project does not have it, Canopy asks and adds one line to `Packages/manifest.json` after a click, with the tag of its own version (`upm/v1.2.3`). A local build has no tag and takes the newest package of the repository. Everything else in the file stays as it is. When Canopy cannot change the file, it shows the address for the Package Manager.
+
+**Windows and Linux.** `unity open --batchmode` starts the Editor without a window, and there, unlike on macOS, it still draws the game with everything on top of it. So nothing has to be hidden. What is different:
+
+- **Picture.** The package sends the shared picture format. A compute shader makes NV12 of the Game view, `AsyncGPUReadback` brings it to memory without waiting for it, and a thread sends it. Three pictures at most are on the way; when none is free, that frame is skipped. The picture is about two frames late. While nobody watches, Canopy says so and the package makes no pictures.
+- **Connection.** Linux uses the same Unix socket as macOS. The Mono of Unity was not counted on to have them on Windows, so there it is a port of 127.0.0.1, open only while the tab is. Its number and a secret of 32 random bytes are in `game.port`, in the project's `~/.canopy` folder. The game sends the secret first, and Canopy sends nothing and reads nothing else before that.
+- **Dialogs.** In batch mode Unity shows none and answers "No" or "Cancel" itself, so it changes nothing that the user did not ask for. With compile errors it ends instead of asking for Safe Mode, and Canopy asks the same question from the log as on macOS. What it does with a script that uses an old API was not tried.
+- **Linux needs a desktop session.** Without `DISPLAY` the Editor ends at once.
+- **The Unity CLI** is in `~/.local/bin` on Linux and in `%LOCALAPPDATA%\Unity\bin` on Windows, not in `~/.unity/bin`.
+
+Tried on 2027-01-01 with Unity 6000.7.0f1 on GitHub's Windows (Direct3D 12) and Linux (OpenGL) machines, through Canopy's own `UnityCli`: opening, playing, clicks, keys and scrolling, a new size, pausing, compile errors, unsaved scenes and closing. They have no graphics card, so 8 and 21 pictures a second there say nothing about a real computer (Q14). The same way on a Mac (M2 Pro) gave 59.
 
 ### 5.2 HTML games
 
@@ -426,9 +436,9 @@ In Unity, input goes into a virtual Input System mouse and keyboard before the i
 
 Not covered: the old Input Manager, games that read only touches, and typing into text fields.
 
-### Windows (not tested)
+### Windows and Linux
 
-The same design with a D3D11 shared handle and a keyed mutex, which Avalonia also imports.
+The game view shows pictures in the shared format, from every engine (`StreamGameView`). A shared handle of the graphics card, as on macOS, would save the way through memory. On Windows that would be a D3D11 handle with a keyed mutex, which Avalonia also imports. Not built, and worth it only if the pictures turn out too slow on real computers.
 
 ---
 
@@ -709,7 +719,7 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 | Host                | Library inside the desktop app                                           | Separate relay executable                                                                                                                                                                               |
 | Desktop picture     | Shared GPU texture                                                       | Unity Render Streaming: encodes video to show it on the same machine, and needs a Node sidecar                                                                                                          |
 | Surface transfer    | Mach ports                                                               | Global IOSurface ids: fail on macOS 15, and any process could read them                                                                                                                                 |
-| Editor              | Hidden, full Editor                                                      | Batch mode: does not render the game                                                                                                                                                                    |
+| Editor              | Hidden, full Editor on macOS; batch mode on Windows and Linux            | Batch mode on macOS: does not render the game                                                                                                                                                           |
 | Messages            | A 24-byte struct declared on each side                                   | GroveGames.Serialization and a Protocol project: too much for one fixed struct. Remote messages are JSON, and binary for frames and input, all in Host                                                  |
 | Projects            | Two, split further when needed                                           | Six from the start: four would have had nothing forcing them apart                                                                                                                                      |
 | Remote connection   | To the whole computer                                                    | To one tab: only one of them could be controlled                                                                                                                                                        |
@@ -721,15 +731,15 @@ The app allocates about 4 KB for each shown frame, most likely in Avalonia's com
 
 ## 13. Open questions
 
-| #   | Question                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                                                                                                                                                                                     |
-| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total. It needs Xcode 27.3 and a device build.                                                                                                                                                                                                                                                                                                                     |
-| Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start                                                                                                                                                                   |
-| Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                                                                                                                                                                                  |
-| Q10 | Do Codex, Antigravity and Grok continue a chat when its folder is at another path? Claude does.                                                                                                                                                                                                                                                                                                                                                                           |
-| Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                                                                                                                                                                                                |
-| Q14 | Unity on Windows and Linux: how fast is it with a real graphics card, does input arrive, and what do the dialogs of the Editor do? With `-batchmode` the Editor stays out of sight there and still draws: Direct3D 11, Direct3D 12 and OpenGL gave right pictures in the shared format through `AsyncGPUReadback`, on machines without a graphics card (`spikes/unitypictures`, 2026-12-31). On macOS the same way gives 58 frames a second at 1178×2556, two frames late |
+| #   | Question                                                                                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q2  | Which dialogs does Unity draw itself, or show before the package loads, and do they matter in real projects? Canopy cannot see those.                                                                                                                                                                   |
+| Q3  | Does Native AOT work on iOS? On macOS it does: the desktop app publishes with no IL warnings, 34 MB in total. It needs Xcode 27.3 and a device build.                                                                                                                                                   |
+| Q6  | Avalonia cannot start while the display is off (`CVDisplayLink` error -6661), so Canopy wakes it and waits. When it turns off later everything goes on: 59 FPS, chat and Unity commands (tested for 20 s). For N3c: nothing keeps the Mac itself awake yet, and with the lid closed Canopy cannot start |
+| Q7  | Agents inherit the user's full CLI setup, including connected accounts. Is that acceptable from a phone?                                                                                                                                                                                                |
+| Q10 | Do Codex, Antigravity and Grok continue a chat when its folder is at another path? Claude does.                                                                                                                                                                                                         |
+| Q12 | How does the agent see and try an HTML game? It has the console only. A picture of the page and input would have to come from Canopy, because the browser takes commands from nobody else.                                                                                                              |
+| Q14 | How fast are Unity games on Windows and Linux with a real graphics card, and does Vulkan work? Everything else was tried on machines without one (§5.1).                                                                                                                                                |
 
 ---
 
@@ -759,7 +769,7 @@ Canopy is an application, so it has its own workflows and takes only the format 
 - `release.yml` signs the macOS installer with Grove Games' Developer ID, has Apple notarize it and attaches the answer, so macOS opens it without a warning. `signed-dmg.sh` does it in a keychain of its own, which is gone afterwards. Pull requests never see the certificate and build unsigned.
 - The app needs no entitlements: Native AOT runs under the hardened runtime that Apple asks for.
 - The Windows setup is not signed by a known publisher yet, so Windows warns when a downloaded one is opened for the first time.
-- On Windows and Linux the tests run too, HTML games in the real Electron and Godot games included. Agents and Unity games are not tried there.
+- On Windows and Linux the tests run too, HTML games in the real Electron and Godot games included. Agents and Unity games are not tried there: Unity needs a license and half an hour, so it was tried by hand (§5.1).
 - Everything runs on GitHub's machines, which are free for a public repository. Never on a machine of our own: anyone can open a pull request that changes the workflows, so the organization keeps its runner away from public repositories.
 - Windows and Linux are built for pull requests and releases, not again on `main`.
 - Each app has a `Licenses` folder with the texts that its parts ask for. The project file collects them from the packages, and the check of each installer counts them. A new package with native code or its own license needs a line there and in `THIRD_PARTY_NOTICES.md`.

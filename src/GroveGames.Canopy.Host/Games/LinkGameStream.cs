@@ -4,7 +4,7 @@ using GroveGames.Canopy.Host.Video;
 namespace GroveGames.Canopy.Host.Games;
 
 [SupportedOSPlatform("macos")]
-internal sealed class LinkGameStream : IPictureStream, IDisposable, IThreadPoolWorkItem
+internal sealed class LinkGameStream : IPictureStream, IViewStream, IDisposable, IThreadPoolWorkItem
 {
     private const int NoSlot = -1;
 

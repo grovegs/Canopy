@@ -6,12 +6,12 @@
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
-    "allowUnsafeCode": false,
+    "allowUnsafeCode": true,
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": false,
     "defineConstraints": [
-        "UNITY_EDITOR_OSX"
+        "UNITY_EDITOR"
     ],
     "versionDefines": [],
     "noEngineReferences": false

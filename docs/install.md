@@ -64,7 +64,7 @@ sudo cp canopy-browser /etc/apparmor.d/ && sudo apparmor_parser --replace /etc/a
 
 The file is in the archive, and in the repository in `src/GroveGames.Canopy.Desktop/Linux`. A page that needs a build step, such as Vite, does not work yet.
 
-### Unity (macOS)
+### Unity
 
 1. Install the [Unity CLI](https://docs.unity.com/en-us/unity-cli). Canopy opens and closes the Editor with it, and the agent uses it too.
 2. Use Unity 6 or later, with the Editor version of your project installed.
@@ -77,6 +77,8 @@ https://github.com/grovegs/Canopy.git#upm/v0.6.0-dev
 ```
 
 If you built Canopy yourself, use `https://github.com/grovegs/Canopy.git?path=src/GroveGames.Canopy.Unity/Packages/com.grovegames.canopy`. When you update Canopy, change the version in `Packages/manifest.json` too.
+
+On Linux the Editor needs a desktop session, also though its window never shows.
 
 The package works only in the Editor and adds nothing to your builds. If your game still uses the old Input Manager, the picture works but your clicks and keys do not arrive: they come through the Input System.
 

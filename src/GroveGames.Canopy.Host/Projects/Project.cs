@@ -19,6 +19,7 @@ public sealed partial class Project
     public string Name => _name;
     public string Key => _key;
     public string SocketPath => Path.Combine(_dataDirectory, "game.sock");
+    public string PortPath => Path.Combine(_dataDirectory, "game.port");
     public string ChatPath => Path.Combine(_dataDirectory, "chat.jsonl");
     public string ConsoleLogPath => Path.Combine(_dataDirectory, "console.log");
     public string EngineLogPath => Path.Combine(_dataDirectory, "engine.log");
