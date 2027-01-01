@@ -14,7 +14,6 @@ public sealed partial class WorkspaceView : UserControl
 {
     private const double MinGameWidth = 240;
     private const double MinChatWidth = 320;
-    private const string RenameIcon = "M2.5,13.5 L3.3,10.3 L11,2.5 L13.5,5 L5.7,12.7 Z M9.5,4 L12,6.5";
     private const string CloseIcon = "M4,4 L12,12 M12,4 L4,12";
 
     private static readonly WorkspaceNotice s_lost = new("The game comes back with the connection.", string.Empty, []);
@@ -130,7 +129,7 @@ public sealed partial class WorkspaceView : UserControl
 
     private void AddToMenu()
     {
-        _menu.Add(new ChatMenuItem(RenameIcon, "Rename", () => RenameRequested?.Invoke()));
+        _menu.Add(new ChatMenuItem(Icons.Pen, "Rename", () => RenameRequested?.Invoke()));
 
         if (_workspace.Info.EngineName.Length > 0)
         {

@@ -348,14 +348,28 @@ public sealed class ChatPaneTests
         });
     }
 
-    private static void ClickFirstWaiting(Window window, string label)
+    private static string[] OpenWaiting(Window window, int index)
     {
-        window.GetLogicalDescendants().OfType<WaitingRow>().First().GetLogicalDescendants().OfType<Button>().Single(button => Equals(button.Content, label) || AutomationProperties.GetName(button) == label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        return [.. FindRows(window, index).Select(static row => row.Label)];
+    }
+
+    private static void ClickWaiting(Window window, int index, string label)
+    {
+        FindRows(window, index).Single(row => row.Label == label).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static IEnumerable<CommandRow> FindRows(Window window, int index)
+    {
+        window.UpdateLayout();
+        var bubble = window.GetLogicalDescendants().OfType<WaitingBubble>().ElementAt(index);
+        bubble.Flyout!.Hide();
+        bubble.Flyout.ShowAt(bubble);
+        return ((Panel)((Flyout)bubble.Flyout).Content!).Children.OfType<CommandRow>();
     }
 
     private static string[] GetWaiting(Window window)
     {
-        return [.. window.GetLogicalDescendants().OfType<WaitingRow>().Where(static row => row.IsShown()).Select(static row => row.Message.Text)];
+        return [.. window.GetLogicalDescendants().OfType<WaitingBubble>().Select(static row => row.Message.Text)];
     }
 
     private static Task RunWithWaitingAsync(bool takesMessages, Func<Window, TestAgent, TextBox, Task> test)
@@ -920,7 +934,7 @@ public sealed class ChatPaneTests
             Assert.Equal("send second\n\nthird", agent.Session.Calls[1]);
             var shown = VisibleText(window);
             Assert.True(shown.IndexOf("Done with one.") < shown.IndexOf("second"));
-            Assert.DoesNotContain("Next", shown);
+            Assert.DoesNotContain(shown, static text => text.Contains("waiting", StringComparison.OrdinalIgnoreCase));
         });
     }
 
@@ -932,9 +946,9 @@ public sealed class ChatPaneTests
             Send(window, "first");
             await WaitForAsync(() => agent.Session.Calls.Count == 1);
             Send(window, "second");
-            await WaitForAsync(() => VisibleText(window).Contains("Next"));
+            await WaitForAsync(() => VisibleText(window).Contains("Waiting"));
 
-            Click(window, "Send now");
+            ClickWaiting(window, 0, "Send now");
             await WaitForAsync(() => agent.Session.Calls.Count == 2);
             Assert.Equal("interrupt", agent.Session.Calls[1]);
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
@@ -955,13 +969,13 @@ public sealed class ChatPaneTests
             Send(window, "second");
             await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
 
-            Click(window, "Send now");
-            Click(window, "Send now");
+            ClickWaiting(window, 0, "Send now");
+            ClickWaiting(window, 0, "Send now");
             agent.Session.Raise(AgentEvent.TextReceived("Half done."));
             agent.Session.Raise(AgentEvent.MessageCompleted());
             agent.Session.Raise(AgentEvent.TurnInterrupted());
             await WaitForAsync(() => VisibleText(window).Contains("Half done."));
-            Click(window, "Send now");
+            ClickWaiting(window, 0, "Send now");
             agent.Session.Read("second");
 
             await WaitForAsync(() => GetWaiting(window).Length == 0);
@@ -981,7 +995,7 @@ public sealed class ChatPaneTests
             Send(window, "second");
             await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
 
-            Click(window, "Send now");
+            ClickWaiting(window, 0, "Send now");
             agent.Session.Read("second");
             agent.Session.Raise(AgentEvent.TurnInterrupted());
 
@@ -1003,7 +1017,7 @@ public sealed class ChatPaneTests
             Send(window, "second");
             await WaitForAsync(() => agent.Session.Calls is [_, "give second"]);
 
-            Click(window, "Send now");
+            ClickWaiting(window, 0, "Send now");
             agent.Session.Read("second");
             await WaitForAsync(() => GetWaiting(window).Length == 0);
             window.GetLogicalDescendants().OfType<Button>().Single(static button => button.Name == "StopButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1091,7 +1105,7 @@ public sealed class ChatPaneTests
             Send(window, "first");
             await WaitForAsync(() => agent.Session.Calls.Count == 1);
             Send(window, "second");
-            await WaitForAsync(() => VisibleText(window).Contains("Next"));
+            await WaitForAsync(() => VisibleText(window).Contains("Waiting"));
 
             agent.Session.Raise(AgentEvent.Stopped(string.Empty));
 
@@ -1259,7 +1273,7 @@ public sealed class ChatPaneTests
         {
             input.Text = "a draft";
 
-            ClickFirstWaiting(window, "Edit");
+            ClickWaiting(window, 0, "Edit");
             await WaitForAsync(() => input.Text == "second");
             Assert.Equal(["third"], GetWaiting(window));
             input.Text = "something else";
@@ -1279,7 +1293,7 @@ public sealed class ChatPaneTests
         {
             input.Text = "a draft";
 
-            ClickFirstWaiting(window, "Edit");
+            ClickWaiting(window, 0, "Edit");
             await WaitForAsync(() => input.Text == "second");
             input.Text = "second, but better";
             Click(window, "Send");
@@ -1294,7 +1308,7 @@ public sealed class ChatPaneTests
     {
         return RunWithWaitingAsync(false, async (window, agent, input) =>
         {
-            ClickFirstWaiting(window, "Edit");
+            ClickWaiting(window, 0, "Edit");
             await WaitForAsync(() => input.Text == "second");
 
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
@@ -1306,16 +1320,41 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
-    public Task SendAll_SeveralMessagesWait_StopsTheAgentAndSendsThemInOrder()
+    public Task SendNow_SeveralMessagesWait_StopsTheAgentAndSendsThemInOrder()
     {
         return RunWithWaitingAsync(false, async (window, agent, _) =>
         {
-            Click(window, "Send all");
+            Click(window, "Send now");
             await WaitForAsync(() => agent.Session.Calls.Count == 2);
             agent.Session.Raise(AgentEvent.TurnCompleted(false, string.Empty));
 
             await WaitForAsync(() => agent.Session.Calls.Count == 3);
             Assert.Equal(["interrupt", "send second\n\nthird"], agent.Session.Calls[1..]);
+        });
+    }
+
+    [Fact]
+    public Task Waiting_SeveralMessages_StackUntilOpened()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            workspace.Show(true, null, [new WaitingMessage(1, "one", []), new WaitingMessage(2, "two", [])]);
+            bool IsListShown() => window.GetLogicalDescendants().OfType<WaitingBubble>().Any(static bubble => bubble.IsShown());
+            Assert.False(IsListShown());
+            Assert.Contains("two", VisibleText(window));
+            Assert.DoesNotContain("one", VisibleText(window));
+
+            Click(window, "Show 2 waiting messages");
+            Assert.True(IsListShown());
+            Assert.Equal(["Edit", "Remove"], OpenWaiting(window, 0));
+            Click(window, "Show less");
+            Assert.False(IsListShown());
+
+            Click(window, "2 waiting");
+            workspace.Show(true, null, [new WaitingMessage(1, "one", [])]);
+            Assert.True(IsListShown());
+            Assert.Equal(["Send now", "Edit", "Remove"], OpenWaiting(window, 0));
+            return Task.CompletedTask;
         });
     }
 
@@ -1344,11 +1383,45 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
+    public Task Waiting_LongMessage_ShowsALineUntilAskedForAll()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            workspace.Show(true, null, [new WaitingMessage(1, string.Join('\n', Enumerable.Repeat("a line of a long message", 4)), [])]);
+            window.UpdateLayout();
+            var bubble = window.GetLogicalDescendants().OfType<WaitingBubble>().Single();
+            var height = bubble.Bounds.Height;
+            Assert.Equal(["Show full message", "Send now", "Edit", "Remove"], OpenWaiting(window, 0));
+
+            ClickWaiting(window, 0, "Show full message");
+            workspace.Show(true, null, [bubble.Message, new WaitingMessage(2, "short", [])]);
+            Click(window, "Show 2 waiting messages");
+            window.UpdateLayout();
+
+            Assert.True(bubble.Bounds.Height > height * 2);
+            Assert.Equal(["Show less", "Edit", "Remove"], OpenWaiting(window, 0));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Waiting_ShortMessage_HasNothingMoreToShow()
+    {
+        return RunSlowAsync((window, workspace) =>
+        {
+            workspace.Show(false, null, [new WaitingMessage(1, "short", [])]);
+
+            Assert.Equal(["Edit", "Remove"], OpenWaiting(window, 0));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public Task Remove_WaitingMessage_TakesOnlyThatOneAway()
     {
         return RunWithWaitingAsync(false, async (window, _, _) =>
         {
-            ClickFirstWaiting(window, "Remove this message");
+            ClickWaiting(window, 0, "Remove");
 
             await WaitForAsync(() => GetWaiting(window) is ["third"]);
         });
@@ -1408,7 +1481,7 @@ public sealed class ChatPaneTests
         {
             await WaitForAsync(() => agent.Session.Calls.Count == 3);
 
-            ClickFirstWaiting(window, "Edit");
+            ClickWaiting(window, 0, "Edit");
             await WaitForAsync(() => input.Text == "second");
             Assert.Equal("take back second", agent.Session.Calls[^1]);
             Click(window, "Cancel");
@@ -1422,7 +1495,7 @@ public sealed class ChatPaneTests
     [Fact]
     public Task Agent_StopsWithMessagesItDidNotRead_GetsThemAgain()
     {
-        return RunWithWaitingAsync(true, async (_, agent, _) =>
+        return RunWithWaitingAsync(true, async (window, agent, _) =>
         {
             await WaitForAsync(() => agent.Session.Calls.Count == 3);
 

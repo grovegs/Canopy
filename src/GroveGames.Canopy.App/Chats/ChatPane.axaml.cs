@@ -23,6 +23,8 @@ public sealed partial class ChatPane : UserControl
 {
     private const int NothingNew = int.MaxValue;
     private const double MinInputHeight = 120;
+    private const double MinWaitingHeight = 100;
+    private const double MaxWaitingShare = 0.3;
     private const double MaxInputShare = 0.4;
     private const double EndDistance = 120;
     private const double LostHeight = 40;
@@ -49,6 +51,7 @@ public sealed partial class ChatPane : UserControl
     private WorkspaceNotice? _notice;
     private WorkspacePermission? _permission;
     private WaitingMessage? _edited;
+    private bool _isStackOpen;
     private string _draft;
     private Control[] _draftFiles;
     private int _firstNew;
@@ -103,8 +106,10 @@ public sealed partial class ChatPane : UserControl
         SendButton.Click += OnSendClick;
         RetryButton.Click += (_, _) => _lost?.TryAgain();
         StopButton.Click += (_, _) => Stop(_workspace.Interrupt);
-        CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
+        WaitingStack.Click += (_, _) => TurnStack();
+        WaitingCountButton.Click += (_, _) => TurnStack();
         SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
+        CancelEditButton.Click += (_, _) => _ = CancelEditAsync();
         _history = new Overlay(HistoryView, HistoryView, isTouch ? OverlayKind.Page : OverlayKind.Menu);
         CloseHistoryButton.Click += (_, _) => ShowSaved(false);
 
@@ -144,6 +149,7 @@ public sealed partial class ChatPane : UserControl
     {
         base.OnSizeChanged(e);
         Input.MaxHeight = Math.Max(MinInputHeight, e.NewSize.Height * MaxInputShare);
+        WaitingScroll.MaxHeight = Math.Max(MinWaitingHeight, e.NewSize.Height * MaxWaitingShare);
     }
 
     internal void SetUsable(bool isUsable, RemoteComputer? lost, RemoteComputerStatus lostStatus)
@@ -222,6 +228,7 @@ public sealed partial class ChatPane : UserControl
         HideWhileOpen(OptionsPanel, _options.Flyout!, _mode.Flyout!);
 
         MessageBox.CornerRadius = new CornerRadius(28);
+        WaitingCountButton.Padding = SendNowButton.Padding = new Thickness(8, 10);
 
         _options.Padding = _mode.Padding = new Thickness(12, 0);
         AddFileButton.Focusable = _options.Focusable = _mode.Focusable = SendButton.Focusable = StopButton.Focusable = false;
@@ -285,7 +292,6 @@ public sealed partial class ChatPane : UserControl
         }
 
         ShowWaiting(state.Queue);
-        SendNowButton.IsVisible = state.IsWorking;
 
         if (!wasShown && ChatView.IsVisible && !_isTouch)
         {
@@ -323,31 +329,58 @@ public sealed partial class ChatPane : UserControl
 
     private void ShowWaiting(ImmutableArray<WaitingMessage> queue)
     {
+        var isSeveral = queue.Length > 1;
+        _isStackOpen &= isSeveral;
         WaitingPanel.IsVisible = !queue.IsEmpty;
-        WaitingTitle.Text = queue.Length > 1 ? $"Next ({queue.Length})" : "Next";
-        SendNowButton.Content = queue.Length > 1 ? "Send all" : "Send now";
+        WaitingStack.IsVisible = isSeveral && !_isStackOpen;
+        WaitingScroll.IsVisible = !WaitingStack.IsVisible;
+        WaitingText.IsVisible = !isSeveral;
+        WaitingActions.IsVisible = isSeveral;
+        WaitingCountButton.Content = _isStackOpen ? "Show less" : $"{queue.Length} waiting";
+        WaitingDivider.IsVisible = SendNowButton.IsVisible = _workspace.State.IsWorking;
+        WaitingStackText.Text = isSeveral ? WaitingBubble.Shorten(queue[^1]) : string.Empty;
+        AutomationProperties.SetName(WaitingStack, $"Show {queue.Length} waiting messages");
         EditRow.IsVisible = _edited is not null;
-        var rows = WaitingList.Children;
+        var bubbles = WaitingList.Children;
 
-        if (rows.Count == queue.Length && !queue.Where((message, i) => !IsShown((WaitingRow)rows[i], message)).Any())
+        for (var i = bubbles.Count - 1; i >= 0; i--)
         {
-            return;
+            if (!queue.Any(message => IsShown((WaitingBubble)bubbles[i], message)))
+            {
+                bubbles.RemoveAt(i);
+            }
         }
 
-        rows.Clear();
-
-        foreach (var message in queue)
+        for (var i = 0; i < queue.Length; i++)
         {
-            var row = new WaitingRow(message, _edited is null);
-            row.EditRequested += OnEditRequested;
-            row.RemoveRequested += OnRemoveRequested;
-            rows.Add(row);
+            if (i < bubbles.Count && IsShown((WaitingBubble)bubbles[i], queue[i]))
+            {
+                continue;
+            }
+
+            var bubble = new WaitingBubble(queue[i], _isTouch, () => _workspace.State is { IsWorking: true, Queue.Length: 1 }, () => _edited is null);
+            bubble.EditRequested += OnEditRequested;
+            bubble.RemoveRequested += OnRemoveRequested;
+            bubble.SendRequested += () => Stop(_workspace.SendNow);
+            bubbles.Insert(i, bubble);
+            Dispatcher.Post(WaitingScroll.ScrollToEnd, DispatcherPriority.Loaded);
+        }
+
+        if (bubbles.Count > queue.Length)
+        {
+            bubbles.RemoveRange(queue.Length, bubbles.Count - queue.Length);
         }
     }
 
-    private static bool IsShown(WaitingRow row, WaitingMessage message)
+    private void TurnStack()
     {
-        return row.Message.Id == message.Id && row.Message.Text == message.Text && row.Message.Files.SequenceEqual(message.Files);
+        _isStackOpen = !_isStackOpen;
+        ShowWaiting(_workspace.State.Queue);
+    }
+
+    private static bool IsShown(WaitingBubble bubble, WaitingMessage message)
+    {
+        return bubble.Message.Id == message.Id && bubble.Message.Text == message.Text && bubble.Message.Files.SequenceEqual(message.Files);
     }
 
     private void ShowNotice(WorkspaceNotice? notice)
@@ -907,7 +940,6 @@ public sealed partial class ChatPane : UserControl
 
     private void ShowEdit()
     {
-        WaitingList.Children.Clear();
         ShowWaiting(_workspace.State.Queue);
         ShowMessageBox();
     }
