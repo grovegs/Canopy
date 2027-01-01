@@ -1,0 +1,24 @@
+{
+  "name": "com.grovegames.canopy",
+  "version": "0.28.0-dev",
+  "displayName": "GroveGames.Canopy",
+  "description": "Shows the running game in Canopy and takes input from it, in the Unity Editor",
+  "unity": "6000.0",
+  "documentationUrl": "https://github.com/grovegs/Canopy",
+  "changelogUrl": "https://github.com/grovegs/Canopy/releases",
+  "licensesUrl": "https://github.com/grovegs/Canopy/blob/main/LICENSE",
+  "keywords": [
+    "canopy",
+    "game view",
+    "agent"
+  ],
+  "dependencies": {
+    "com.unity.pipeline": "1.1.0",
+    "com.unity.inputsystem": "1.11.2",
+    "com.unity.modules.screencapture": "1.0.0"
+  },
+  "author": {
+    "name": "Grove Games",
+    "url": "https://github.com/grovegs"
+  }
+}
