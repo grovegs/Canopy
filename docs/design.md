@@ -575,7 +575,9 @@ Checked with `codex-acp` 2.18.0 (Codex 0.180.0) and Antigravity CLI 1.6.2 agains
 | iOS     | `dotnet workload install ios` and the Xcode version that it names (27.3 for .NET 11.0.101) |
 | Android | `dotnet workload install android`, the Android SDK with API 37, and JDK 21                 |
 
-With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build works in the same way: tried with Xcode 26.3, where the default registrar fails because the SDK of iOS 26.2 lacks newer types. The project sets these for a device, and `build-dotnet` of `grovegs/actions` builds and signs it.
+With an older Xcode the simulator build still works, with `-p:ValidateXcodeVersion=false -p:MtouchLink=SdkOnly -p:Registrar=dynamic -p:MtouchExtraArgs=--registrar:dynamic`. A device build needs that Xcode: Native AOT only works with the default registrar, which fails when the SDK of iOS lacks newer types (tried with Xcode 16.4 and 26.6). The release runs on GitHub's `xcode-27` machines, and `build-dotnet` of `grovegs/actions` builds and signs it.
+
+Native AOT makes the iPhone app 30 MB instead of 53, and 13 instead of 18 as a download. Before, it ran on CoreCLR with code compiled in advance. Apps built with the SDK of iOS 27 must use scenes, or they crash at launch there, so `Info.plist` has a scene manifest. Avalonia brings the rest. Android stays on CoreCLR, at 24 MB for one architecture: with .NET 11.0.1 its Native AOT build ends with an error of the compiler, "The Writer is closed or in error state".
 
 - An app that Android starts while the screen is off draws only a part of its first frame until the first touch (emulator, API 35). Drawing again on return did not help. Locking and unlocking while it runs works.
 - Android reports its insets unscaled before the window has its size, so they are read again after a resize. When it replaces the window, it tells that the old one left but not that the new one came.
