@@ -40,8 +40,8 @@ Items 1, 2, 4 and 5 are worth reporting upstream.
 
 ```bash
 ./bundle.sh
-open -n bin/TerminalSpike.app                                  # login shell
+open -n bin/TerminalSpike.app # login shell
 open -n bin/TerminalSpike.app --args --cwd DIR -- /path/to/claude
-dotnet run -c Release --project Checks -- /tmp/out             # headless checks, writes PNGs
-open -n bin/TerminalSpike.app --args --selftest /tmp/ime.txt -- /bin/cat   # native keys, takes focus briefly
+dotnet run -c Release --project Checks -- /tmp/out                       # headless checks, writes PNGs
+open -n bin/TerminalSpike.app --args --selftest /tmp/ime.txt -- /bin/cat # native keys, takes focus briefly
 ```

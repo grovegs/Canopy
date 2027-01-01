@@ -45,9 +45,9 @@ How to read the numbers:
 ## Run
 
 ```bash
-Native/build.sh       # plugin and host library
-./bundle.sh           # GameViewSpike.app
-./open-hidden.sh      # Unity, hidden, in Play mode
+Native/build.sh  # plugin and host library
+./bundle.sh      # GameViewSpike.app
+./open-hidden.sh # Unity, hidden, in Play mode
 open -n bin/GameViewSpike.app --args --cwd DIR -- /path/to/claude
 ```
 

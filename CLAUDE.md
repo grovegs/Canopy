@@ -10,8 +10,8 @@ GroveGames.Canopy is a native desktop app for developing a game: the running gam
 dotnet build
 dotnet format
 dotnet test
-src/GroveGames.Canopy.Desktop/MacOS/bundle.sh   # Native AOT build of Canopy.app
-VERSION=1.2.3 src/GroveGames.Canopy.Desktop/MacOS/dmg.sh installers   # macOS installer
+src/GroveGames.Canopy.Desktop/MacOS/bundle.sh                       # Native AOT build of Canopy.app
+VERSION=1.2.3 src/GroveGames.Canopy.Desktop/MacOS/dmg.sh installers # macOS installer
 npx prettier --write "**/*.{json,md}"
 ```
 
