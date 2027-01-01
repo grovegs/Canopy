@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Desktop.Computers;
+using GroveGames.Canopy.Desktop.Computers;
 
 namespace GroveGames.Canopy.Desktop.Tests.Computers;
 

@@ -1,4 +1,4 @@
-﻿using Android.Animation;
+using Android.Animation;
 using Android.OS;
 using GroveGames.Canopy.App.Mobile;
 

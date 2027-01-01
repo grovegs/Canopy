@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Remote;
+namespace GroveGames.Canopy.Host.Remote;
 
 internal enum RemoteCommandKind
 {

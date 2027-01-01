@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Processes;
+namespace GroveGames.Canopy.Host.Processes;
 
 public readonly struct CommandResult
 {

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using GroveGames.Canopy.Host.Processes;
 using GroveGames.Canopy.Host.Projects;
 

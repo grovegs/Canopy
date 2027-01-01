@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using System.Net.Sockets;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Processes;

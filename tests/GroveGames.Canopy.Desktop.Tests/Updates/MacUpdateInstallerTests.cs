@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using GroveGames.Canopy.Desktop.Updates;
 
 namespace GroveGames.Canopy.Desktop.Tests.Updates;

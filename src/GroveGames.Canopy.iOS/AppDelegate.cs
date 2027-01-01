@@ -1,4 +1,4 @@
-﻿using Avalonia.iOS;
+using Avalonia.iOS;
 using Foundation;
 
 namespace GroveGames.Canopy.iOS;

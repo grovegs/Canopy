@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Games;
 using static GroveGames.Canopy.Host.Video.AndroidMedia;
 
 namespace GroveGames.Canopy.Host.Video;

@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.App.Chats;
+using GroveGames.Canopy.App.Chats;
 
 namespace GroveGames.Canopy.App.Tests.Chats;
 

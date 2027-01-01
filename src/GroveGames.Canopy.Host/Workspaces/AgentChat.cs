@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Text;
 using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Projects;

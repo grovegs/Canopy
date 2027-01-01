@@ -1,4 +1,4 @@
-﻿using System.Runtime.Versioning;
+using System.Runtime.Versioning;
 using GroveGames.Canopy.Host.Video;
 
 namespace GroveGames.Canopy.Host.Games;

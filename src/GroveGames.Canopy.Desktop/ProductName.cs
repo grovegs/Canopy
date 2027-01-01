@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Desktop;
+namespace GroveGames.Canopy.Desktop;
 
 internal static class ProductName
 {

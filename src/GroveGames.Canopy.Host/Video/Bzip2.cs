@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Video;
+namespace GroveGames.Canopy.Host.Video;
 
 // .NET has no bzip2, and Windows has no program for it.
 internal static class Bzip2

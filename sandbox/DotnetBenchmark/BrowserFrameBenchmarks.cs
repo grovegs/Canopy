@@ -1,4 +1,4 @@
-﻿using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Attributes;
 using GroveGames.Canopy.Host.Video;
 
 namespace DotnetBenchmark;

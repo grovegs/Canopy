@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Agents;
+using GroveGames.Canopy.Host.Agents;
 using GroveGames.Canopy.Host.Agents.Claude;
 
 namespace GroveGames.Canopy.Host.Tests.Agents.Claude;

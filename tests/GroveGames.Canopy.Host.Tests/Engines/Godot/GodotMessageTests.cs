@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using GroveGames.Canopy.Host.Engines.Godot;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Godot;

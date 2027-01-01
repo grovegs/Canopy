@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Headless;
 
 namespace GroveGames.Canopy.Desktop.Tests;

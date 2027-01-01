@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Video;
+namespace GroveGames.Canopy.Host.Video;
 
 // Every maker writes the stream a little differently. Devices get one form: what is needed to begin, then the picture, with our colors and never out of order.
 internal static class EncodedPicture

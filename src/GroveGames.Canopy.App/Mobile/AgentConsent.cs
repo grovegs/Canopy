@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Mobile;
+namespace GroveGames.Canopy.App.Mobile;
 
 internal sealed class AgentConsent
 {

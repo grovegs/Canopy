@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using GroveGames.Canopy.Host.Agents.Claude;
 
 namespace GroveGames.Canopy.Host.Tests.Agents.Claude;

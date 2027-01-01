@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using Avalonia.Controls;
 using GroveGames.Canopy.App;
 using GroveGames.Canopy.App.Computers;

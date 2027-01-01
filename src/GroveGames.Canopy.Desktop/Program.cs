@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 
 namespace GroveGames.Canopy.Desktop;
 

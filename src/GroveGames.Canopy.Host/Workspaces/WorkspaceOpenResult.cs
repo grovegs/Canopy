@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Workspaces;
+namespace GroveGames.Canopy.Host.Workspaces;
 
 public readonly struct WorkspaceOpenResult
 {

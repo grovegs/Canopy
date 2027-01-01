@@ -1,4 +1,4 @@
-﻿using Avalonia.Input;
+using Avalonia.Input;
 using GroveGames.Canopy.App.Games;
 
 namespace GroveGames.Canopy.App.Tests.Games;

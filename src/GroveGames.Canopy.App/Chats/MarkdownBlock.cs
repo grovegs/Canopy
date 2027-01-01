@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Chats;
+namespace GroveGames.Canopy.App.Chats;
 
 internal readonly struct MarkdownBlock : IEquatable<MarkdownBlock>
 {

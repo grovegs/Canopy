@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.App.Computers;

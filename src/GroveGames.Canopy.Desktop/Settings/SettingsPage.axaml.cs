@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using GroveGames.Canopy.Desktop.Computers;
 using GroveGames.Canopy.Desktop.Updates;
 using GroveGames.Canopy.Host.Video;

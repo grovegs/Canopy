@@ -1,4 +1,4 @@
-﻿using System.Runtime.Versioning;
+using System.Runtime.Versioning;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Tests.Projects;

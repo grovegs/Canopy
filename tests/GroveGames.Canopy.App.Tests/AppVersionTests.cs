@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Tests;
+namespace GroveGames.Canopy.App.Tests;
 
 public sealed class AppVersionTests
 {

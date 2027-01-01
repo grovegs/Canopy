@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.App.Mobile;
+using GroveGames.Canopy.App.Mobile;
 
 namespace GroveGames.Canopy.App.Tests.Mobile;
 

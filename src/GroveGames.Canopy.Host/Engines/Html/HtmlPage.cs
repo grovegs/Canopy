@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Projects;
 

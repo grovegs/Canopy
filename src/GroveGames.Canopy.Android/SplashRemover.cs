@@ -1,4 +1,4 @@
-﻿using System.Runtime.Versioning;
+using System.Runtime.Versioning;
 using Android.Window;
 
 namespace GroveGames.Canopy.Android;

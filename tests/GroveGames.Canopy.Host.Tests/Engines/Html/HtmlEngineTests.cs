@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using GroveGames.Canopy.Host.Engines;
 using GroveGames.Canopy.Host.Engines.Html;
 using GroveGames.Canopy.Host.Games;

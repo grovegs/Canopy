@@ -1,4 +1,4 @@
-﻿using System.Net.WebSockets;
+using System.Net.WebSockets;
 using GroveGames.Canopy.Host.Remote;
 
 namespace GroveGames.Canopy.Host.Tests.Remote;

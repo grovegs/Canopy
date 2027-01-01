@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.App.Workspaces;
+using GroveGames.Canopy.App.Workspaces;
 
 namespace GroveGames.Canopy.App.Tests.Workspaces;
 

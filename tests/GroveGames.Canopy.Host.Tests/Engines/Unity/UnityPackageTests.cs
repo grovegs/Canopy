@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using GroveGames.Canopy.Host.Engines.Unity;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Unity;

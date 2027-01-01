@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using GroveGames.Canopy.Host.Projects;
 
 namespace GroveGames.Canopy.Host.Tests.Projects;

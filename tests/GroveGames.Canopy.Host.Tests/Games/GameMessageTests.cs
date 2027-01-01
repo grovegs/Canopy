@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using GroveGames.Canopy.Host.Games;
 
 namespace GroveGames.Canopy.Host.Tests.Games;

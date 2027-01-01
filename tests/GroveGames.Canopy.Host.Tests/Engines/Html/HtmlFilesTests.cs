@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Engines.Html;
+using GroveGames.Canopy.Host.Engines.Html;
 
 namespace GroveGames.Canopy.Host.Tests.Engines.Html;
 

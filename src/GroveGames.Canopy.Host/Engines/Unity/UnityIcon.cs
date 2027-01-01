@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Host.Engines.Unity;
+namespace GroveGames.Canopy.Host.Engines.Unity;
 
 internal static class UnityIcon
 {

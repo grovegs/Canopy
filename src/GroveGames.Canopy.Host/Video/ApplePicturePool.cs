@@ -1,4 +1,4 @@
-﻿using static GroveGames.Canopy.Host.Video.AppleMedia;
+using static GroveGames.Canopy.Host.Video.AppleMedia;
 
 namespace GroveGames.Canopy.Host.Video;
 

@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.Desktop.Tests;
+namespace GroveGames.Canopy.Desktop.Tests;
 
 public sealed class SystemMotionTests
 {

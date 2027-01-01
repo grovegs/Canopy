@@ -1,4 +1,4 @@
-﻿namespace GroveGames.Canopy.App.Games;
+namespace GroveGames.Canopy.App.Games;
 
 internal interface IGameView
 {

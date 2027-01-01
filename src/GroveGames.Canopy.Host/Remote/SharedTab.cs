@@ -1,4 +1,4 @@
-﻿using GroveGames.Canopy.Host.Games;
+using GroveGames.Canopy.Host.Games;
 using GroveGames.Canopy.Host.Video;
 using GroveGames.Canopy.Host.Workspaces;
 
