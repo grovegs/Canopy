@@ -14,6 +14,6 @@ permissions:
 jobs:
   check-title:
     name: Check Title
-    uses: grovegs/workflows/.github/workflows/pull-request-title.yml@v2
+    uses: grovegs/workflows/.github/workflows/pull-request-title.yml@v3
     with:
       runs-on: ubuntu-latest
