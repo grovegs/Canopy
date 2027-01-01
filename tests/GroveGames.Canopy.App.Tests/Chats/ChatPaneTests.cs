@@ -1715,7 +1715,7 @@ public sealed class ChatPaneTests
     }
 
     [Fact]
-    public Task Usage_AgentTellsIt_ShowsWhatIsLeftOfTheWindowsForEverything()
+    public Task Usage_AgentTellsIt_ShowsWhatIsUsedOfTheWindowsForEverything()
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
         {
@@ -1726,15 +1726,15 @@ public sealed class ChatPaneTests
             var now = TimeProvider.System.GetUtcNow();
             agent.Usage.Set([new AgentMeter("5 hours", string.Empty, 38, now.AddHours(3)), new AgentMeter("Week", string.Empty, 85, now.AddDays(3)), new AgentMeter("Week", "Opus", 100, null)]);
             await WaitForAsync(button.IsShown);
-            Assert.Equal("Usage: 15% left", AutomationProperties.GetName(button));
+            Assert.Equal("Usage: 85% used", AutomationProperties.GetName(button));
 
             button.Flyout!.ShowAt(button);
             var text = GetMenuText(button);
-            Assert.Equal(["Test usage", "5 hours", "62% left"], text[..3]);
+            Assert.Equal(["Test usage", "5 hours", "38% used"], text[..3]);
             Assert.StartsWith("Resets at ", text[3]);
-            Assert.Equal(["Week", "15% left"], text[4..6]);
+            Assert.Equal(["Week", "85% used"], text[4..6]);
             Assert.StartsWith("Resets on ", text[6]);
-            Assert.Equal(["Week, Opus", "0% left"], text[7..]);
+            Assert.Equal(["Week, Opus", "100% used"], text[7..]);
 
             agent.Usage.Set([]);
             await WaitForAsync(() => !button.IsShown());

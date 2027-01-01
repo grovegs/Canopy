@@ -35,9 +35,9 @@ public readonly struct AgentMeter : IEquatable<AgentMeter>
         return !left.Equals(right);
     }
 
-    public int GetLeft(DateTimeOffset now)
+    public int GetUsed(DateTimeOffset now)
     {
-        return HasReset(now) ? (int)Full : (int)Math.Round(Full - _used);
+        return HasReset(now) ? 0 : (int)Math.Round(_used);
     }
 
     public bool HasReset(DateTimeOffset now)

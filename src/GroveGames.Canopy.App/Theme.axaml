@@ -262,7 +262,7 @@
     <Setter Property="StrokeThickness" Value="2.5" />
     <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
-  <Style Selector="Arc.usage.low">
+  <Style Selector="Arc.usage.high">
     <Setter Property="Stroke" Value="{StaticResource NoticeBrush}" />
   </Style>
   <Style Selector="Border.usage">
@@ -270,10 +270,10 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Background" Value="{StaticResource ButtonBackgroundPointerOver}" />
   </Style>
-  <Style Selector="Border.usage.left">
+  <Style Selector="Border.usage.used">
     <Setter Property="Background" Value="{StaticResource WorkingBrush}" />
   </Style>
-  <Style Selector="Border.usage.left.low">
+  <Style Selector="Border.usage.used.high">
     <Setter Property="Background" Value="{StaticResource NoticeBrush}" />
   </Style>
   <Style Selector="Button.pill.selected /template/ ContentPresenter#PART_ContentPresenter">
