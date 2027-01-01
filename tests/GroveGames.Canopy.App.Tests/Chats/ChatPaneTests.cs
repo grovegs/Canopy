@@ -1336,7 +1336,7 @@ public sealed class ChatPaneTests
     [Theory]
     [InlineData("make it higher", "make it higher")]
     [InlineData("like this\n\nFiles: jump.png", "like this")]
-    public Task Sent_EditAndSendAgain_PutsTheTextIntoTheBoxAndKeepsTheDraft(string sent, string written)
+    public Task Sent_Edit_PutsTheTextIntoTheBoxAndKeepsTheDraft(string sent, string written)
     {
         return RunAsync(AgentStatus.Ready, async (window, agent) =>
         {
@@ -1351,7 +1351,7 @@ public sealed class ChatPaneTests
 
             rows.Single(static row => row.Label == "Copy").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await WaitForAsync(() => !message.ContextFlyout.IsOpen);
-            rows.Single(static row => row.Label == "Edit and send again").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            rows.Single(static row => row.Label == "Edit").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
             Assert.Equal(sent, await window.Clipboard!.TryGetTextAsync());
             Assert.Equal($"a draft\n{written}", input.Text);
@@ -1378,6 +1378,29 @@ public sealed class ChatPaneTests
             var menu = (Control)((Flyout)message.ContextFlyout).Content!;
             await WaitForAsync(() => menu.Bounds.Height > 0);
             Assert.True(window.PointToClient(menu.PointToScreen(default)).Y > bounds.Bottom);
+            Assert.Empty(((ChatText)message.Child!).SelectedText);
+            var rows = ((Panel)menu).Children.OfType<CommandRow>().ToArray();
+            Assert.Equal(["Copy", "Select text", "Edit"], rows.Select(static row => row.Label));
+
+            rows[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.Equal("make it higher", Assert.IsType<SelectionBox>(message.Child).SelectedText);
+            Assert.Equal(bounds.Height, message.Bounds.Height, 1.0);
+            window.FocusManager!.Focus(null);
+            Assert.IsType<ChatText>(message.Child);
+
+            rows[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var box = Assert.IsType<SelectionBox>(message.Child);
+            box.SelectionStart = 5;
+            box.SelectionEnd = 7;
+            box.RaiseEvent(new ContextRequestedEventArgs());
+            await WaitForAsync(() => box.ContextFlyout!.IsOpen);
+            var copy = (CommandRow)((Flyout)box.ContextFlyout!).Content!;
+            await WaitForAsync(() => copy.Bounds.Height > 0);
+            Assert.True(window.PointToClient(copy.PointToScreen(new Point(0, copy.Bounds.Height))).Y < bounds.Top);
+            copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("it", await window.Clipboard!.TryGetTextAsync());
+            Assert.IsType<ChatText>(message.Child);
             window.Close();
         });
     }

@@ -31,7 +31,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="CornerRadius" Value="22" />
     </Style>
-    <Style Selector="TextBox:not(.chat)">
+    <Style Selector="TextBox:not(.chat):not(.selecting)">
       <Setter Property="MinHeight" Value="52" />
       <Setter Property="Padding" Value="16,0" />
       <Setter Property="CornerRadius" Value="26" />
