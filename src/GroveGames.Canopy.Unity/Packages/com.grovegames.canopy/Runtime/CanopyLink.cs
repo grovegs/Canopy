@@ -1,7 +1,10 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 namespace GroveGames.Canopy.Unity
@@ -11,7 +14,9 @@ namespace GroveGames.Canopy.Unity
         private const int RetryDelay = 500;
 
         private readonly RemoteInput _input;
-        private readonly string _path;
+        private readonly IGamePictures _pictures;
+        private readonly string _socketPath;
+        private readonly string _portPath;
         private readonly Thread _thread;
         private readonly ManualResetEventSlim _stop;
         private volatile Socket? _socket;
@@ -19,10 +24,12 @@ namespace GroveGames.Canopy.Unity
 
         public bool IsConnected => _isConnected;
 
-        public CanopyLink(RemoteInput input, string socketPath)
+        public CanopyLink(RemoteInput input, IGamePictures pictures, string socketPath, string portPath)
         {
             _input = input;
-            _path = socketPath;
+            _pictures = pictures;
+            _socketPath = socketPath;
+            _portPath = portPath;
             _stop = new ManualResetEventSlim();
             _thread = new Thread(Run) { IsBackground = true, Name = "Canopy" };
             _thread.Start();
@@ -51,7 +58,7 @@ namespace GroveGames.Canopy.Unity
         {
             while (!_stop.IsSet)
             {
-                if (File.Exists(_path))
+                if (File.Exists(_socketPath) || File.Exists(_portPath))
                 {
                     Connect();
                 }
@@ -64,8 +71,7 @@ namespace GroveGames.Canopy.Unity
         {
             try
             {
-                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-                socket.Connect(new UnixDomainSocketEndPoint(_path));
+                using var socket = File.Exists(_socketPath) ? OpenSocket() : OpenPort();
                 _socket = socket;
 
                 try
@@ -77,14 +83,49 @@ namespace GroveGames.Canopy.Unity
                 }
                 finally
                 {
-                    // The plugin has to let go before the descriptor is closed and used for something else.
+                    // The pictures have to let go before the descriptor is closed and used for something else.
                     _isConnected = false;
                     _socket = null;
-                    SurfacePlugin.SetSocket(-1);
+                    _pictures.Disconnect();
                 }
             }
-            catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or IOException or FormatException or UnauthorizedAccessException)
             {
+            }
+        }
+
+        private Socket OpenSocket()
+        {
+            var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+
+            try
+            {
+                socket.Connect(new UnixDomainSocketEndPoint(_socketPath));
+                return socket;
+            }
+            catch (SocketException)
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        private Socket OpenPort()
+        {
+            var parts = File.ReadAllText(_portPath).Split(' ');
+            var port = int.Parse(parts[0], CultureInfo.InvariantCulture);
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+
+            try
+            {
+                socket.Connect(new IPEndPoint(IPAddress.Loopback, port));
+                socket.Send(Encoding.ASCII.GetBytes(parts[^1]));
+                return socket;
+            }
+            catch (SocketException)
+            {
+                socket.Dispose();
+                throw;
             }
         }
 
@@ -111,11 +152,14 @@ namespace GroveGames.Canopy.Unity
                 switch (message.Kind)
                 {
                     case GameMessageKind.Welcome:
-                        SurfacePlugin.SetSocket((int)socket.Handle);
+                        _pictures.Connect(socket);
                         _isConnected = true;
                         break;
                     case GameMessageKind.Release:
-                        SurfacePlugin.Release((int)message.A);
+                        _pictures.Release((int)message.A);
+                        break;
+                    case GameMessageKind.Pause:
+                        _pictures.SetPaused(message.A == 1);
                         break;
                     default:
                         _input.Enqueue(message);

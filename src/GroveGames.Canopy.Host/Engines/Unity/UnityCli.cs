@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -20,7 +21,7 @@ public sealed class UnityCli : IEngine
     private const string UpdaterMark = "[API Updater] Updated Files:";
     private const string OpenAnywayAnswer = "more";
     private const string AddPackageAnswer = "package";
-    private const string EditorProgram = "/Unity.app/Contents/MacOS/Unity";
+    private const string ProgramName = "Unity";
     private const int MaxLines = 10;
 
     private const int MaxEditors = 3;
@@ -39,6 +40,7 @@ public sealed class UnityCli : IEngine
     private static readonly TimeSpan s_logInterval = TimeSpan.FromMilliseconds(500);
 
     private static readonly TimeSpan s_dialogGrace = TimeSpan.FromSeconds(8);
+    private static readonly ImmutableArray<string> s_editorPrograms = ["/Unity.app/Contents/MacOS/Unity", "/Editor/Unity", "\\Editor\\Unity.exe"];
     private static readonly ImmutableArray<EngineCommand> s_commands =
     [
         new("play", "Compile and run the game from the start"),
@@ -52,6 +54,7 @@ public sealed class UnityCli : IEngine
     private readonly List<string> _opening;
     private readonly Lock _openingLock;
     private string? _command;
+    private readonly ConcurrentDictionary<string, PictureLink> _links;
     private string? _path;
 
     public string Name => "Unity";
@@ -68,6 +71,7 @@ public sealed class UnityCli : IEngine
         _timeProvider = timeProvider;
         _opening = [];
         _openingLock = new Lock();
+        _links = new ConcurrentDictionary<string, PictureLink>();
     }
 
     public bool Supports(string directory)
@@ -102,7 +106,7 @@ public sealed class UnityCli : IEngine
 
     public IGameStream? GetStream(string directory)
     {
-        return null;
+        return OperatingSystem.IsMacOS() ? null : GetLink(directory);
     }
 
     public async Task ResizeAsync(string directory, GameSize size, CancellationToken cancellationToken)
@@ -128,11 +132,6 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        if (!OperatingSystem.IsMacOS())
-        {
-            return EngineResult.Failed("Unity games only run on macOS for now. You can use one on a Mac from here: add that Mac in the menu with the computers.");
-        }
-
         if (!UnityPackage.IsIn(directory))
         {
             if (answer != AddPackageAnswer)
@@ -151,6 +150,11 @@ public sealed class UnityCli : IEngine
         if (!await FindCommandAsync(cancellationToken).ConfigureAwait(false))
         {
             return EngineResult.Failed("The unity command was not found. Install the Unity CLI, then try again.");
+        }
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            GetLink(directory).Start();
         }
 
         var project = new Project(directory, _dataDirectory);
@@ -274,62 +278,14 @@ public sealed class UnityCli : IEngine
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
 
-        if (await FindEditorAsync(directory, true).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
+        var result = await CloseEditorAsync(directory, answer, cancellationToken).ConfigureAwait(false);
+
+        if (result.Status == EngineStatus.Closed && !OperatingSystem.IsMacOS())
         {
-            return EngineResult.Closed();
+            GetLink(directory).Stop();
         }
 
-        if (answer.Length > 0 && answer != DiscardAnswer && answer != SaveAnswer)
-        {
-            await AnswerAsync(directory, answer, cancellationToken).ConfigureAwait(false);
-            await WaitForDialogToCloseAsync(directory, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (answer == DiscardAnswer)
-        {
-            await EvaluateAsync(directory, ReadResource("discard.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
-            return ReadClose(await RunAsync(["close", directory, "--force", "--json"], cancellationToken).ConfigureAwait(false));
-        }
-
-        var started = _timeProvider.GetTimestamp();
-        var mustSave = answer == SaveAnswer;
-
-        while (_timeProvider.GetElapsedTime(started) < s_closeTimeout)
-        {
-            if (ReadDialogFile(directory) is { } question)
-            {
-                return question;
-            }
-
-            await RunAsync(["command", "editor.playmode", "stop", "--project-path", directory, "--timeout", CommandTimeoutSeconds], cancellationToken).ConfigureAwait(false);
-            var unsaved = ReadText(await EvaluateAsync(directory, ReadResource("unsaved.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false));
-
-            if (unsaved is { Length: > 0 } && mustSave)
-            {
-                mustSave = false;
-                await EvaluateAsync(directory, ReadResource("save.csx"), SaveTimeoutSeconds, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            if (unsaved is { Length: > 0 })
-            {
-                return AskToSave(unsaved);
-            }
-
-            if (unsaved is not null)
-            {
-                var output = await RunAsync(["close", directory, "--if-saved", "--json"], cancellationToken).ConfigureAwait(false);
-
-                if (!IsBusy(output))
-                {
-                    return ReadClose(output);
-                }
-            }
-
-            await Task.Delay(s_closeInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
-        }
-
-        return AskToForce("It has been busy for a minute.");
+        return result;
     }
 
     internal static string? ReadText(string output)
@@ -484,7 +440,7 @@ public sealed class UnityCli : IEngine
             return false;
         }
 
-        var path = arguments[(start + option.Length)..];
+        var path = arguments[(start + option.Length)..].Replace("\"", string.Empty, StringComparison.Ordinal);
         var resolved = Project.Resolve(directory);
 
         for (var end = path.IndexOf(" -", StringComparison.Ordinal); end >= 0; end = path.IndexOf(" -", end + 1, StringComparison.Ordinal))
@@ -565,16 +521,26 @@ public sealed class UnityCli : IEngine
 
     private static bool IsAnyEditor(string process)
     {
-        var program = process.AsSpan().TrimStart().TrimStart("0123456789").TrimStart();
-        var end = program.IndexOf(EditorProgram, StringComparison.Ordinal);
+        var program = process.AsSpan().TrimStart().TrimStart("0123456789").TrimStart().TrimStart('"');
 
-        if (end < 0 || program[0] != '/' || program[..end].Contains(" /", StringComparison.Ordinal) || program[..end].Contains(" -", StringComparison.Ordinal))
+        foreach (var name in s_editorPrograms)
         {
-            return false;
+            var end = program.IndexOf(name, StringComparison.Ordinal);
+
+            if (end < 0 || (program[0] != '/' && program[1] != ':') || program[..end].Contains(" /", StringComparison.Ordinal) || program[..end].Contains(" -", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var arguments = program[(end + name.Length)..];
+
+            if (arguments.IsEmpty || arguments[0] is ' ' or '"')
+            {
+                return !arguments.Contains(" -adb2 ", StringComparison.Ordinal);
+            }
         }
 
-        var arguments = program[(end + EditorProgram.Length)..];
-        return (arguments.IsEmpty || arguments[0] == ' ') && !arguments.Contains(" -adb2 ", StringComparison.Ordinal);
+        return false;
     }
 
     private static bool IsRelevant(string line)
@@ -602,6 +568,72 @@ public sealed class UnityCli : IEngine
         }
     }
 
+    private async Task<EngineResult> CloseEditorAsync(string directory, string answer, CancellationToken cancellationToken)
+    {
+        if (await FindEditorAsync(directory, true).ConfigureAwait(false) is null || !await FindCommandAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return EngineResult.Closed();
+        }
+
+        if (answer.Length > 0 && answer != DiscardAnswer && answer != SaveAnswer)
+        {
+            await AnswerAsync(directory, answer, cancellationToken).ConfigureAwait(false);
+            await WaitForDialogToCloseAsync(directory, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (answer == DiscardAnswer)
+        {
+            await EvaluateAsync(directory, ReadResource("discard.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+            return ReadClose(await RunAsync(["close", directory, "--force", "--json"], cancellationToken).ConfigureAwait(false));
+        }
+
+        var started = _timeProvider.GetTimestamp();
+        var mustSave = answer == SaveAnswer;
+
+        while (_timeProvider.GetElapsedTime(started) < s_closeTimeout)
+        {
+            if (ReadDialogFile(directory) is { } question)
+            {
+                return question;
+            }
+
+            await RunAsync(["command", "editor.playmode", "stop", "--project-path", directory, "--timeout", CommandTimeoutSeconds], cancellationToken).ConfigureAwait(false);
+            var unsaved = ReadText(await EvaluateAsync(directory, ReadResource("unsaved.csx"), CommandTimeoutSeconds, cancellationToken).ConfigureAwait(false));
+
+            if (unsaved is { Length: > 0 } && mustSave)
+            {
+                mustSave = false;
+                await EvaluateAsync(directory, ReadResource("save.csx"), SaveTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (unsaved is { Length: > 0 })
+            {
+                return AskToSave(unsaved);
+            }
+
+            if (unsaved is not null)
+            {
+                var output = await RunAsync(["close", directory, "--if-saved", "--json"], cancellationToken).ConfigureAwait(false);
+
+                if (!IsBusy(output))
+                {
+                    return ReadClose(output);
+                }
+            }
+
+            await Task.Delay(s_closeInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+        }
+
+        return AskToForce("It has been busy for a minute.");
+    }
+
+    private PictureLink GetLink(string directory)
+    {
+        var project = new Project(directory, _dataDirectory);
+        return _links.GetOrAdd(project.Key, _ => new PictureLink(project.SocketPath, project.PortPath, OperatingSystem.IsWindows()));
+    }
+
     private async Task<EngineResult> OpenAsync(Project project, bool isOpen, CancellationToken cancellationToken)
     {
         var directory = project.Directory;
@@ -621,7 +653,8 @@ public sealed class UnityCli : IEngine
         try
         {
             var arguments = $"{HiddenArgument} -logFile \"{project.EngineLogPath}\"";
-            var open = RunAsync(["open", directory, "--args", arguments, "--until-ready", "--timeout", OpenTimeoutSeconds, "--json"], stop.Token);
+            string[] window = OperatingSystem.IsMacOS() ? [] : ["--batchmode"];
+            var open = RunAsync(["open", directory, .. window, "--args", arguments, "--until-ready", "--timeout", OpenTimeoutSeconds, "--json"], stop.Token);
             var dialog = WaitForDialogAsync(project.EngineLogPath, stop.Token);
 
             var openDialog = WaitForOpenDialogAsync(directory, true, stop.Token);
@@ -645,7 +678,13 @@ public sealed class UnityCli : IEngine
             var output = await open.ConfigureAwait(false);
             await stop.CancelAsync().ConfigureAwait(false);
             await IgnoreCancellationAsync(Task.WhenAll(dialog, openDialog)).ConfigureAwait(false);
-            return ReadError(output) is { } error ? EngineResult.Failed(error) : EngineResult.Open();
+
+            if (ReadError(output) is not { } error)
+            {
+                return EngineResult.Open();
+            }
+
+            return ReadDialog(ReadRelevant(project.EngineLogPath)) ?? EngineResult.Failed(error);
         }
         catch (OperationCanceledException)
         {
@@ -660,7 +699,7 @@ public sealed class UnityCli : IEngine
 
     private async Task<bool> TryTakePlaceAsync(string directory, bool isForced)
     {
-        var processes = await ReadProcessesAsync().ConfigureAwait(false);
+        var processes = await CommandLines.ReadAsync(ProgramName).ConfigureAwait(false);
 
         lock (_openingLock)
         {
@@ -680,20 +719,32 @@ public sealed class UnityCli : IEngine
             && (string.Equals(path, directory, StringComparison.OrdinalIgnoreCase) || string.Equals(Project.Resolve(path), resolved, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static async Task<string[]> ReadProcessesAsync()
+    private static List<string> ReadRelevant(string logPath)
     {
-        var result = await CommandRunner.RunAsync(new ProcessStartInfo("/bin/ps", ["-axww", "-o", "pid=,args="]), CancellationToken.None).ConfigureAwait(false);
-        return result.Output.Split('\n');
+        var lines = new List<string>();
+
+        try
+        {
+            using var reader = new StreamReader(new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+
+            while (reader.ReadLine() is { } line)
+            {
+                if (IsRelevant(line))
+                {
+                    lines.Add(line);
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+
+        return lines;
     }
 
     private static async Task<int?> FindEditorAsync(string directory, bool isHidden)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        foreach (var line in await ReadProcessesAsync().ConfigureAwait(false))
+        foreach (var line in await CommandLines.ReadAsync(ProgramName).ConfigureAwait(false))
         {
             var process = line.AsSpan().TrimStart();
             var end = process.IndexOf(' ');
@@ -758,8 +809,7 @@ public sealed class UnityCli : IEngine
 
         if (_command is null)
         {
-            var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".unity", "bin", CommandName);
-            _command = File.Exists(installed) ? installed : null;
+            _command = LoginShell.Find(CommandName, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".unity", "bin"));
         }
 
         return _command is not null;

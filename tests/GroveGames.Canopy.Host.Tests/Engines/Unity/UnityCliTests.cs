@@ -153,10 +153,20 @@ public sealed class UnityCliTests : IDisposable
         Assert.Equal(expected, UnityCli.IsEditor(arguments, directory, isHidden));
     }
 
+    [Theory]
+    [InlineData("101 \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.0f1\\Editor\\Unity.exe\" -projectPath \"C:\\My Games\\Tower\" -batchmode -canopyHidden", "C:\\My Games\\Tower", true)]
+    [InlineData("101 \"C:\\Unity\\Editor\\Unity.exe\" -projectPath C:\\Tower -canopyHidden", "C:\\Tower", true)]
+    [InlineData("101 \"C:\\Unity\\Editor\\Unity.exe\" -projectPath \"C:\\My Games\\Tower 2\" -canopyHidden", "C:\\My Games\\Tower", false)]
+    [InlineData("101 /home/me/Unity/Hub/Editor/6000.7.0f1/Editor/Unity -projectPath /home/me/tower -batchmode -canopyHidden", "/home/me/tower", true)]
+    public void IsEditor_WindowsAndLinux_IsRecognised(string arguments, string directory, bool expected)
+    {
+        Assert.Equal(expected, UnityCli.IsEditor(arguments, directory, true));
+    }
+
     [Fact]
     public void IsEditor_ProjectOpenedThroughLink_IsRecognised()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Links need a permission on Windows, and Unity games do not run there.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Links need a permission on Windows.");
 
         var folder = Directory.CreateTempSubdirectory("canopy -unity ");
 
@@ -197,10 +207,24 @@ public sealed class UnityCliTests : IDisposable
     }
 
     [Fact]
+    public void CountEditors_WindowsAndLinux_CountsEachEditorOnce()
+    {
+        string[] processes =
+        [
+            "101 \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.0f1\\Editor\\Unity.exe\" -projectPath \"C:\\game\"",
+            "102 \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.0f1\\Editor\\Unity.exe\" -adb2 -batchMode -projectPath \"C:\\game\"",
+            "103 C:\\Unity\\Editor\\Unity.exe",
+            "  104 /home/me/Unity/Hub/Editor/6000.7.0f1/Editor/Unity -projectPath /game -batchmode",
+            "  105 /home/me/Unity/Hub/Editor/6000.7.0f1/Editor/Data/Tools/UnityShaderCompiler -projectPath /game",
+            "  106 /home/me/.unity/bin/unity open /game --batchmode",
+        ];
+
+        Assert.Equal(3, UnityCli.CountEditors(processes, []));
+    }
+
+    [Fact]
     public async Task OpenAsync_WithoutPackage_AsksAndChangesNothing()
     {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Unity games run only on macOS.");
-
         const string manifest = """{"dependencies":{}}""";
         var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "Packages")).FullName, "manifest.json");
         File.WriteAllText(path, manifest);
@@ -215,8 +239,6 @@ public sealed class UnityCliTests : IDisposable
     [Fact]
     public async Task OpenAsync_ManifestThatCannotBeRead_NamesTheAddress()
     {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Unity games run only on macOS.");
-
         var unity = new UnityCli(_root, TimeProvider.System);
         var question = await unity.OpenAsync(_root, string.Empty, TestContext.Current.CancellationToken);
 

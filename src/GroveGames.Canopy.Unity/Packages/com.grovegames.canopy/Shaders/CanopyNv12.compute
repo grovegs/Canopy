@@ -1,0 +1,57 @@
+#pragma kernel Convert
+
+Texture2D<float4> Source;
+RWStructuredBuffer<uint> Target;
+int Width;
+int Height;
+int Stride;
+int IsLinear;
+int IsFlipped;
+
+float3 Read(int2 place)
+{
+    place = min(place, int2(Width, Height) - 1);
+    float3 color = saturate(Source.Load(int3(place.x, IsFlipped ? Height - 1 - place.y : place.y, 0)).rgb);
+    return IsLinear ? (color <= 0.0031308 ? color * 12.92 : 1.055 * pow(color, 1.0 / 2.4) - 0.055) : color;
+}
+
+uint Light(float3 color)
+{
+    return (uint)(dot(color, float3(65.481, 128.553, 24.966)) + 16.5);
+}
+
+[numthreads(8, 8, 1)]
+void Convert(uint3 id : SV_DispatchThreadID)
+{
+    int x = id.x * 4;
+    int y = id.y * 2;
+
+    if (x >= Stride || y >= Height)
+    {
+        return;
+    }
+
+    uint first = 0, second = 0, colors = 0;
+
+    for (int i = 0; i < 4; i += 2)
+    {
+        float3 a = Read(int2(x + i, y)), b = Read(int2(x + i + 1, y));
+        float3 c = Read(int2(x + i, y + 1)), d = Read(int2(x + i + 1, y + 1));
+        first |= (Light(a) | Light(b) << 8) << (8 * i);
+        second |= (Light(c) | Light(d) << 8) << (8 * i);
+        float3 mean = (a + b + c + d) * 0.25;
+        uint u = (uint)(dot(mean, float3(-37.797, -74.203, 112.0)) + 128.5);
+        uint v = (uint)(dot(mean, float3(112.0, -93.786, -18.214)) + 128.5);
+        colors |= (u | v << 8) << (8 * i);
+    }
+
+    int row = Stride / 4;
+    Target[y * row + id.x] = first;
+
+    if (y + 1 < Height)
+    {
+        Target[(y + 1) * row + id.x] = second;
+    }
+
+    Target[(Height + id.y) * row + id.x] = colors;
+}

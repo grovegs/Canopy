@@ -20,11 +20,11 @@ namespace GroveGames.Canopy.Unity
         public float X => _x;
         public float Y => _y;
 
-        public GameMessage(GameMessageKind kind)
+        public GameMessage(GameMessageKind kind, uint a = 0, uint b = 0)
         {
             _kind = kind;
-            _a = 0;
-            _b = 0;
+            _a = a;
+            _b = b;
             _c = 0;
             _x = 0;
             _y = 0;

@@ -27,6 +27,7 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
     private readonly ProjectFiles _files;
     private readonly SharedGame? _game;
     private readonly LinkGameStream? _linkStream;
+    private readonly IViewStream? _resized;
     private readonly ITimer _viewTimer;
     private WorkspaceState? _state;
     private WorkspaceNotice _notice;
@@ -106,12 +107,18 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             var player = stream as ILinkedStream;
             player?.Link();
             _linkStream = new LinkGameStream(link, player);
-            _linkStream.ViewChanged += view => _context.Post(_ => SetView(view), null);
-            _game = new SharedGame(_linkStream);
+            stream = _linkStream;
         }
-        else if (stream is not null)
+
+        if (stream is not null)
         {
             _game = new SharedGame(stream);
+        }
+
+        if (stream is IViewStream resized)
+        {
+            resized.ViewChanged += OnViewChanged;
+            _resized = resized;
         }
 
         if (_game is not null)
@@ -324,6 +331,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
             agent.Usage.Changed -= OnUsageChanged;
         }
 
+        if (_resized is not null)
+        {
+            _resized.ViewChanged -= OnViewChanged;
+        }
+
         await _viewTimer.DisposeAsync();
         await StopWatchingAsync();
         _link?.Dispose();
@@ -368,6 +380,11 @@ public sealed class LocalWorkspace : IWorkspace, IAsyncDisposable
         {
             _viewTimer.Change(s_viewDelay, Timeout.InfiniteTimeSpan);
         }
+    }
+
+    private void OnViewChanged(GameSize view)
+    {
+        _context.Post(_ => SetView(view), null);
     }
 
     private void ResizeEngine()

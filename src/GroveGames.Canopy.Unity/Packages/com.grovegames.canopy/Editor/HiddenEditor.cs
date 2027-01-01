@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using UnityEditor;
+using UnityEngine;
 
 namespace GroveGames.Canopy.Unity.Editor
 {
@@ -13,7 +14,7 @@ namespace GroveGames.Canopy.Unity.Editor
 
         static HiddenEditor()
         {
-            if (IsHidden)
+            if (IsHidden && Application.platform == RuntimePlatform.OSXEditor)
             {
                 CanopySurface_HideEditor(ProjectKey.GetDirectory(ProjectKey.Get()));
             }
