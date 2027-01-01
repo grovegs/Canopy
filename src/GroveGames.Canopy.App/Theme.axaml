@@ -120,6 +120,20 @@
     <Setter Property="Margin" Value="48,0,0,0" />
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
+  <Style Selector="Button.waiting">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="48,0,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    <Style Selector="^ Border.user">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="^ TextBlock">
+      <Setter Property="LineHeight" Value="21" />
+    </Style>
+  </Style>
   <Style Selector="SelectableTextBlock.notice">
     <Setter Property="Foreground" Value="{StaticResource NoticeBrush}" />
   </Style>
@@ -179,6 +193,9 @@
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Button.quiet.forward">
+    <Setter Property="Foreground" Value="{StaticResource LinkBrush}" />
   </Style>
   <Style Selector="Ellipse.working">
     <Setter Property="Fill" Value="{StaticResource WorkingBrush}" />
@@ -285,6 +302,17 @@
   <Style Selector="Button.menu">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="8,7" />
+  </Style>
+  <Style Selector="TextBox.selecting">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Style Selector="^:focus /template/ Border#PART_BorderElement, ^:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </Style>
   <Style Selector="TextBox.chat">
     <Setter Property="BorderThickness" Value="0" />

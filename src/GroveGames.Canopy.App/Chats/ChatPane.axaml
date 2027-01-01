@@ -28,7 +28,7 @@
       <Decorator x:Name="StartGameHost" HorizontalAlignment="Center" />
     </StackPanel>
 
-    <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto,Auto" IsVisible="False">
+    <Grid x:Name="ChatView" Grid.Row="1" RowDefinitions="*,Auto,Auto,Auto,Auto,Auto" IsVisible="False">
       <chats:ChatScroller x:Name="Scroller">
         <chats:MessagesPanel x:Name="Messages" MaxWidth="760" Margin="20,8,20,24" Spacing="16" />
       </chats:ChatScroller>
@@ -37,7 +37,28 @@
       <Button x:Name="EndButton" Classes="round" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12" Focusable="False" AutomationProperties.Name="Go to the end" ToolTip.Tip="Go to the end" IsVisible="False">
         <Path Data="M6,1 V13 M1,8 L6,13 L11,8" />
       </Button>
-      <Grid x:Name="ActivityRow" Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto">
+      <StackPanel x:Name="WaitingPanel" Grid.Row="1" MaxWidth="760" Margin="20,4,20,4" Spacing="4" IsVisible="False">
+        <ScrollViewer x:Name="WaitingScroll">
+          <StackPanel x:Name="WaitingList" Spacing="8" />
+        </ScrollViewer>
+        <Button x:Name="WaitingStack" Classes="waiting" ToolTip.Tip="Show all waiting messages">
+          <Panel>
+            <Border Classes="user" Margin="12,0" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="36" Opacity="0.6" />
+            <Border Margin="0,6,0,0" Padding="0,2,0,0" CornerRadius="{DynamicResource CardCornerRadius}" Background="{StaticResource SurfaceBrush}">
+              <Border Classes="user">
+                <TextBlock x:Name="WaitingStackText" TextTrimming="CharacterEllipsis" />
+              </Border>
+            </Border>
+          </Panel>
+        </Button>
+        <TextBlock x:Name="WaitingText" Classes="secondary" Text="Waiting" HorizontalAlignment="Right" Margin="0,0,14,0" />
+        <StackPanel x:Name="WaitingActions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,6,0">
+          <Button x:Name="WaitingCountButton" Classes="quiet" />
+          <TextBlock x:Name="WaitingDivider" Classes="secondary" Text="·" VerticalAlignment="Center" />
+          <Button x:Name="SendNowButton" Classes="quiet forward" Content="Send now" ToolTip.Tip="Stop the agent and send what waits." />
+        </StackPanel>
+      </StackPanel>
+      <Grid x:Name="ActivityRow" Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto">
         <app:Spinner x:Name="ConnectionWaiting" Margin="20,4,-10,8" VerticalAlignment="Center" IsVisible="False" />
         <TextBlock x:Name="Activity" Grid.Column="1" Classes="secondary" Margin="20,4,12,8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" IsVisible="False" />
         <TextBlock x:Name="SendingText" Grid.Column="1" Classes="secondary late" Text="Sending…" Margin="20,4,12,8" VerticalAlignment="Center" IsVisible="False" />
@@ -53,7 +74,7 @@
           </Button>
         </Decorator>
       </Grid>
-      <Border x:Name="PermissionCard" Grid.Row="2" Classes="card" MaxWidth="776" Margin="12,0,12,8" IsVisible="False">
+      <Border x:Name="PermissionCard" Grid.Row="3" Classes="card" MaxWidth="776" Margin="12,0,12,8" IsVisible="False">
         <StackPanel Spacing="10">
           <TextBlock x:Name="PermissionTitle" FontWeight="Medium" TextWrapping="Wrap" />
           <Border Classes="code">
@@ -68,18 +89,9 @@
           </WrapPanel>
         </StackPanel>
       </Border>
-      <Border x:Name="MessageBox" Grid.Row="3" Classes="card" MaxWidth="776" Margin="12,0,12,12" Padding="8">
+      <Border x:Name="MessageBox" Grid.Row="4" Classes="card" MaxWidth="776" Margin="12,0,12,12" Padding="8">
         <StackPanel>
           <TextBlock x:Name="FileError" Classes="secondary" Margin="8,4,8,8" TextWrapping="Wrap" IsVisible="False" />
-          <StackPanel x:Name="WaitingPanel" Margin="8,0,0,6" IsVisible="False">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock x:Name="WaitingTitle" Classes="secondary" VerticalAlignment="Center" />
-              <Button x:Name="SendNowButton" Grid.Column="1" Classes="quiet" Content="Send now" ToolTip.Tip="Stop the agent and send what waits." />
-            </Grid>
-            <ScrollViewer MaxHeight="150">
-              <StackPanel x:Name="WaitingList" />
-            </ScrollViewer>
-          </StackPanel>
           <Grid x:Name="EditRow" ColumnDefinitions="*,Auto" Margin="8,0,0,4" IsVisible="False">
             <TextBlock Classes="secondary" Text="Editing a waiting message" VerticalAlignment="Center" />
             <Button x:Name="CancelEditButton" Grid.Column="1" Classes="quiet" Content="Cancel" ToolTip.Tip="Put the message back as it was." />
@@ -104,7 +116,7 @@
           </Grid>
         </StackPanel>
       </Border>
-      <chats:ProjectRow x:Name="BelowRow" Grid.Row="4" MaxWidth="776" Margin="12,-6,12,8">
+      <chats:ProjectRow x:Name="BelowRow" Grid.Row="5" MaxWidth="776" Margin="12,-6,12,8">
         <Decorator x:Name="BelowProjectHost" Margin="8,0" TextElement.FontSize="13" />
         <DockPanel>
           <Decorator x:Name="BelowModeHost" DockPanel.Dock="Right" />
