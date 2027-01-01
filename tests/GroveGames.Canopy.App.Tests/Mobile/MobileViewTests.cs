@@ -549,20 +549,104 @@ public sealed class MobileViewTests
     }
 
     [Fact]
-    public Task Swipe_FromTheLeftEdge_GoesBack()
+    public Task Swipe_ToTheRight_FollowsTheFingerAndGoesBack()
     {
-        return RunAsync((window, _, _, _) =>
+        return RunAsync(async (window, view, _, _) =>
         {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
             Click(FindTab(window)!);
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
 
-            window.MouseDown(new Point(200, 300), MouseButton.Left);
-            window.MouseUp(new Point(380, 300), MouseButton.Left);
+            using var finger = await DragAsync(window, new Point(100, 300), new Point(330, 310));
+
             Assert.True(ShowsChat(window));
+            Assert.NotNull(FindHome(window));
+            window.TouchEnd(finger, new Point(330, 310));
+            await WaitForFramesAsync(window, () => !ShowsChat(window));
+            Assert.NotNull(FindHome(window));
+        });
+    }
 
-            window.MouseDown(new Point(5, 300), MouseButton.Left);
-            window.MouseUp(new Point(200, 310), MouseButton.Left);
+    [Fact]
+    public Task Swipe_WithLessMotion_StillGoesBack()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => false));
+            Click(FindTab(window)!);
+            Assert.Null(FindHome(window));
+
+            using var finger = await DragAsync(window, new Point(100, 300), new Point(360, 300));
+            window.TouchEnd(finger, new Point(360, 300));
+
             Assert.False(ShowsChat(window));
-            return Task.CompletedTask;
+            Assert.NotNull(FindHome(window));
+        });
+    }
+
+    [Fact]
+    public Task Swipe_LetGoEarly_ComesBack()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(FindTab(window)!);
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
+
+            using var finger = await DragAsync(window, new Point(100, 300), new Point(180, 300));
+            Assert.NotNull(FindHome(window));
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            window.TouchEnd(finger, new Point(180, 300));
+
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
+            Assert.True(ShowsChat(window));
+        });
+    }
+
+    [Fact]
+    public Task Swipe_UpAndDown_LeavesTheChat()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(FindTab(window)!);
+            await WaitForFramesAsync(window, () => FindHome(window) is null);
+
+            using var finger = await DragAsync(window, new Point(100, 200), new Point(160, 400));
+
+            Assert.Null(FindHome(window));
+            window.TouchEnd(finger, new Point(160, 400));
+            Assert.True(ShowsChat(window));
+        });
+    }
+
+    [Fact]
+    public Task Swipe_DownOnASheet_ClosesIt()
+    {
+        return RunAsync(async (window, view, _, _) =>
+        {
+            Motion.SetCurrent(view, new Motion(TimeProvider.System, static () => true));
+            Click(window, "Studio Mac");
+            var panel = window.GetLogicalDescendants().OfType<Border>().Single(static border => border.Name == "ComputersPanel");
+            var top = GetTop(window, "ComputersHost");
+            var opened = Stopwatch.StartNew();
+            await WaitForFramesAsync(window, () => opened.ElapsedMilliseconds > 500);
+
+            using (var finger = await DragAsync(window, new Point(200, top + 20), new Point(200, top + 50)))
+            {
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+                window.TouchEnd(finger, new Point(200, top + 50));
+            }
+
+            Assert.True(panel.IsVisible);
+            Assert.True(panel.IsHitTestVisible);
+
+            using (var finger = await DragAsync(window, new Point(200, top + 20), new Point(200, top + 180)))
+            {
+                window.TouchEnd(finger, new Point(200, top + 180));
+            }
+
+            await WaitForFramesAsync(window, () => !panel.IsVisible);
         });
     }
 
@@ -1119,6 +1203,20 @@ public sealed class MobileViewTests
                 Assert.Equal(1, button.Opacity);
             }
         });
+    }
+
+    private static async Task<IHeadlessTouchPointer> DragAsync(Window window, Point from, Point to)
+    {
+        const int Steps = 10;
+        var finger = window.TouchBegin(from);
+
+        for (var step = 1; step <= Steps; step++)
+        {
+            await Task.Delay(8, TestContext.Current.CancellationToken);
+            window.TouchMove(finger, from + ((to - from) * step / Steps));
+        }
+
+        return finger;
     }
 
     private static double FindLeft(Control control, Window window)

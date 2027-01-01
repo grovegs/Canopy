@@ -107,6 +107,12 @@ public sealed partial class ChatPane : UserControl
         SendNowButton.Click += (_, _) => Stop(_workspace.SendNow);
         _history = new Overlay(HistoryView, HistoryView, isTouch ? OverlayKind.Page : OverlayKind.Menu);
         CloseHistoryButton.Click += (_, _) => ShowSaved(false);
+
+        if (isTouch)
+        {
+            _history.CloseBySwipe(() => ShowSaved(false));
+        }
+
         _menu = new ChatMenu();
         _menu.Add(new ChatMenuItem(NewIcon, "New chat", workspace.StartNew, isEnabled: () => !workspace.State.IsWorking && (workspace.Messages.Count > 0 || (workspace.State.CanChooseAgent && workspace.State.AgentName.Length > 0))));
         _menu.Add(new ChatMenuItem(HistoryIcon, "History", () => ShowSaved(true), isEnabled: () => !workspace.State.IsWorking && workspace.State.HasSaved));
@@ -160,6 +166,8 @@ public sealed partial class ChatPane : UserControl
             ShowSaved(true);
         }
     }
+
+    internal bool IsHistoryOpen => _history.IsOpen;
 
     internal bool CloseHistory()
     {

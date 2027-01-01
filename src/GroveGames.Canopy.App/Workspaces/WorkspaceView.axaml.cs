@@ -36,6 +36,7 @@ public sealed partial class WorkspaceView : UserControl
     private bool _isClosing;
 
     public IWorkspace Workspace => _workspace;
+    public bool IsHistoryOpen => _chat.IsHistoryOpen;
 
     public event Action? RenameRequested;
     public event Action? CloseRequested;

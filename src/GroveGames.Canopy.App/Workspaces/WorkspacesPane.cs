@@ -27,6 +27,7 @@ internal sealed class WorkspacesPane : Panel
 
     public Control Strip => _strip;
     public StartDialog Dialog => _dialog;
+    public bool IsHistoryOpen => _isShown && _selected?.View.IsHistoryOpen == true;
     public IWorkspace? Selected => _selected?.View.Workspace;
 
     public event Action? SelectionChanged;
