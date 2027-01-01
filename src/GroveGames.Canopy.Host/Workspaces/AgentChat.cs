@@ -18,6 +18,7 @@ internal sealed class AgentChat : IAsyncDisposable
     private readonly Queue<WorkspacePermission> _permissions;
     private readonly List<PendingMessage> _pending;
     private readonly List<ChatMessage> _messages;
+    private readonly List<WaitingMessage> _takenWhileStopping;
     private readonly StringBuilder _reply;
     private readonly CancellationTokenSource _disposeSource;
     private IAgent? _agent;
@@ -36,6 +37,8 @@ internal sealed class AgentChat : IAsyncDisposable
     private int _lastPendingId;
     private bool _isOffering;
     private bool _awaitsTaken;
+    private bool _isStopping;
+    private bool _isSendingNow;
     private bool _isReplyShown;
     private bool _isReplyLonger;
     private bool _isWorking;
@@ -91,6 +94,7 @@ internal sealed class AgentChat : IAsyncDisposable
         _permissions = new Queue<WorkspacePermission>();
         _pending = [];
         _messages = [];
+        _takenWhileStopping = [];
         _reply = new StringBuilder();
         _disposeSource = new CancellationTokenSource();
         _chatVersion = string.Empty;
@@ -244,16 +248,25 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         if (_isWorking && _session is { } session)
         {
+            _isStopping = true;
+            _isSendingNow = false;
             await SendAsync(session, static (session, token) => session.InterruptAsync(token));
         }
     }
 
     public void SendNow()
     {
-        if (_pending.Count > 0)
+        if (_pending.Count == 0 || _awaitsTaken)
+        {
+            return;
+        }
+
+        if (!_isStopping)
         {
             Interrupt();
         }
+
+        _isSendingNow = _isStopping;
     }
 
     public async void Answer(string permissionId, AgentPermissionAnswer answer)
@@ -596,6 +609,12 @@ internal sealed class AgentChat : IAsyncDisposable
     {
         _awaitsTaken = false;
         _pending.Remove(pending);
+
+        if (_isStopping)
+        {
+            _takenWhileStopping.Add(pending.Message);
+        }
+
         AddUserMessage(pending.Message);
 
         if (!_isWorking)
@@ -770,7 +789,7 @@ internal sealed class AgentChat : IAsyncDisposable
                 break;
             case AgentEventKind.TurnCompleted:
                 _chatVersion = _log.SessionId is { } sessionId ? _agent!.GetChatVersion(sessionId) : string.Empty;
-                CompleteTurn(agentEvent.IsError ? agentEvent.Text : string.Empty);
+                CompleteTurn(agentEvent.IsError ? agentEvent.Text : string.Empty, agentEvent.WasInterrupted);
                 break;
             case AgentEventKind.SettingChanged:
                 _sessionSettings = Replace(_sessionSettings, agentEvent.Id, agentEvent.Text);
@@ -791,8 +810,11 @@ internal sealed class AgentChat : IAsyncDisposable
         }
     }
 
-    private void CompleteTurn(string error)
+    private void CompleteTurn(string error, bool wasInterrupted)
     {
+        var cut = wasInterrupted && _isSendingNow ? WaitingMessage.Join([.. _takenWhileStopping]) : null;
+        ForgetStop();
+
         if (!_awaitsTaken && _pending.Exists(static pending => pending.IsGiven))
         {
             _awaitsTaken = true;
@@ -814,12 +836,28 @@ internal sealed class AgentChat : IAsyncDisposable
             TakePending(given);
         }
 
+        if (cut is { } message)
+        {
+            CompleteReply();
+            _permissions.Clear();
+            _ = SendAsync(message.Text, message.Files);
+            return;
+        }
+
         EndTurn(error);
         _ = SendPendingAsync(Task.CompletedTask);
     }
 
+    private void ForgetStop()
+    {
+        _isStopping = false;
+        _isSendingNow = false;
+        _takenWhileStopping.Clear();
+    }
+
     private void EndTurn(string error)
     {
+        ForgetStop();
         CompleteReply();
         _permissions.Clear();
         SetWorking(false);

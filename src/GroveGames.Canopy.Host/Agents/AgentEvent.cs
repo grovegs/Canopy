@@ -8,6 +8,7 @@ public readonly struct AgentEvent
     private readonly string _text;
     private readonly bool _isError;
     private readonly bool _canAlwaysAllow;
+    private readonly bool _wasInterrupted;
 
     public AgentEventKind Kind => _kind;
     public string Id => _id ?? string.Empty;
@@ -15,8 +16,9 @@ public readonly struct AgentEvent
     public string Text => _text ?? string.Empty;
     public bool IsError => _isError;
     public bool CanAlwaysAllow => _canAlwaysAllow;
+    public bool WasInterrupted => _wasInterrupted;
 
-    private AgentEvent(AgentEventKind kind, string id, string title, string text, bool isError, bool canAlwaysAllow)
+    private AgentEvent(AgentEventKind kind, string id, string title, string text, bool isError, bool canAlwaysAllow, bool wasInterrupted = false)
     {
         _kind = kind;
         _id = id;
@@ -24,6 +26,7 @@ public readonly struct AgentEvent
         _text = text;
         _isError = isError;
         _canAlwaysAllow = canAlwaysAllow;
+        _wasInterrupted = wasInterrupted;
     }
 
     public static AgentEvent SessionStarted(string id)
@@ -69,6 +72,11 @@ public readonly struct AgentEvent
     public static AgentEvent TurnCompleted(bool isError, string text)
     {
         return new AgentEvent(AgentEventKind.TurnCompleted, string.Empty, string.Empty, text, isError, false);
+    }
+
+    public static AgentEvent TurnInterrupted()
+    {
+        return new AgentEvent(AgentEventKind.TurnCompleted, string.Empty, string.Empty, string.Empty, false, false, true);
     }
 
     public static AgentEvent SignInRequired()

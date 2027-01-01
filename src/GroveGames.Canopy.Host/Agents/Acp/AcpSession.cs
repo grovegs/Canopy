@@ -414,6 +414,7 @@ internal sealed class AcpSession : IAgentSession
             "max_tokens" => AgentEvent.TurnCompleted(true, "The conversation is too long to go on. Start a new chat."),
             "max_turn_requests" => AgentEvent.TurnCompleted(true, "The agent stopped after many steps. Tell it to go on."),
             "refusal" => AgentEvent.TurnCompleted(true, "The agent does not want to do this."),
+            "cancelled" => AgentEvent.TurnInterrupted(),
             _ => AgentEvent.TurnCompleted(false, string.Empty),
         };
     }

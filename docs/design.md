@@ -63,7 +63,7 @@ When a feature is in doubt, this decides: it belongs in Canopy when it helps to 
 
 - **While the agent works** the user can go on writing. Each message waits on a line of its own above the box, under "Next". An agent that can take it gets it at once and reads it after its current step, in the middle of the work. The message moves into the chat at the moment the agent has it. With any other agent it waits until the work is done, and then everything that waits goes out together. A command such as `/compact` always waits, and goes out alone.
     - "Edit" puts one message into the box, and what was being written there is kept. "Send" puts the message back in its place, "Cancel" or Escape leaves it as it was, and then the kept text returns. The cross removes a message. An agent that has not read it yet gives it back first.
-    - "Send now" stops the agent, so that what waits is read at once. With several messages it says "Send all", because they go together.
+    - "Send now" stops the agent, so that what waits is read at once. It stops the agent only once, however often it is pressed: a second stop would hit the agent while it reads the message. If the agent had already read the message when it stopped, Canopy sends it again. With several messages it says "Send all", because they go together.
     - A message also goes out when the agent's program ends unexpectedly, which starts it again.
     - Every device shows the same list. A device with a version before the list shows all of it as one message.
 - **Files** are added with the button, dropped, or pasted. On this computer the agent gets the path. From another computer the file itself is sent, up to 100 MB, and the agent gets the path of the copy.
