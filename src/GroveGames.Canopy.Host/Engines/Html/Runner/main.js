@@ -14,6 +14,8 @@ const frame = (width, height) =>
     `data:text/html,${encodeURIComponent(`<body style="margin:0;background:#000;overflow:hidden"><webview src="about:blank" style="position:fixed;width:${width}px;height:${height}px"></webview>`)}`;
 const patience = 2000;
 const room = 2048;
+const mark =
+    "html::after { all: initial !important; content: '' !important; position: fixed !important; left: 0 !important; top: 0 !important; width: 8px !important; height: 8px !important; background: #f0f !important; z-index: 2147483647 !important }";
 const whenDrawn = `new Promise((drawn) => {
     const draw = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
     document.readyState === "complete" ? draw() : addEventListener("load", draw);
@@ -56,6 +58,7 @@ let isFitted = true;
 let view = null;
 let shown = null;
 let whenPainted = null;
+let showing = Promise.resolve();
 
 app.setActivationPolicy?.("prohibited");
 Menu.setApplicationMenu(null);
@@ -108,11 +111,7 @@ async function resize() {
         isFitted = false;
         contents.startPainting();
         await waitForGame(whenFittedInside(next, zoom));
-        await ask("Page.captureScreenshot", {
-            format: "jpeg",
-            quality: 1,
-            optimizeForSpeed: true,
-        });
+        await show();
         await paint(patience);
         isFitted = true;
         await paint(100);
@@ -141,6 +140,43 @@ function ask(method, parameters) {
             .catch(() => delay(patience)),
         delay(patience),
     ]);
+}
+
+function show() {
+    showing = showing.then(prove).catch(() => {});
+    return showing;
+}
+
+async function prove() {
+    const end = Date.now() + patience;
+    const style = await game.insertCSS(mark, { cssOrigin: "user" });
+    await waitForMark(true, end);
+    await game.removeInsertedCSS(style);
+    await waitForMark(false, end);
+    window.webContents.stopPainting();
+
+    if (!isPaused) {
+        window.webContents.startPainting();
+    }
+}
+
+async function waitForMark(isExpected, end) {
+    while (Date.now() < end) {
+        const corner = await Promise.race([
+            window.webContents.capturePage({ x: 0, y: 0, width: 4, height: 4 }),
+            delay(Math.max(0, end - Date.now())),
+        ]);
+
+        if (corner && !corner.isEmpty()) {
+            const [blue, green, red] = corner.toBitmap();
+
+            if ((red > 200 && blue > 200 && green < 60) === isExpected) {
+                return;
+            }
+        }
+
+        await delay(8);
+    }
 }
 
 function waitForGame(expression) {
@@ -241,6 +277,7 @@ function start(contents) {
         const visit = ++visits;
         isDrawn = false;
         await waitForGame(whenDrawn);
+        await show();
 
         if (visit !== visits) {
             return;
